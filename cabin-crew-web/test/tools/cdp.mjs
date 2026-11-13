@@ -102,7 +102,7 @@ try {
   ws.close();
   spawnSync('taskkill', ['/PID', String(browser.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
   try { browser.kill(); } catch { /* gone */ }
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 25; i++) {
     try { rmSync(profileDir, { recursive: true, force: true }); break; } catch { await sleep(300); }
   }
 }
