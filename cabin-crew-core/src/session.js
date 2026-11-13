@@ -127,7 +127,11 @@ export class CrewSession {
       case 'skip': {
         if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };
         const next = this.phases[this.flight.phaseIndex + 1];
-        if (next) this.skipped += this.flight.phaseStart[next.id] - this.#time(now);
+        if (next) {
+          const target = this.flight.phaseStart[next.id];
+          this.skipped += target - this.#time(now);
+          this.#handle(this.flight.tick(target)); // exactly on the phase start, whatever the rounding says
+        }
         this.#clock(now);
         return { ok: true };
       }
@@ -357,7 +361,7 @@ export class CrewSession {
           group: h.group, taken: h.taken,
           deadline: h.deadline, optional: h.optional, text: h.text,
         })) : [],
-        world: this.world,
+        world: structuredClone(this.world), // a copy: a screen must never hold the room's own object
       } : null,
       result: this.result,
       debrief: this.rows,

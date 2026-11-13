@@ -1,12 +1,13 @@
 // The online session client: the same shape as createLocalClient (cabin-crew-core/src/local-client.js),
 // talking to the GameRoom in worker/index.js through the SDK RoomClient. See PROTOCOL.md section 2.
-//   const client = await connectRoom({ room: 'lobby', name: 'Ann' });
+//   const client = await connectRoom({ room: 'lobby', name: 'Ann', setup: (net) => { players = new Players(scene, net); } });
 //   client.on('state', (s) => ...); client.on('events', (evs) => ...); client.on('reply', (r) => ...);
 //   client.send({ t: 'seat', station: 'R1' });
 import { RoomClient } from './sdk/net.js';
 
-export async function connectRoom({ room, name, token = null } = {}) {
+export async function connectRoom({ room, name, token = null, setup = null } = {}) {
   const net = new RoomClient({ room, name, token });
+  setup?.(net); // the page's own listeners (the SDK Players), in place before the welcome arrives
   const handlers = { state: [], events: [], reply: [] };
   const emit = (type, payload) => { for (const fn of handlers[type]) fn(payload); };
   const pending = new Map(); // n -> the intent sent with it

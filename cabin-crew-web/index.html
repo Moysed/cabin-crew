@@ -1,16 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cabin Crew</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14161a; color: #e8e6e0; font: 15px/1.5 system-ui, sans-serif; }
+  :root {
+    --bg: #1b2026; --panel: rgba(24, 29, 35, 0.86); --line: rgba(255, 255, 255, 0.09);
+    --ink: #ece7dc; --dim: #a7a196; --amber: #ffbf47; --green: #7fd69a; --red: #ff6b5e; --blue: #6fd0ff;
+    font: 15px/1.45 system-ui, "Leelawadee UI", "Noto Sans Thai", sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
   #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  #hud [hidden] { display: none !important; }
+  #hud.in-mr > :not(#status) { display: none !important; }
+  button { font: inherit; color: var(--ink); background: rgba(255,255,255,0.07); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: var(--blue); }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button.primary { background: var(--amber); color: #241c0b; border-color: var(--amber); font-weight: 700; }
+  button.ghost { background: transparent; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .dim { color: var(--dim); } .small { font-size: 13px; } .ok { color: var(--green); } .bad { color: var(--red); } .warnc { color: var(--amber); }
+  .warn { color: var(--amber); font-size: 13px; margin: 10px 0 0; }
+  h1 { font: 600 24px/1.2 Georgia, "Leelawadee UI", serif; margin: 0 0 4px; }
+  h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin: 14px 0 6px; font-weight: 600; }
+  h3 { font-size: 12px; color: var(--dim); margin: 12px 0 6px; font-weight: 600; }
+  .row { display: flex; gap: 10px; margin-top: 14px; justify-content: flex-end; }
+
+  #status { position: absolute; top: 12px; right: 12px; display: flex; gap: 10px; align-items: center; background: var(--panel); padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--dim); }
+  #status a { color: var(--blue); text-decoration: none; }
+  #status button { padding: 4px 10px; }
+
+  #lobby { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; box-sizing: border-box; }
+  .stations { list-style: none; margin: 14px 0 0; padding: 0; }
+  .stations li { display: grid; grid-template-columns: 36px 90px 1fr auto; gap: 10px; align-items: center; padding: 8px 6px; border-top: 1px solid var(--line); }
+  .stations li.me { background: rgba(255, 191, 71, 0.08); border-radius: 8px; }
+  .stations .role { color: var(--dim); font-size: 13px; }
+  .stations button { padding: 4px 12px; }
+
+  #flight { position: absolute; top: 12px; left: 12px; width: min(360px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-sizing: border-box; }
+  #flight .phase { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; }
+  #flight .phase b { font: 600 18px Georgia, "Leelawadee UI", serif; }
+  #flight .time { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 700; }
+  #flight .me { font-size: 13px; color: var(--dim); margin-top: 2px; }
+  .todo { list-style: none; margin: 0; padding: 0; }
+  .todo li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-left: 3px solid var(--amber); margin-bottom: 4px; background: rgba(255,191,71,0.06); border-radius: 0 6px 6px 0; }
+  .todo li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -7px 0 0 -7px; border: 2px solid rgba(255,255,255,0.8); border-radius: 50%; pointer-events: none !important; }
+  #aim { position: absolute; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); background: var(--panel); padding: 3px 10px; border-radius: 6px; font-size: 13px; color: var(--blue); pointer-events: none !important; }
+  #help { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 6px 14px; border-radius: 8px; font-size: 13px; color: var(--dim); pointer-events: none !important; text-align: center; max-width: calc(100vw - 32px); box-sizing: border-box; }
+
+  #toasts { position: absolute; right: 12px; top: 56px; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none !important; }
+  .toast { background: var(--panel); border-left: 3px solid var(--dim); padding: 7px 10px; border-radius: 0 8px 8px 0; font-size: 14px; animation: in 0.2s ease-out; }
+  .toast.good { border-color: var(--green); } .toast.warn { border-color: var(--amber); } .toast.bad { border-color: var(--red); color: #ffd6d1; }
+  @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+
+  #card { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font: 600 34px Georgia, "Leelawadee UI", serif; color: var(--ink); text-shadow: 0 2px 12px rgba(0,0,0,0.6); pointer-events: none !important; animation: in 0.3s ease-out; white-space: nowrap; }
+  #alarm { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); box-sizing: border-box; background: rgba(120, 22, 18, 0.94); border: 2px solid var(--red); border-radius: 12px; padding: 12px 16px; text-align: center; box-shadow: 0 0 0 100vmax rgba(255, 60, 40, 0.10); }
+  #alarm b { letter-spacing: 0.12em; color: #ffd0ca; }
+  #alarm .why { color: #ffd6d1; font-size: 13px; margin-top: 6px; }
+
+  #calls { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); box-sizing: border-box; max-height: 80vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  #calls h2 { margin-top: 0; }
+  #calls button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+  #calls button small { display: block; font-weight: 400; font-size: 12px; opacity: 0.75; }
+  #calls button .k { display: inline-block; min-width: 20px; opacity: 0.6; }
+  #calls .close { text-align: center; margin-top: 10px; }
+
+  #debrief { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 32px)); box-sizing: border-box; max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .stars { font-size: 40px; color: var(--amber); letter-spacing: 6px; }
+  .grade { margin: 0; font-weight: 700; } .grade.pass { color: var(--green); } .grade.fail { color: var(--red); }
+  .scores { display: grid; gap: 6px; margin-top: 12px; }
+  .score { display: grid; grid-template-columns: 130px 1fr 48px; gap: 10px; align-items: center; font-size: 14px; }
+  .score .bar { height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .score .bar i { display: block; height: 100%; background: var(--green); }
+  .score b { text-align: right; font-variant-numeric: tabular-nums; }
+  .rows { margin: 0; padding-left: 20px; }
+  .rows li { padding: 8px 0; border-top: 1px solid var(--line); }
+  .rows li.crit { background: rgba(255, 107, 94, 0.07); }
+  .rows .item { display: block; font-size: 14px; }
+  .rows .item + .item { font-weight: 500; }
+  .rows .tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-right: 4px; color: var(--dim); }
+  .rows .tag.bad { color: var(--red); border-color: var(--red); }
+  .rows .why { font-size: 14px; margin-top: 2px; color: #d9d3c6; }
+  body[data-phase="lobby"] #app, body[data-phase="debrief"] #app { filter: brightness(0.7); }
+  @media (prefers-reduced-motion: reduce) { .toast, #card { animation: none; } }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="hud">
+  <div id="status"></div>
+  <div id="crosshair" hidden></div>
+  <div id="aim" hidden></div>
+  <section id="lobby" hidden></section>
+  <section id="flight" hidden></section>
+  <section id="debrief" hidden></section>
+  <section id="calls" hidden></section>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="card" hidden></div>
+  <div id="alarm" hidden role="alert"></div>
+  <div id="help" hidden></div>
+</div>
+<script>
+  // page errors, for the browser tests (window.__errors)
+  window.__errors = [];
+  addEventListener('error', (e) => window.__errors.push(String(e.message || e)));
+  addEventListener('unhandledrejection', (e) => window.__errors.push(String(e.reason?.message || e.reason)));
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

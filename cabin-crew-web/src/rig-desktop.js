@@ -1,0 +1,79 @@
+// PC controls for testing: WASD to walk, mouse look (pointer lock), click to trigger what the crosshair is on.
+// Eye height 1.6 m. The walls (and the galley and lavatory blocks) keep you inside the cabin; seats do not.
+import * as THREE from 'three';
+import { CABIN, GALLEY, LAV } from './cabin/layout.js';
+
+const R = 0.25; // body radius
+const SPEED = 2.2; // m/s
+
+export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
+  camera.position.set(0, CABIN.eye, 0);
+  rig.add(camera);
+  const keys = new Set();
+  let yaw = 0, pitch = 0;
+  const api = { enabled: true, locked: false };
+
+  dom.addEventListener('click', () => {
+    if (!api.enabled) return;
+    if (document.pointerLockElement === dom) onTrigger();
+    else dom.requestPointerLock?.()?.catch?.(() => {});
+  });
+  document.addEventListener('pointerlockchange', () => { api.locked = document.pointerLockElement === dom; });
+  document.addEventListener('mousemove', (e) => {
+    if (!api.locked || !api.enabled) return;
+    yaw -= e.movementX * 0.0022;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0022));
+  });
+  addEventListener('keydown', (e) => {
+    if (e.target.closest?.('input, textarea')) return;
+    keys.add(e.code);
+    onKey?.(e);
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+
+  /** Keep a point out of the walls and the two solid blocks. */
+  function collide(p) {
+    p.x = Math.max(-CABIN.halfWidth + R, Math.min(CABIN.halfWidth - R, p.x));
+    p.z = Math.max(CABIN.front + R, Math.min(CABIN.rear - R, p.z));
+    for (const b of [GALLEY, LAV]) {
+      const x0 = b.x0 - R, x1 = b.x1 + R, z0 = b.z0 - R, z1 = b.z1 + R;
+      if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) continue;
+      const push = [[p.x - x0, 'x', x0], [x1 - p.x, 'x', x1], [p.z - z0, 'z', z0], [z1 - p.z, 'z', z1]].sort((a, b2) => a[0] - b2[0])[0];
+      p[push[1]] = push[2];
+    }
+  }
+
+  Object.assign(api, {
+    update(dt) {
+      if (!api.enabled) return;
+      const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      if (keys.has('KeyQ')) yaw += dt * 1.8;
+      if (keys.has('KeyE')) yaw -= dt * 1.8;
+      if (f || s) {
+        const n = Math.hypot(f, s);
+        rig.position.x += ((-Math.sin(yaw) * f + Math.cos(yaw) * s) / n) * SPEED * dt;
+        rig.position.z += ((-Math.cos(yaw) * f - Math.sin(yaw) * s) / n) * SPEED * dt;
+      }
+      collide(rig.position);
+      rig.rotation.set(0, yaw, 0);
+      camera.rotation.set(pitch, 0, 0);
+    },
+    teleport(x, z, toYaw = yaw) {
+      rig.position.set(x, 0, z);
+      yaw = toYaw;
+      pitch = 0;
+      collide(rig.position);
+      api.update(0);
+    },
+    look(toYaw, toPitch = 0) { yaw = toYaw; pitch = toPitch; api.update(0); },
+    /** The crosshair ray, world space. */
+    ray() {
+      camera.updateWorldMatrix(true, false);
+      return { origin: camera.getWorldPosition(new THREE.Vector3()), dir: camera.getWorldDirection(new THREE.Vector3()) };
+    },
+    feet: () => rig.position.clone(),
+  });
+  return api;
+}

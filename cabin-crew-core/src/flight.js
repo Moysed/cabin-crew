@@ -39,7 +39,7 @@ const EQUIPMENT = {
   torch: { en: 'torch', th: 'ไฟฉาย' },
   life_vests: { en: 'spare life vests', th: 'เสื้อชูชีพสำรอง' },
 };
-const STATION_KIT = {
+export const STATION_KIT = {
   L1: ['extinguisher', 'oxygen', 'first_aid', 'megaphone'],
   R1: ['extinguisher', 'oxygen', 'smoke_hood', 'fire_bag'],
   L2: ['extinguisher', 'oxygen', 'aed', 'torch'],

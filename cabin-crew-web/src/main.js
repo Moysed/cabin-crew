@@ -1,23 +1,286 @@
-// STUB: proves the page builds, three.js loads and the rules core can be imported from next door.
-// The real game screen replaces this file.
+// Cabin Crew: the game screen (greybox pass).
+// Boot, pick the session client (?offline=1: the in-tab room; else the online room ?room=, default "lobby"),
+// wire the snapshot into the cabin view, the HUD and the interactions, and run the frame loop.
 import * as THREE from 'three';
 import { createLocalClient } from '../../cabin-crew-core/src/local-client.js';
+import { PHASES } from '../../cabin-crew-core/src/flight.js';
+import { Players, selfState } from './sdk/players.js';
+import { buildCabin, PALETTE } from './cabin/build.js';
+import { createView } from './cabin/view.js';
+import { STATION, fireAt } from './cabin/layout.js';
+import { createInteract } from './interact.js';
+import { createHud } from './hud.js';
+import { createMrHud } from './hud-mr.js';
+import { createDesktopRig } from './rig-desktop.js';
+import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
+import { mySeat, callsFor, stepWords } from './my-hints.js';
+import { t, L, lang } from './i18n.js';
 
+const params = new URLSearchParams(location.search);
+const offline = params.get('offline') === '1';
+const roomName = params.get('room') || 'lobby';
+const playerName = (params.get('name') || (offline ? (lang === 'th' ? 'คุณ' : 'You') : '')).slice(0, 16) || `Crew ${Math.floor(Math.random() * 90 + 10)}`;
+
+// ------------------------------------------------------------------ three.js
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 app.append(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#14161a');
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 100);
-camera.position.set(0, 1.6, 3);
-scene.add(new THREE.HemisphereLight('#ffffff', '#444444', 2));
-const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: '#8fbbe3' }));
-box.position.y = 1.2;
-scene.add(box);
+scene.background = new THREE.Color(PALETTE.bg);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 60);
+const rig = new THREE.Group();
+scene.add(rig);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
 
-const client = createLocalClient();
-client.on('state', (s) => { document.title = `Cabin Crew: ${s.phase}`; });
-window.game = { client };
+const cabin = buildCabin();
+scene.add(cabin.root);
+cabin.root.updateMatrixWorld(true);
+const view = createView(cabin);
 
-renderer.setAnimationLoop(() => { box.rotation.y += 0.01; renderer.render(scene, camera); });
+// what I hold, shown in front of me (PC) or in my right hand (MR)
+const held = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), new THREE.MeshLambertMaterial({ color: PALETTE.red }));
+held.visible = false;
+scene.add(held);
+
+// ------------------------------------------------------------------ the session client
+const hudEl = document.getElementById('hud');
+const status = document.getElementById('status');
+status.textContent = offline ? t('offline') : `${t('connecting')} ${roomName}`;
+// Draw one frame before joining the room: building the shaders can freeze the page for seconds on a slow device,
+// and the SDK drops a connection that hears nothing for 6 s. With the freeze behind us the join starts clean.
+renderer.render(scene, camera);
+
+let players = null; // other players (online only): made before the room's welcome, so nobody already there is missed
+let client;
+try {
+  client = offline ? createLocalClient({ name: playerName }) : await connectOnline();
+} catch (e) {
+  status.innerHTML = `<span class="bad">${t('netFail')}</span>`;
+  console.error('[cabin-crew] online room failed:', e);
+  document.body.dataset.phase = 'error';
+  throw e;
+}
+
+async function connectOnline() {
+  // net-client.js is written separately (it may not exist yet): import.meta.glob finds it if it is there,
+  // and an empty glob keeps this page loading either way.
+  const mods = import.meta.glob('./net-client.js');
+  const load = mods['./net-client.js'];
+  if (!load) throw new Error('src/net-client.js is missing');
+  const { connectRoom } = await load();
+  return connectRoom({ room: roomName, name: playerName, setup: (net) => { players = new Players(scene, net); } });
+}
+
+// ------------------------------------------------------------------ HUD, interactions, rigs
+let interact = null;
+let mrRig = null;
+const hud = createHud({ client, onCall: (i) => interact.call(i), onCloseCalls: () => interact.closeCalls() });
+const mrHud = createMrHud({ scene, client });
+interact = createInteract({
+  cabin, client, hud,
+  onHold: (h) => {
+    held.visible = !!h;
+    if (h) held.material.color.set({ extinguisher: PALETTE.red, water: '#7fb6d9', ice: '#c9dde8', kit: '#8a4a2a' }[h]);
+    client.net?.send({ t: 'set', data: { hold: h } });
+    if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
+  },
+});
+interact.onCalls((c) => {
+  hud.calls(c);
+  mrHud.calls(c);
+  if (c && document.pointerLockElement) document.exitPointerLock();
+});
+
+const desktop = createDesktopRig({
+  rig, camera, dom: renderer.domElement,
+  onTrigger: () => { const id = interact.hoveredBy('pc'); if (id) interact.trigger(id); },
+  onKey: (e) => {
+    if (!interact.callsOpen) return;
+    if (e.code === 'Escape') interact.closeCalls();
+    const n = Number(e.key);
+    if (n >= 1 && n <= 9) interact.call(n - 1);
+  },
+});
+desktop.teleport(0, -1.2, 0);
+desktop.look(0, -0.12);
+interact.nearFire = () => {
+  const f = fireAt(client.state?.flight?.world?.fire);
+  if (!f) return false;
+  const me = mrRig ? camera.getWorldPosition(new THREE.Vector3()) : rig.position;
+  return Math.hypot(me.x - f.x, me.z - f.z) < 1.5;
+};
+
+async function startMrFromClick() {
+  let mr;
+  try {
+    mr = await enterMr({ renderer, scene, rig, camera }); // first await inside the click
+  } catch (e) {
+    hud.toast(String(e?.message ?? e), 'bad');
+    return;
+  }
+  desktop.enabled = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  mrRig = createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelButton: panelButton });
+  mrRig.place(interact.seat?.station);
+  cabin.seeThrough(true);
+  mrHud.show(true);
+  hudEl.classList.add('in-mr');
+  mr.onEnd = () => {
+    mrRig.dispose();
+    mrRig = null;
+    mrHud.show(false);
+    cabin.seeThrough(false);
+    hudEl.classList.remove('in-mr');
+    desktop.enabled = true;
+    camera.position.set(0, 1.6, 0);
+    desktop.teleport(0, -1.2, 0);
+  };
+}
+
+/** A button on an MR board or the MR call panel. */
+function panelButton(id) {
+  const [what, arg] = id.split(':');
+  if (what === 'seat') client.send({ t: 'seat', station: arg });
+  if (what === 'start') client.send({ t: 'start' });
+  if (what === 'again') client.send({ t: 'again' });
+  if (what === 'call') interact.call(Number(arg));
+  if (what === 'closecalls') interact.closeCalls();
+}
+
+// status bar: where I am, language, the MR button
+const other = new URLSearchParams(location.search);
+other.set('lang', lang === 'th' ? 'en' : 'th');
+status.innerHTML = `<span>${offline ? t('offline') : `${t('online')} <b>${roomName}</b>`}</span>
+  <a href="?${other}" class="lang">${lang === 'th' ? 'EN' : 'ไทย'}</a>
+  <button id="mr-btn" hidden>${t('enterMr')}</button>`;
+const mrBtn = document.getElementById('mr-btn');
+mrBtn.addEventListener('click', () => { startMrFromClick(); });
+mrSupported().then((ok) => { mrBtn.hidden = !ok; });
+
+// ------------------------------------------------------------------ the room's words
+const hintText = new Map(); // "run/step" -> words, so a 'did' toast can say what was done after the hint is gone
+let lastPhase = null;
+const replies = [];
+
+client.on('state', (s) => {
+  for (const h of s.flight?.hints ?? []) hintText.set(`${h.run}/${h.key}`, h.text);
+  view.apply(s);
+  interact.setSnapshot(s);
+  mrHud.setSnapshot(s);
+  hud.render(s);
+  if (s.phase !== lastPhase) {
+    if (s.phase === 'flight' && lastPhase === 'lobby' && !mrRig) {
+      const st = STATION[mySeat(s, client.id)?.station ?? 'L1'];
+      desktop.teleport(st.stand.x, st.stand.z, st.stand.yaw);
+    }
+    if (s.phase === 'lobby') hintText.clear();
+    lastPhase = s.phase;
+  }
+});
+
+client.on('events', (events) => {
+  const me = interact.seat?.station;
+  for (const e of events) {
+    if (e.type === 'phase') hud.phaseCard(L(PHASES.find((p) => p.id === e.id)?.title) || e.id);
+    if (e.type === 'open') {
+      const run = client.state?.flight?.runs?.find((r) => r.key === e.run);
+      if (run) hud.toast(L(run.title), 'info');
+    }
+    if (e.type === 'did' && (e.kind === 'step' || e.kind === 'violation')) {
+      const words = L(hintText.get(`${e.run}/${e.step}`) ?? stepWords(e.run, e.step, e.violation)) || e.id;
+      const who = e.crew === me ? t('youCap') : e.crew === 'ground' ? t('ground') : e.crew;
+      const flags = (e.flags ?? []).map((f) => t(`flag_${f}`)).join(' ');
+      const msg = `${who}: ${words}${e.kind === 'step' ? ' ✓' : ''}${flags ? ` (${flags})` : ''}`;
+      const kind = e.kind === 'violation' || e.critical ? 'bad' : flags ? 'warn' : 'good';
+      hud.toast(msg, kind);
+      mrHud.toast(msg, kind);
+    }
+    if (e.type === 'critical') {
+      hud.alarm(L(e.violation?.text), L(e.violation?.why));
+      mrHud.alarm(L(e.violation?.text));
+    }
+  }
+});
+
+client.on('reply', (r) => {
+  replies.push(r);
+  if (replies.length > 50) replies.shift();
+  if (!r.ok) { hud.toast(r.reason, 'warn'); mrHud.toast(t(r.reason), 'warn'); return; }
+  if (r.kind === 'rejected' || r.kind === 'repeat') { hud.toast(r.kind, 'warn'); mrHud.toast(t(r.kind), 'warn'); }
+});
+
+
+// ------------------------------------------------------------------ aim label
+const NAME = {
+  lever: (it) => `${t('lever')} ${it.target}`, window: (it) => `${t('window')} ${it.target}`, handle: (it) => `${t('handle')} ${it.target}`,
+  jumpseat: (it) => `${t('jumpseat')} ${it.target}`, card: (it) => `${t('card')} ${it.target}`, handset: (it) => `${t('handset')} ${it.target}`,
+  item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
+  demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
+};
+
+// ------------------------------------------------------------------ frame loop
+const timer = new THREE.Timer();
+let hudT = 0;
+renderer.setAnimationLoop((now) => {
+  timer.update(now);
+  const dt = Math.min(timer.getDelta(), 0.1), time = timer.getElapsed();
+  let sources;
+  if (mrRig) {
+    mrRig.update(dt);
+    sources = mrRig.sources();
+  } else {
+    desktop.update(dt);
+    sources = client.state?.phase === 'flight' ? [{ key: 'pc', ray: desktop.ray() }] : [];
+  }
+  interact.update(dt, time, sources);
+  view.update(dt, time);
+
+  const aimed = interact.hoveredBy('pc');
+  const it = aimed && cabin.items.get(aimed);
+  hud.aim(it ? NAME[it.kind]?.(it) ?? it.id : null);
+  hud.help(!mrRig && !desktop.locked && client.state?.phase === 'flight' && !interact.callsOpen);
+
+  if (held.visible) {
+    const hand = mrRig?.mr.controllers.right?.grip;
+    if (hand) hand.getWorldPosition(held.position);
+    else held.position.copy(camera.localToWorld(new THREE.Vector3(0.25, -0.25, -0.5)));
+  }
+
+  hudT -= dt;
+  if (hudT <= 0) { hudT = 0.25; hud.tick(); mrHud.update(); }
+
+  players?.update(dt);
+  client.net?.sendState(selfState({ camera, mr: mrRig?.mr ?? null }), dt);
+  renderer.render(scene, camera);
+});
+
+// ------------------------------------------------------------------ debug handle for tests
+window.game = {
+  client,
+  /** The other players the SDK is drawing (online only). */
+  others: () => (players ? [...players.remotes.values()].map((r) => ({ id: r.id, name: r.name, seen: r.seen, shown: r.avatar.root.visible })) : null),
+  get state() { return client.state; },
+  get snapshot() { return client.state; },
+  get interactables() { return [...cabin.items.keys()]; },
+  item: (id) => { const it = cabin.items.get(id); return it && { id: it.id, kind: it.kind, target: it.target, pos: it.pos.toArray() }; },
+  /** Straight to the room, no object involved. */
+  act: (id, target) => client.send({ t: 'act', id, ...(target != null ? { target } : {}) }),
+  send: (msg) => client.send(msg),
+  teleport: (x, z, yaw) => desktop.teleport(x, z, yaw),
+  look: (yaw, pitch) => desktop.look(yaw, pitch),
+  /** The same path as a real trigger on that object. */
+  clickOn: (id) => interact.trigger(id),
+  calls: () => callsFor(client.state, interact.seat),
+  call: (which) => interact.call(which),
+  glowing: () => [...interact.glowing()],
+  get hold() { return interact.hold; },
+  replies,
+  drawCalls: () => renderer.info.render.calls,
+  hudText: () => hudEl.innerText,
+};
