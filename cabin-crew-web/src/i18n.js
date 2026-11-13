@@ -102,6 +102,53 @@ const WORDS = {
   rack: { en: 'Equipment', th: 'อุปกรณ์' },
   checked: { en: 'OK', th: 'OK' },
   seated: { en: 'seated', th: 'นั่งแล้ว' },
+  // passengers
+  hold_juice: { en: 'juice', th: 'น้ำผลไม้' },
+  hold_coffee: { en: 'coffee', th: 'กาแฟ' },
+  hold_blanket: { en: 'blanket', th: 'ผ้าห่ม' },
+  hold_sickbag: { en: 'sick bag', th: 'ถุงอาเจียน' },
+  hold_bag: { en: 'oversized bag', th: 'กระเป๋าใบใหญ่' },
+  exit: { en: 'EXIT', th: 'ทางออก' },
+  exitRow: { en: 'EXIT ROW', th: 'แถวทางออก' },
+  exitOk: { en: 'Able and willing', th: 'เปิดทางออกได้' },
+  unfit_child: { en: 'A child', th: 'เป็นเด็ก' },
+  unfit_unwilling: { en: 'Not willing', th: 'ไม่ยินดี' },
+  unfit_injured: { en: 'Injured', th: 'บาดเจ็บ' },
+  wrongSeat: { en: 'Wrong seat', th: 'นั่งผิดที่' },
+  rightSeat: { en: 'Right seat', th: 'ที่นั่งถูกต้อง' },
+  upset: { en: 'Upset', th: 'ไม่พอใจ' },
+  need_water: { en: 'Water please', th: 'ขอน้ำ' },
+  need_blanket: { en: 'Blanket please', th: 'ขอผ้าห่ม' },
+  need_sickbag: { en: 'Sick bag please', th: 'ขอถุงอาเจียน' },
+  beltOpen: { en: 'Belt open', th: 'ไม่ได้รัดเข็มขัด' },
+  seatbelt: { en: 'FASTEN SEATBELT', th: 'รัดเข็มขัดนิรภัย' },
+  cartBay: { en: 'CART BAY', th: 'ช่องเก็บรถเข็น' },
+  locker: { en: 'Locker', th: 'ตู้เก็บของ' },
+  cart: { en: 'Drinks cart', th: 'รถเข็นเครื่องดื่ม' },
+  brake: { en: 'Cart brake', th: 'เบรกรถเข็น' },
+  bay: { en: 'Cart bay', th: 'ช่องเก็บรถเข็น' },
+  bag: { en: 'Oversized bag', th: 'กระเป๋าใบใหญ่' },
+  handover: { en: 'Ground staff (hand over the bag)', th: 'พนักงานภาคพื้น (ส่งกระเป๋า)' },
+  pass: { en: 'Boarding pass', th: 'Boarding pass' },
+  belt: { en: 'Seatbelt', th: 'เข็มขัดนิรภัย' },
+  askFirst: { en: 'Ask them first', th: 'ถามผู้โดยสารก่อน' },
+  wrongDrink: { en: 'That is not what they asked for', th: 'นั่นไม่ใช่สิ่งที่เขาขอ' },
+  needDrink: { en: 'Take a drink from the cart first', th: 'หยิบเครื่องดื่มจากรถเข็นก่อน' },
+  cartFar: { en: 'Bring the cart closer', th: 'เข็นรถเข็นมาใกล้กว่านี้' },
+  needCart: { en: 'Bring the cart here first', th: 'เข็นรถเข็นมาที่นี่ก่อน' },
+  needBag: { en: 'Carry the tagged bag here', th: 'ถือกระเป๋าที่ติดป้ายแล้วมาที่นี่' },
+  bring_water: { en: 'They need water', th: 'ผู้โดยสารต้องการน้ำ' },
+  bring_blanket: { en: 'They need a blanket (rear locker)', th: 'ผู้โดยสารต้องการผ้าห่ม (ตู้ด้านหลัง)' },
+  bring_sickbag: { en: 'They need a sick bag (rear locker)', th: 'ผู้โดยสารต้องการถุงอาเจียน (ตู้ด้านหลัง)' },
+  cartTaken: { en: 'Pushing the cart', th: 'กำลังเข็นรถเข็น' },
+  cartParked: { en: 'Cart parked', th: 'จอดรถเข็นแล้ว' },
+  runEnded: { en: 'ended unfinished', th: 'จบโดยยังไม่เสร็จ' },
+};
+
+const DRINK = {
+  water: { en: 'Water', th: 'น้ำเปล่า' },
+  juice: { en: 'Juice', th: 'น้ำผลไม้' },
+  coffee: { en: 'Coffee', th: 'กาแฟ' },
 };
 
 const DEMO = {
@@ -146,6 +193,7 @@ const CALL = {
   report_secure: { en: 'Purser: {t} cabin secure', th: 'แจ้ง Purser: {t} cabin secure' },
   call_for_help: { en: 'All crew: fire', th: 'เรียกลูกเรือ: ไฟไหม้' },
   call_flight_deck: { en: 'Flight deck: fire report', th: 'แจ้งห้องนักบิน: ไฟไหม้' },
+  pa_seatbelts: { en: 'PA: fasten seatbelts', th: 'PA: รัดเข็มขัดนิรภัย' },
 };
 
 export const t = (key) => L(WORDS[key]) || key;
@@ -153,6 +201,7 @@ export const demoName = (id) => L(DEMO[id]) || id;
 export const kitName = (kind) => L(KIT[kind]) || kind;
 export const defectName = (kind) => L(DEFECT[kind]) || kind;
 export const zoneName = (id) => L(ZONE[id]) || id;
+export const drinkName = (id) => L(DRINK[id]) || id;
 
 /** The name of a call target: a zone, an equipment item, or a door id as it is. */
 export function targetName(target) {

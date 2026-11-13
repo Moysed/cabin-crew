@@ -86,7 +86,13 @@ interact = createInteract({
   cabin, client, hud,
   onHold: (h) => {
     held.visible = !!h;
-    if (h) held.material.color.set({ extinguisher: PALETTE.red, water: '#7fb6d9', ice: '#c9dde8', kit: '#8a4a2a' }[h]);
+    if (h) held.material.color.set({
+      extinguisher: PALETTE.red, water: '#7fb6d9', ice: '#c9dde8', kit: '#8a4a2a',
+      juice: '#f0a030', coffee: '#6b4423', blanket: '#5b7fc0', sickbag: '#f4f4f4', bag: '#7a4f2e',
+    }[h] ?? '#999');
+    held.scale.setScalar(1);
+    if (h === 'bag') held.scale.set(5, 3.4, 3.6); // the oversized bag, carried low
+    view.setHold(h);
     client.net?.send({ t: 'set', data: { hold: h } });
     if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
   },
@@ -109,6 +115,10 @@ const desktop = createDesktopRig({
 });
 desktop.teleport(0, -1.2, 0);
 desktop.look(0, -0.12);
+interact.mePos = () => {
+  const me = mrRig ? camera.getWorldPosition(new THREE.Vector3()) : rig.position;
+  return { x: me.x, z: me.z };
+};
 interact.nearFire = () => {
   const f = fireAt(client.state?.flight?.world?.fire);
   if (!f) return false;
@@ -165,11 +175,14 @@ mrSupported().then((ok) => { mrBtn.hidden = !ok; });
 
 // ------------------------------------------------------------------ the room's words
 const hintText = new Map(); // "run/step" -> words, so a 'did' toast can say what was done after the hint is gone
+const runTitle = new Map(); // run key -> title, for the toast when it closes (closed runs leave the snapshot)
+const PASSENGER_RUNS = /^(exit_row|seat_mixup|giant_bag|cart_service|call_\d+|turbulence)$/;
 let lastPhase = null;
 const replies = [];
 
 client.on('state', (s) => {
   for (const h of s.flight?.hints ?? []) hintText.set(`${h.run}/${h.key}`, h.text);
+  for (const r of s.flight?.runs ?? []) runTitle.set(r.key, r.title);
   view.apply(s);
   interact.setSnapshot(s);
   mrHud.setSnapshot(s);
@@ -192,6 +205,12 @@ client.on('events', (events) => {
       const run = client.state?.flight?.runs?.find((r) => r.key === e.run);
       if (run) hud.toast(L(run.title), 'info');
     }
+    if (e.type === 'close' && PASSENGER_RUNS.test(e.run) && runTitle.has(e.run)) {
+      const msg = `${L(runTitle.get(e.run))} ${e.complete ? '✓' : `(${t('runEnded')})`}`;
+      hud.toast(msg, e.complete ? 'good' : 'warn');
+      mrHud.toast(msg, e.complete ? 'good' : 'warn');
+    }
+    if (e.type === 'did' && e.kind === 'violation' && e.id === 'reseat_passenger' && /^(sit|stand):/.test(e.target ?? '')) view.markUpset(e.target);
     if (e.type === 'did' && (e.kind === 'step' || e.kind === 'violation')) {
       const words = L(hintText.get(`${e.run}/${e.step}`) ?? stepWords(e.run, e.step, e.violation)) || e.id;
       const who = e.crew === me ? t('youCap') : e.crew === 'ground' ? t('ground') : e.crew;
@@ -211,6 +230,12 @@ client.on('events', (events) => {
 client.on('reply', (r) => {
   replies.push(r);
   if (replies.length > 50) replies.shift();
+  interact.onReply(r);
+  const id = r.intent?.id ?? '';
+  // the room's "no" in the words of the moment: a wrong drink or thing, a move before asking
+  const say = !r.ok && r.reason === 'not_now' && /^(serve_|give_)/.test(id) ? 'wrongDrink'
+    : r.kind === 'rejected' && id === 'reseat_passenger' ? 'askFirst' : null;
+  if (say) { hud.toast(say, 'warn'); mrHud.toast(t(say), 'warn'); return; }
   if (!r.ok) { hud.toast(r.reason, 'warn'); mrHud.toast(t(r.reason), 'warn'); return; }
   if (r.kind === 'rejected' || r.kind === 'repeat') { hud.toast(r.kind, 'warn'); mrHud.toast(t(r.kind), 'warn'); }
 });
@@ -222,6 +247,8 @@ const NAME = {
   jumpseat: (it) => `${t('jumpseat')} ${it.target}`, card: (it) => `${t('card')} ${it.target}`, handset: (it) => `${t('handset')} ${it.target}`,
   item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
   demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
+  pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
+  belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
 
 // ------------------------------------------------------------------ frame loop
@@ -238,6 +265,15 @@ renderer.setAnimationLoop((now) => {
     desktop.update(dt);
     sources = client.state?.phase === 'flight' ? [{ key: 'pc', ray: desktop.ray() }] : [];
   }
+  // the cart I push stays in front of me
+  if (interact.cart.pushing) {
+    const me = interact.mePos(), dir = camera.getWorldDirection(new THREE.Vector3());
+    const n = Math.hypot(dir.x, dir.z) || 1;
+    interact.moveCart(me.x + (dir.x / n) * 0.8, me.z + (dir.z / n) * 0.8);
+  }
+  view.placeCart(interact.cart);
+  // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)
+  if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
   view.update(dt, time);
 
@@ -249,7 +285,7 @@ renderer.setAnimationLoop((now) => {
   if (held.visible) {
     const hand = mrRig?.mr.controllers.right?.grip;
     if (hand) hand.getWorldPosition(held.position);
-    else held.position.copy(camera.localToWorld(new THREE.Vector3(0.25, -0.25, -0.5)));
+    else held.position.copy(camera.localToWorld(interact.hold === 'bag' ? new THREE.Vector3(0.35, -0.8, -0.6) : new THREE.Vector3(0.25, -0.25, -0.5)));
   }
 
   hudT -= dt;
@@ -282,5 +318,8 @@ window.game = {
   get hold() { return interact.hold; },
   replies,
   drawCalls: () => renderer.info.render.calls,
+  /** Passengers on screen: { drawn, seated, standing, at: { key: seat | 'aisle' }, labels: { key: words }, lights, bag }. */
+  passengers: () => view.people(),
+  get cart() { return { ...interact.cart }; },
   hudText: () => hudEl.innerText,
 };

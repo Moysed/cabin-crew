@@ -1,20 +1,25 @@
 // What each hand (or the PC crosshair) is on, the "do this now" glow, and what a trigger does.
 // A trigger only ever asks the room ({ t:'act', id, target }); the room decides and the next snapshot shows it.
 // The handset opens the call panel instead. Holding things (the battery fire) is local in this pass and is
-// shown to the others with the SDK 'set' message (data.hold).
+// shown to the others with the SDK 'set' message (data.hold). The drinks cart I push is local too (its place is
+// not shared yet: each player sees their own cart).
 import * as THREE from 'three';
-import { REACH } from './cabin/layout.js';
+import { REACH, CART, CART_REACH, clampCart } from './cabin/layout.js';
 import { PALETTE } from './cabin/build.js';
 import { mySeat, glowIds, callsFor } from './my-hints.js';
 
 const HOVER = new THREE.Color(PALETTE.hover);
 const GLOW = new THREE.Color(PALETTE.amber);
 const ray = new THREE.Raycaster();
+/** Hidden things (a bag I carry, the hand-over spot before it is needed) cannot be touched. */
+const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 
 export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   let snap = null, seat = null, glow = new Set();
   const hovered = new Map(); // source key -> item id
-  let hold = null; // 'extinguisher' | 'water' | 'ice' | 'kit' | null
+  let hold = null; // 'extinguisher' | 'water' | 'ice' | 'kit' | 'juice' | 'coffee' | 'blanket' | 'sickbag' | 'bag' | null
+  const cart = { pushing: false, x: CART.home.x, z: CART.home.z };
+  let stowedSeen = false;
   let calls = null; // { station } while the handset panel is open
   const callListeners = [];
 
@@ -25,6 +30,29 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   function setHold(h) {
     hold = h;
     onHold(h);
+  }
+
+  const GIVE = { water: 'serve_water', juice: 'serve_juice', coffee: 'serve_coffee', blanket: 'give_blanket', sickbag: 'give_sickbag' };
+  const DRINKS = new Set(['water', 'juice', 'coffee']);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  function cartHome() { cart.pushing = false; cart.x = CART.home.x; cart.z = CART.home.z; }
+
+  /** A passenger: what they need from me right now, from the world. */
+  function paxIntent(target) {
+    const w = world();
+    if (/^(sit|stand):/.test(target)) return { id: 'reseat_passenger', target }; // the seat mix-up: move this one
+    const ex = openRun('exit_row') ? w?.boarding?.exitRow?.find((e) => e.seat === target && !e.moved) : null;
+    if (ex) return { id: ex.briefed ? 'reseat_passenger' : 'brief_exit_row', target };
+    const call = w?.calls?.find((c) => c.seat === target && c.state !== 'done');
+    if (call?.state === 'ringing') return { id: 'answer_call', target };
+    if (call?.state === 'answered') return GIVE[hold] ? { id: GIVE[hold], target, give: true } : { local: `bring_${call.need}` };
+    const order = w?.service && !w.service.over ? w.service.orders.find((o) => o.seat === target && !o.served) : null;
+    if (order) {
+      if (!DRINKS.has(hold)) return { local: 'needDrink' };
+      if (!api.cartNear()) return { local: 'cartFar' };
+      return { id: `serve_${hold}`, target, give: true }; // the wrong drink: the room says not_now
+    }
+    return null;
   }
 
   /** What a trigger on this item means right now: an intent for the room, or something local. */
@@ -52,6 +80,19 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'lav': return { id: 'check_lav' };
       case 'demo': return { id: `demo_${item.target}` };
       case 'passenger': return { id: 'move_passengers' };
+      case 'pax': return paxIntent(item.target);
+      case 'pass': return { id: 'check_boarding_pass', target: item.target };
+      case 'belt': return { id: 'fasten_belt', target: item.target };
+      case 'bag': {
+        const st = w?.boarding?.bag?.state;
+        if (st === 'aisle') return { id: 'tag_bag' };
+        if (st === 'tagged') return { pick: 'bag' };
+        return null;
+      }
+      case 'handover': return hold === 'bag' ? { id: 'bag_to_door', give: true } : { local: 'needBag' };
+      case 'cart': return { cart: true };
+      case 'brake': return { id: 'brake_cart' };
+      case 'bay': return api.haveCart() ? { id: 'stow_cart' } : { local: 'needCart' };
       case 'fire': {
         const state = w?.fire?.state;
         if (state === 'bagged') return { id: 'monitor_device' };
@@ -69,13 +110,32 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     get hold() { return hold; },
     get callsOpen() { return calls; },
     get seat() { return seat; },
+    get cart() { return cart; },
+    /** Where I stand (x, z): set by the page (the PC rig, or the head in MR). */
+    mePos: () => ({ x: 0, z: 0 }),
+    cartNear: () => dist(cart, api.mePos()) <= CART_REACH,
+    haveCart: () => cart.pushing || dist(cart, CART.home) < 1.2,
+    /** While I push it, the cart goes where the page puts it (in front of me). */
+    moveCart(x, z) { if (!cart.pushing) return; const p = clampCart({ x, z }); cart.x = p.x; cart.z = p.z; },
+    /** The room's answer to my own request: what I handed over is gone from my hands. */
+    onReply(r) {
+      const id = r?.intent?.id;
+      if (!r?.ok || !id || (r.kind !== 'step' && r.kind !== 'violation')) return;
+      if (/^(serve_|give_)/.test(id) || id === 'bag_to_door') setHold(null);
+      if (id === 'stow_cart' && r.kind === 'step') cartHome();
+    },
     glowing: () => glow,
 
     setSnapshot(s) {
       snap = s;
       seat = mySeat(s, client.id);
       glow = glowIds(s, seat);
-      if (s?.phase !== 'flight') { if (hold) setHold(null); if (calls) api.closeCalls(); }
+      if (s?.phase !== 'flight') { if (hold) setHold(null); if (calls) api.closeCalls(); cartHome(); }
+      const w = s?.flight?.world;
+      const stowed = !!w?.service?.stowed;
+      if (stowed && !stowedSeen) cartHome(); // stowed (by me or a helper): back in its bay
+      stowedSeen = stowed;
+      if (hold === 'bag' && w?.boarding?.bag?.state !== 'tagged') setHold(null); // gone, or left when the door shut
       if (calls) api.renderCalls();
     },
 
@@ -84,6 +144,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (src.pos) {
         let best = null, bestD = REACH.hand;
         for (const it of cabin.items.values()) {
+          if (!shown(it.mesh)) continue;
           const d = it.pos.distanceTo(src.pos);
           if (d < bestD) { bestD = d; best = it.id; }
         }
@@ -91,7 +152,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       }
       ray.set(src.ray.origin, src.ray.dir);
       ray.far = src.max ?? REACH.look;
-      const meshes = [...cabin.items.values()].map((it) => it.mesh);
+      const meshes = [...cabin.items.values()].filter((it) => shown(it.mesh)).map((it) => it.mesh);
       const hit = ray.intersectObjects(meshes, false)[0];
       return hit?.object.userData.item ?? null;
     },
@@ -122,6 +183,12 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (!what) return { error: 'inert' };
       if (what.local) { hud.toast(what.local, 'info'); return what; }
       if (what.calls) { api.openCalls(what.calls); return what; }
+      if (what.cart) {
+        cart.pushing = !cart.pushing;
+        hud.toast(cart.pushing ? 'cartTaken' : 'cartParked', 'info');
+        return { ...what, pushing: cart.pushing };
+      }
+      if (what.give) { const { give, ...intent } = what; send(intent); return what; } // the hands empty when the room says yes
       if (what.pick) { setHold(hold === what.pick ? null : what.pick); api.kitSent = false; return what; }
       if (['extinguish', 'pour_water', 'use_ice', 'bag_device'].includes(what.id)) { send(what); if (what.id !== 'extinguish') setHold(null); return what; }
       return send(what);

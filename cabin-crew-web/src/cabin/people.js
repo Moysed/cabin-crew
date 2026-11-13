@@ -1,0 +1,322 @@
+// The passengers and their trouble, drawn from snapshot.flight (PROTOCOL.md section 4): everyone in their seat
+// (two instanced meshes: bodies and heads), and on top of that whatever a passenger needs right now: their body
+// becomes an interactable (pax:<seat>, pax:sit:<seat>, pax:stand:<seat>), a label over their head (the exit row
+// answer, the drink they ordered, what the call bell was for), boarding passes, the oversized bag, open belts and
+// call lights. Like view.js it keeps meshes, never its own idea of the game.
+import * as THREE from 'three';
+import { PAX, sitAt, standAt, passAt, beltAt, bagAt, BAG } from './layout.js';
+import { PALETTE, text } from './build.js';
+import { t, drinkName } from '../i18n.js';
+
+const CAP = 40; // 30 passengers, plus room to spare
+const SHIRTS = ['#7a8fa6', '#a67a6b', '#6f9a7d', '#b59a5a', '#8a7aa6', '#5f7f8f', '#a6866f', '#6d7d5a', '#9a6f86', '#7f8a96'];
+const SKIN = ['#e0b896', '#c99a74', '#8d5f3e', '#f0cfb0', '#a8754f'];
+const DRINK_BG = { water: '#7fb6d9', juice: '#f0a030', coffee: '#8a5a3a' };
+const GREEN = '#4fae6e', RED = PALETTE.red, AMBER = PALETTE.amber;
+
+/** A stable small number from a string, for a figure's colours. */
+const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * Where everyone is, from the snapshot: figure key -> { x, z, standing, seat }.
+ * The key is the passenger's own seat ("3C"), or "stand:3C" for the second passenger of a seat mix-up.
+ */
+export function figuresOf(flight) {
+  const out = new Map();
+  for (const seat of flight?.passengers ?? []) { const p = sitAt(seat); if (p) out.set(seat, p); }
+  const b = flight?.world?.boarding;
+  for (const e of b?.exitRow ?? []) if (e.moved && e.to) out.set(e.seat, sitAt(e.to));
+  const m = b?.mixup;
+  if (m) {
+    const X = m.seat;
+    if (m.resolved) {
+      if (m.wrong === `sit:${X}`) { out.set(X, sitAt(m.to)); out.set(`stand:${X}`, sitAt(X)); }
+      else out.set(`stand:${X}`, sitAt(m.to));
+    } else if (!m.over) out.set(`stand:${X}`, standAt(X));
+    // (a mix-up nobody sorted out: the passenger in the aisle leaves with the ground staff)
+  }
+  for (const [k, v] of out) if (!v) out.delete(k);
+  return out;
+}
+
+export function createPeople(cabin) {
+  const bodyGeo = new THREE.BoxGeometry(PAX.w, 1, PAX.d); // unit height, scaled per figure
+  const headGeo = new THREE.SphereGeometry(PAX.headR, 12, 8);
+  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial(), CAP);
+  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial(), CAP);
+  const white = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < CAP; i++) { bodies.setColorAt(i, white); heads.setColorAt(i, white); }
+  bodies.frustumCulled = heads.frustumCulled = false;
+  bodies.count = heads.count = 0;
+  cabin.root.add(bodies, heads);
+
+  const lightMat = new THREE.MeshBasicMaterial({ color: AMBER, toneMapped: false });
+  const lightGeo = new THREE.SphereGeometry(0.05, 10, 8);
+  const tagMat = new THREE.MeshLambertMaterial({ color: '#f2d64b' });
+  const labelMats = new Map(); // "words|bg|ink" -> SpriteMaterial (shared by every label with those words)
+
+  const specials = new Map(); // item id -> { key, mesh }
+  const labels = new Map(); // figure key -> { sprite, words }
+  const lights = new Map(); // seat -> mesh
+  const extras = new Map(); // item id (pass:, belt:, bag) -> { mesh, sig }
+  let bag = null; // { mesh, tag, interactive }
+  let localHold = null;
+  let upsetTarget = null; // who was moved by mistake in the mix-up (the room's state only says that someone was)
+  let figures = new Map();
+  let info = { drawn: 0, seated: 0, standing: 0 };
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+
+  function labelMaterial(words, bg, ink = '#1d232a') {
+    const key = `${words}|${bg}|${ink}`;
+    if (labelMats.has(key)) return labelMats.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = 320; cv.height = 72;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.roundRect(3, 3, 314, 66, 18); ctx.fill();
+    text(ctx, words, 160, 37, { size: 34, color: ink, max: 296 });
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false });
+    labelMats.set(key, mat);
+    return mat;
+  }
+
+  const figColor = (key) => SHIRTS[hash(key) % SHIRTS.length];
+
+  function bodyMesh(key, fig) {
+    const h = fig.standing ? PAX.stand : PAX.sit;
+    const m = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: figColor(key) }));
+    m.position.set(fig.x, h.bodyY, fig.z);
+    m.scale.set(1, h.bodyH, 1);
+    return m;
+  }
+
+  /** Make the set of live interactables (or plain meshes) under ids match `want`: id -> { make(), sig }. */
+  function syncSet(have, want, kind) {
+    for (const [id, x] of have) {
+      if (want.has(id) && want.get(id).sig === x.sig) continue;
+      cabin.removeItem(id);
+      x.mesh.material.dispose?.();
+      have.delete(id);
+    }
+    for (const [id, w] of want) {
+      if (have.has(id)) continue;
+      const mesh = w.make();
+      cabin.addItem(id, w.kind ?? kind, w.target, mesh);
+      have.set(id, { mesh, sig: w.sig, key: w.key });
+    }
+  }
+
+  function syncLabels(want) { // figure key -> [words, bg, ink?]
+    const sigOf = (key, w) => { const f = figures.get(key); return f ? `${w.join('|')}@${f.x},${f.z},${f.standing}` : null; };
+    for (const [key, l] of labels) {
+      const w = want.get(key);
+      if (w && sigOf(key, w) === l.sig) continue;
+      l.sprite.removeFromParent();
+      labels.delete(key);
+    }
+    for (const [key, w] of want) {
+      if (labels.has(key)) continue;
+      const fig = figures.get(key);
+      if (!fig) continue;
+      const sprite = new THREE.Sprite(labelMaterial(...w));
+      sprite.scale.set(0.34, 0.077, 1);
+      sprite.position.set(fig.x, (fig.standing ? PAX.stand : PAX.sit).labelY, fig.z);
+      sprite.renderOrder = 2;
+      cabin.root.add(sprite);
+      labels.set(key, { sprite, sig: sigOf(key, w), words: w[0] });
+    }
+  }
+
+  function syncLights(seats) {
+    for (const [seat, m] of lights) if (!seats.has(seat)) { m.removeFromParent(); lights.delete(seat); }
+    for (const seat of seats) {
+      if (lights.has(seat)) continue;
+      const fig = [...figures.values()].find((f) => f.seat === seat) ?? sitAt(seat);
+      const m = new THREE.Mesh(lightGeo, lightMat);
+      m.position.set(fig.x, PAX.sit.headY + 0.22, fig.z);
+      cabin.root.add(m);
+      lights.set(seat, m);
+    }
+  }
+
+  function syncBag(b) {
+    const want = b && b.state !== 'gone' ? b : null;
+    if (!want) { if (bag) { cabin.removeItem('bag'); bag.mesh.removeFromParent(); bag = null; } return; }
+    if (!bag) {
+      const p = bagAt(want.seat);
+      if (!p) return;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(BAG.w, BAG.h, BAG.d), new THREE.MeshLambertMaterial({ color: '#7a4f2e' }));
+      mesh.position.set(p.x, p.y, p.z);
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), tagMat);
+      tag.position.set(0, BAG.h / 2 + 0.04, BAG.d / 2 - 0.02);
+      mesh.add(tag);
+      bag = { mesh, tag, interactive: false };
+      cabin.root.add(mesh);
+    }
+    const interactive = want.state === 'aisle' || want.state === 'tagged';
+    if (interactive && !bag.interactive) cabin.addItem('bag', 'bag', null, bag.mesh);
+    if (!interactive && bag.interactive) { cabin.items.delete('bag'); bag.mesh.material.emissive.setRGB(0, 0, 0); }
+    bag.interactive = interactive;
+    bag.tag.visible = want.state === 'tagged';
+    bag.mesh.visible = !(want.state === 'tagged' && localHold === 'bag'); // I am carrying it
+  }
+
+  let lastSnap = null;
+
+  const api = {
+    /** A new snapshot. hideSeat: a seat whose passenger is drawn by someone else (the fire). */
+    apply(snap, { hideSeat = null } = {}) {
+      lastSnap = snap;
+      const f = snap?.flight ?? null;
+      const w = f?.world ?? null;
+      figures = figuresOf(f);
+      const runs = new Set((f?.runs ?? []).map((r) => r.id));
+      const wantPax = new Map(); // pax:... -> { key, target }
+      const wantLabels = new Map();
+      const wantExtras = new Map();
+      const ring = new Set();
+      const b = w?.boarding;
+
+      // the exit row: ask, then the answer over their head; the unfit (or anyone, a mistake) can be moved
+      if (runs.has('exit_row')) {
+        for (const e of b?.exitRow ?? []) {
+          if (e.moved) continue;
+          wantPax.set(`pax:${e.seat}`, { key: e.seat, target: e.seat });
+          if (e.briefed) wantLabels.set(e.seat, e.unfit ? [t(`unfit_${e.unfit}`), RED, '#fff6ea'] : [t('exitOk'), GREEN, '#fff6ea']);
+        }
+      }
+      // the seat mix-up: two people, two passes
+      const m = b?.mixup;
+      if (m && !m.over && !m.resolved) {
+        const X = m.seat;
+        const keyOf = (side) => (side === 'sit' ? X : `stand:${X}`);
+        for (const side of ['sit', 'stand']) {
+          const key = keyOf(side), fig = figures.get(key);
+          if (!fig) continue;
+          wantPax.set(`pax:${side}:${X}`, { key, target: `${side}:${X}` });
+          const read = !!m.checked?.[side];
+          const p = passAt(fig);
+          wantExtras.set(`pass:${side}:${X}`, {
+            kind: 'pass', target: `${side}:${X}`, sig: String(read),
+            make: () => {
+              const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.012), new THREE.MeshLambertMaterial({ color: read ? '#bfe3c8' : '#f6f2e6' }));
+              mesh.position.set(p.x, p.y, p.z);
+              return mesh;
+            },
+          });
+        }
+        if (m.wrong) {
+          const wrongKey = keyOf(m.wrong.split(':')[0]);
+          for (const side of ['sit', 'stand']) {
+            const key = keyOf(side);
+            wantLabels.set(key, key === wrongKey ? [t('wrongSeat'), RED, '#fff6ea'] : [t('rightSeat'), GREEN, '#fff6ea']);
+          }
+        }
+        // the room names who was moved by mistake (older snapshots only said true: then the remembered target is used)
+        const upsetWho = typeof m.upset === 'string' ? m.upset : m.upset ? upsetTarget : null;
+        if (upsetWho) wantLabels.set(keyOf(upsetWho.split(':')[0]), [t('upset'), AMBER]);
+      }
+      if (!m || m.over || m.resolved) upsetTarget = null;
+      syncBag(b?.bag ?? null);
+      cabin.handover.visible = b?.bag?.state === 'tagged';
+
+      // drinks: the order over the head of everyone still waiting
+      const sv = w?.service;
+      if (sv && !sv.over) {
+        for (const o of sv.orders) {
+          if (o.served) continue;
+          wantPax.set(`pax:${o.seat}`, { key: o.seat, target: o.seat });
+          wantLabels.set(o.seat, [drinkName(o.drink), DRINK_BG[o.drink] ?? AMBER, o.drink === 'coffee' ? '#fff6ea' : '#1d232a']);
+        }
+      }
+      // call bells: a light while it rings, then what they need
+      for (const call of w?.calls ?? []) {
+        if (call.state === 'done') continue;
+        wantPax.set(`pax:${call.seat}`, { key: call.seat, target: call.seat });
+        if (call.state === 'ringing') ring.add(call.seat);
+        if (call.state === 'answered' && call.need) wantLabels.set(call.seat, [t(`need_${call.need}`), AMBER]);
+      }
+      // turbulence: open belts
+      for (const u of w?.turbulence?.unbelted ?? []) {
+        if (u.fastened) continue;
+        const p = beltAt(u.seat);
+        if (!p) continue;
+        wantExtras.set(`belt:${u.seat}`, {
+          kind: 'belt', target: u.seat, sig: 'open',
+          make: () => {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.3), new THREE.MeshLambertMaterial({ color: AMBER }));
+            mesh.position.set(p.x, p.y, p.z);
+            mesh.rotation.x = 0.9; // hanging down off the front of the seat
+            return mesh;
+          },
+        });
+        if (!wantLabels.has(u.seat)) wantLabels.set(u.seat, [t('beltOpen'), AMBER]);
+      }
+
+      // special bodies: interactables in place of the instanced body
+      const wantBodies = new Map();
+      for (const [id, s] of wantPax) {
+        const fig = figures.get(s.key);
+        if (!fig) continue;
+        wantBodies.set(id, { kind: 'pax', target: s.target, key: s.key, sig: `${fig.x},${fig.z},${fig.standing}`, make: () => bodyMesh(s.key, fig) });
+      }
+      syncSet(specials, wantBodies, 'pax');
+      syncSet(extras, wantExtras, 'extra');
+      syncLabels(wantLabels);
+      syncLights(ring);
+
+      // everyone else: instanced
+      const special = new Set([...specials.values()].map((x) => x.key));
+      let i = 0, seated = 0, standing = 0;
+      for (const [key, fig] of figures) {
+        if (hideSeat && fig.seat === hideSeat) continue;
+        const h = fig.standing ? PAX.stand : PAX.sit;
+        if (fig.standing) standing++; else seated++;
+        const hh = hash(key);
+        if (i >= CAP) break;
+        // a special body is its own mesh: the instance shrinks to nothing (its head stays)
+        sc.set(1, special.has(key) ? 1e-4 : h.bodyH, special.has(key) ? 1e-4 : 1);
+        bodies.setMatrixAt(i, m4.compose(v.set(fig.x, h.bodyY, fig.z), q.identity(), sc));
+        bodies.setColorAt(i, c.set(SHIRTS[hh % SHIRTS.length]));
+        heads.setMatrixAt(i, m4.compose(v.set(fig.x, h.headY, fig.z), q.identity(), sc.set(1, 1, 1)));
+        heads.setColorAt(i, c.set(SKIN[hh % SKIN.length]));
+        i++;
+      }
+      bodies.count = heads.count = i;
+      bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+      if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+      info = { drawn: i, seated, standing };
+    },
+
+    /** What I carry (local): a bag I carry is not in the aisle. */
+    setHold(h) {
+      localHold = h;
+      if (lastSnap) syncBag(lastSnap.flight?.world?.boarding?.bag ?? null);
+    },
+
+    /** A mix-up move that the room called a mistake (the snapshot says "upset" but not who). */
+    markUpset(target) { upsetTarget = target; if (lastSnap) api.apply(lastSnap); },
+
+    update(dt, time) {
+      const s = 1 + 0.35 * (0.5 + 0.5 * Math.sin(time * 6));
+      for (const l of lights.values()) l.scale.setScalar(s);
+    },
+
+    /** For tests and the debug handle. */
+    info() {
+      return {
+        ...info,
+        at: Object.fromEntries([...figures].map(([k, f]) => [k, f.standing ? 'aisle' : f.seat])),
+        labels: Object.fromEntries([...labels].map(([k, l]) => [k, l.words])),
+        lights: [...lights.keys()],
+        bag: bag ? { shown: bag.mesh.visible, tagged: bag.tag.visible, interactive: bag.interactive } : null,
+      };
+    },
+  };
+  return api;
+}
+

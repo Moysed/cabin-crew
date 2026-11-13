@@ -101,10 +101,84 @@ export function fireAt(fire) {
   return s ? { x: s.x, y: 0.5, z: s.z } : null;
 }
 
+/** The passenger beside the fire (move_passengers): the neighbouring seat in the same block of three. */
+export function fireNeighbour(seat) {
+  const s = seatAt(seat);
+  if (!s?.letter) return null;
+  const letters = 'ABCDEF', i = letters.indexOf(s.letter);
+  return `${s.row}${letters[i % 3 === 2 ? i - 1 : i + 1]}`;
+}
+
+// ------------------------------------------------------------------ passengers and their trouble
+export { EXIT_ROW } from '../../../cabin-crew-core/src/flight.js';
+import { EXIT_ROW } from '../../../cabin-crew-core/src/flight.js';
+
+/** A passenger figure: a box body (unit height, scaled) and a ball head. */
+export const PAX = {
+  w: 0.36, d: 0.24, headR: 0.1,
+  sit: { bodyY: 0.77, bodyH: 0.55, headY: 1.15, labelY: 1.42 },
+  stand: { bodyY: 0.7, bodyH: 1.4, headY: 1.52, labelY: 1.84 },
+};
+/** Where someone sits in a seat ("3C"). */
+export function sitAt(seat) {
+  const s = seatAt(seat);
+  return s?.letter ? { x: s.x, z: s.z + 0.03, standing: false, seat } : null;
+}
+/** Where someone stands in the aisle beside a seat's row (the seat mix-up). */
+export function standAt(seat) {
+  const s = seatAt(seat);
+  return s?.letter ? { x: Math.sign(s.x) * 0.13, z: s.z - 0.08, standing: true, seat: null } : null;
+}
+/** The boarding pass a passenger holds up, in front of them toward the aisle. */
+export function passAt(fig) {
+  return fig.standing ? { x: fig.x, y: 1.22, z: fig.z - 0.2 } : { x: fig.x - Math.sign(fig.x) * 0.22, y: 0.98, z: fig.z - 0.2 };
+}
+/** The open seatbelt (turbulence): hanging off the aisle side of the seat. */
+export function beltAt(seat) {
+  const s = seatAt(seat);
+  return s?.letter ? { x: s.x - Math.sign(s.x) * 0.2, y: 0.46, z: s.z - 0.12 } : null;
+}
+
+// The exit row: a hatch outline on each wall and a label on the aisle floor
+export const EXIT_HATCH = { z: rowZ(EXIT_ROW), y: 1.12, w: 0.62, h: 1.0 };
+
+// The oversized bag stands in the aisle by its owner's row; the ground staff take it at door L1
+export const BAG = { w: 0.42, h: 0.56, d: 0.3 };
+export function bagAt(seat) {
+  const s = seatAt(seat);
+  return s?.letter ? { x: Math.sign(s.x) * 0.06, y: BAG.h / 2, z: s.z + 0.32 } : null;
+}
+export const HANDOVER = { x: -1.72, y: 1.0, z: STATION.L1.door.z, staff: { x: -2.35, z: STATION.L1.door.z } };
+
+// The drinks cart: parked beside the front galley; its bay plate is on the galley front
+export const CART = { w: 0.32, l: 0.72, h: 0.98, home: { x: 0.82, z: -4.56 } };
+export const CART_DRINKS = ['water', 'juice', 'coffee'];
+export const CART_BAY = { x: 0.32, y: 0.48, z: -4.445 };
+export const CART_REACH = 1.5; // serving: the cart within this of me
+/** Keep a cart centre inside the cabin and out of the galley and lavatory blocks. */
+export function clampCart(p) {
+  const hx = CART.w / 2, hz = CART.l / 2;
+  p.x = Math.max(-CABIN.halfWidth + hx + 0.05, Math.min(CABIN.halfWidth - hx - 0.05, p.x));
+  p.z = Math.max(CABIN.front + hz + 0.02, Math.min(CABIN.rear - hz - 0.02, p.z));
+  for (const b of [GALLEY, LAV]) {
+    if (p.x + hx <= b.x0 || p.x - hx >= b.x1) continue;
+    if (b === GALLEY && p.z - hz < b.z1) p.z = b.z1 + hz;
+    if (b === LAV && p.z + hz > b.z0) p.z = b.z0 - hz;
+  }
+  return p;
+}
+
+// The rear galley locker: blankets and sick bags (call bells)
+export const LOCKER = { x: -0.84, y: 0.75, z: 4.83, w: 0.4, h: 0.4, d: 0.3, blanket: { x: -0.93, y: 0.98, z: 4.8 }, sickbag: { x: -0.73, y: 1.01, z: 4.8 } };
+
+// The "fasten seatbelt" signs, hanging from the ceiling at both ends of the seat rows
+export const SIGNS = [{ z: -3.3, facing: 1 }, { z: 3.35, facing: -1 }];
+
 // Handset calls (PROTOCOL.md section 6): done on the handset, not on an object.
 export const CALL_ACTIONS = new Set([
   'pa_arm_doors', 'pa_disarm_doors', 'report_door', 'report_captain_doors', 'report_cabin_ready',
   'report_captain_secure', 'report_fire_out', 'report_defect', 'report_secure', 'call_for_help', 'call_flight_deck',
+  'pa_seatbelts',
 ]);
 
 /**
@@ -127,6 +201,16 @@ export function objectFor(action, target, station = null) {
       return 'fire';
     case 'move_passengers': return 'fire:passenger';
     case 'fetch_backup': return 'fire';
+    // passengers: the person themselves (a seat, or sit:/stand: in a seat mix-up)
+    case 'brief_exit_row': case 'reseat_passenger': case 'answer_call':
+    case 'serve_water': case 'serve_juice': case 'serve_coffee': case 'give_blanket': case 'give_sickbag':
+      return target ? `pax:${target}` : null;
+    case 'check_boarding_pass': return `pass:${target}`;
+    case 'tag_bag': return 'bag';
+    case 'bag_to_door': return 'bag:door';
+    case 'stow_cart': return 'cart:bay';
+    case 'brake_cart': return 'cart:brake';
+    case 'fasten_belt': return `belt:${target}`;
     default:
       if (action?.startsWith('demo_')) return `demo:${action.slice(5)}`;
       return null;

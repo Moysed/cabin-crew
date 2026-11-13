@@ -46,6 +46,9 @@ export function flightNow(snap, nowMs) {
 const DEFS = {
   equipment_check: P.equipmentCheck, arm_doors: P.armDoors, safety_demo: P.safetyDemo, cabin_secure: P.cabinSecure,
   seated: P.seated(0), battery_fire: P.batteryFire, disarm_doors: P.disarmDoors,
+  exit_row: P.exitRowBriefing, seat_mixup: P.seatMixup, giant_bag: P.giantBag, cart_service: P.cartService,
+  call_bell: P.callBell('water'), // (only the "bring" words depend on the need; a live hint carries the right ones)
+  turbulence_light: P.turbulenceLight,
 };
 const ROLE_OF = Object.fromEntries(CORE_STATIONS.map((s) => [s.station, s.role]));
 
@@ -96,7 +99,8 @@ export function callsFor(snap, seat) {
   return out;
 }
 
-const procOf = (runKey) => (runKey?.startsWith('secure_') ? 'cabin_secure' : runKey?.startsWith('seated_') ? 'seated' : runKey);
+const procOf = (runKey) => (runKey?.startsWith('secure_') ? 'cabin_secure' : runKey?.startsWith('seated_') ? 'seated'
+  : runKey?.startsWith('call_') ? 'call_bell' : runKey === 'turbulence' ? 'turbulence_light' : runKey);
 
 /** Words for a step or a mistake when no hint carries them (an early call, a 'never' rule). */
 export function stepWords(runKey, stepKey, violationId = null) {

@@ -174,7 +174,7 @@ export class CrewSession {
       demo: [],
       fire: null,
       boarding: {
-        exitRow: w.exitRow.seats.map((seat) => ({ seat, briefed: false, unfit: null, moved: false, to: null })),
+        exitRow: w.exitRow.seats.map((seat) => ({ seat, briefed: false, unfit: null, moved: false, to: null, upset: false })),
         mixup: null,
         bag: null,
       },
@@ -209,7 +209,7 @@ export class CrewSession {
         if (e.run === 'safety_demo') this.world.demo = [];
         if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
         const fw = this.flight.world;
-        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: false, over: false };
+        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
         if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
         if (e.run === 'cart_service') this.world.service = { orders: fw.service.orders.map((o) => ({ ...o, served: false })), stowed: false, over: false };
         if (e.run.startsWith('call_')) this.world.calls.push({ run: e.run, seat: fw.calls[Number(e.run.slice(5)) - 1].seat, need: null, state: 'ringing' });
@@ -300,8 +300,9 @@ export class CrewSession {
         if (id === 'bag_device') w.fire.state = 'bagged';
       }
     }
-    if (r.kind === 'violation' && r.rule === 'moved_right' && w.boarding.mixup) w.boarding.mixup.upset = true;
-    if (r.kind === 'violation' && r.rule === 'moved_fit') { const p = w.boarding.exitRow.find((x) => x.seat === target); if (p) p.moved = true; }
+    // a passenger moved for no reason stays where they are, and is not pleased
+    if (r.kind === 'violation' && r.rule === 'moved_right' && w.boarding.mixup) w.boarding.mixup.upset = target;
+    if (r.kind === 'violation' && r.rule === 'moved_fit') { const p = w.boarding.exitRow.find((x) => x.seat === target); if (p) p.upset = true; }
     if (r.kind === 'violation' && r.rule === 'slide_fired' && w.doors[target]) {
       w.doors[target].open = true;
       w.doors[target].slide = true;

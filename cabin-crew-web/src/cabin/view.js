@@ -1,7 +1,8 @@
 // Draws snapshot.flight.world onto the greybox cabin, every time a snapshot arrives.
 // The world in the snapshot is the truth: this file keeps meshes, never its own idea of the game.
 import * as THREE from 'three';
-import { STATIONS, STATION, KIT, itemAt, faultAt, fireAt, DEMO_ORDER, demoAt, seatAt, SEAT_X } from './layout.js';
+import { STATIONS, STATION, KIT, itemAt, faultAt, fireAt, DEMO_ORDER, demoAt, seatAt, SEAT_X, fireNeighbour } from './layout.js';
+import { createPeople } from './people.js';
 import { PALETTE, text, refreshPositions } from './build.js';
 import { t, kitName, demoName, defectName } from '../i18n.js';
 
@@ -34,6 +35,8 @@ export function createView(cabin) {
   const tags = new Map(); // equipment id -> red defect tag mesh
   let fire = null; // { group, flame, device, bag }
   let world = null;
+  const people = createPeople(cabin);
+  const cartAt = { x: null, z: null };
 
   function drawDoor(id, d) {
     const door = cabin.doors[id], st = STATION[id], dd = st.door;
@@ -136,9 +139,9 @@ export function createView(cabin) {
       device.add(flame, bag);
       cabin.addItem('fire', 'fire', null, device);
       // the passenger next to the fire (move_passengers), in the neighbouring seat of the same block
-      const s = seatAt(f.seat), letters = 'ABCDEF', i = letters.indexOf(s.letter);
+      const s = seatAt(f.seat), next = seatAt(fireNeighbour(f.seat));
       const pax = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.4, 3, 10), new THREE.MeshLambertMaterial({ color: '#9c7bb5' }));
-      pax.position.set(SEAT_X[letters[i % 3 === 2 ? i - 1 : i + 1]], 0.78, s.z);
+      pax.position.set(next?.x ?? SEAT_X.B, 0.78, s.z);
       cabin.addItem('fire:passenger', 'passenger', null, pax);
       fire = { device, flame, bag, pax };
     }
@@ -164,8 +167,36 @@ export function createView(cabin) {
       cabin.latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
       cabin.lavHandle.material.color.set(sec ? (sec.lav ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
       const fireRun = snap?.flight?.runs?.find((r) => r.id === 'battery_fire');
-      syncFire(world?.fire ?? null, fireRun?.steps.find((x) => x.key === 'move')?.status === 'done');
+      const fireMoved = fireRun?.steps.find((x) => x.key === 'move')?.status === 'done';
+      syncFire(world?.fire ?? null, fireMoved);
+      // passengers (the one beside the fire is drawn by syncFire until they are moved)
+      people.apply(snap, { hideSeat: world?.fire && cabin.items.has('fire:passenger') ? fireNeighbour(world.fire.seat) : null });
+      // turbulence: the signs, the cart brake
+      const turb = world?.turbulence ?? null;
+      for (const sg of cabin.signs) {
+        sg.plane.draw(turb ? 'on' : 'off', (ctx, px) => {
+          ctx.fillStyle = turb ? PALETTE.amber : '#59616a';
+          ctx.beginPath(); ctx.roundRect(0, 0, sg.plane.canvas.width, sg.plane.canvas.height, px(0.03)); ctx.fill();
+          text(ctx, t('seatbelt'), sg.plane.canvas.width / 2, sg.plane.canvas.height / 2, { size: px(0.065), color: turb ? '#241c0b' : '#9aa1a8', max: px(0.58) });
+        });
+      }
+      cabin.cart.brake.material.color.set(turb ? (turb.cartBraked ? PALETTE.red : PALETTE.amber) : '#3a434c');
     },
+
+    /** Put the cart where interact.js says it is (local: the one I push). */
+    placeCart(c) {
+      if (c.x === cartAt.x && c.z === cartAt.z) return;
+      cartAt.x = c.x; cartAt.z = c.z;
+      cabin.cart.group.position.set(c.x, 0, c.z);
+      cabin.cart.group.updateMatrixWorld(true);
+      for (const id of cabin.cart.parts) { const it = cabin.items.get(id); if (it) it.mesh.getWorldPosition(it.pos); }
+    },
+
+    /** What I carry (local), for things drawn differently while I carry them (the bag). */
+    setHold(h) { people.setHold(h); },
+    markUpset(target) { people.markUpset(target); },
+    people: () => people.info(),
+    get turbulence() { return !!world?.turbulence; },
 
     /** Every frame: ease the moving parts toward what the world says. */
     update(dt, time) {
@@ -183,6 +214,10 @@ export function createView(cabin) {
         }
       }
       if (moved) { cabin.root.updateMatrixWorld(true); refreshPositions(cabin.items); }
+      people.update(dt, time);
+      if (world?.turbulence) { // a gentle sway of the hanging signs (MR never moves the camera: these do it)
+        for (const [i, sg] of cabin.signs.entries()) sg.pivot.rotation.x = Math.sin(time * 1.9 + i) * 0.12 + Math.sin(time * 4.7) * 0.04;
+      } else for (const sg of cabin.signs) sg.pivot.rotation.x = 0;
       if (fire?.flame.visible) {
         const s = 1 + Math.sin(time * 17) * 0.12 + Math.sin(time * 7.3) * 0.08;
         fire.flame.scale.set(1, s, 1);

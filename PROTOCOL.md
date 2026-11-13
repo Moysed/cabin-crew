@@ -71,8 +71,8 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
       demo:      ['belt', ...],
       fire:      null | { at, seat, device, state },   // state: 'burning' | 'out' | 'cooled' | 'bagged' | 'left'
       boarding: {
-        exitRow: [{ seat, briefed, unfit, moved, to }],   // unfit: null until asked, then null | 'child' | 'unwilling' | 'injured'
-        mixup:   null | { seat, checked:{ sit, stand }, wrong, to, resolved, upset, over },   // wrong: null until both passes are read, then 'sit:3C' or 'stand:3C'
+        exitRow: [{ seat, briefed, unfit, moved, to, upset }],   // unfit: null until asked, then null | 'child' | 'unwilling' | 'injured'; upset: a fit passenger someone tried to move (they stay put)
+        mixup:   null | { seat, checked:{ sit, stand }, wrong, to, resolved, upset, over },   // wrong: null until both passes are read, then 'sit:3C' or 'stand:3C'; upset: null, or the one who was moved by mistake
         bag:     null | { seat, state },                  // state: 'aisle' | 'tagged' | 'gone' | 'left'
       },
       service:    null | { orders:[{ seat, drink, served }], stowed, over },   // drink: 'water' | 'juice' | 'coffee'

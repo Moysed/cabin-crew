@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {
   CABIN, ROWS, SEAT_X, SEAT, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
+  EXIT_HATCH, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, PAX,
 } from './layout.js';
 import { t, kitName, demoName } from '../i18n.js';
 
@@ -134,6 +135,7 @@ export function buildCabin() {
         text(ctx, t('handset'), at(st.handset.x), px(H - 1.5), { size: px(0.045), color: '#5a6670' });
       }
       text(ctx, end < 0 ? t('galley') : t('lav'), at(0), px(H - (end < 0 ? 1.2 : 2.2)), { size: px(0.07) });
+      if (end > 0) text(ctx, t('locker'), at(LOCKER.x), px(H - 1.12), { size: px(0.045), color: '#5a6670' });
     });
     face(p.mesh, end < 0 ? '+z' : '-z');
     p.mesh.position.set(0, H / 2, end < 0 ? F : R);
@@ -328,6 +330,107 @@ export function buildCabin() {
     interactable(`demo:${id}`, 'demo', id, m);
   }
 
+  // ------------------------------------------------------------------ the exit row (row 5): hatch outlines and a floor label
+  for (const side of [-1, 1]) {
+    const p = canvasPlane(EXIT_HATCH.w, EXIT_HATCH.h, { ppm: 256 });
+    p.draw('hatch', (ctx, px) => {
+      const w = p.canvas.width, h = p.canvas.height;
+      ctx.strokeStyle = PALETTE.red; ctx.lineWidth = px(0.025);
+      ctx.beginPath(); ctx.roundRect(px(0.02), px(0.02), w - px(0.04), h - px(0.04), px(0.06)); ctx.stroke();
+      ctx.fillStyle = PALETTE.red; ctx.fillRect(px(0.2), px(0.62), px(0.22), px(0.05)); // the pull handle
+      text(ctx, t('exit'), w / 2, px(0.12), { size: px(0.09), color: PALETTE.red });
+    });
+    face(p.mesh, side < 0 ? '+x' : '-x');
+    p.mesh.position.set(side * (W - 0.004), EXIT_HATCH.y, EXIT_HATCH.z);
+    root.add(p.mesh);
+  }
+  const exitFloor = canvasPlane(0.58, 0.4, { ppm: 300 });
+  exitFloor.draw('exitrow', (ctx, px) => {
+    const w = exitFloor.canvas.width;
+    ctx.fillStyle = 'rgba(217,83,74,0.85)';
+    ctx.beginPath(); ctx.roundRect(0, 0, w, exitFloor.canvas.height, px(0.04)); ctx.fill();
+    // one line for whoever faces the nose (the near, aft half) and one turned round for whoever faces the tail
+    text(ctx, t('exitRow'), w / 2, px(0.3), { size: px(0.09), color: '#fff6ea', max: px(0.54) });
+    ctx.save(); ctx.translate(w / 2, px(0.1)); ctx.rotate(Math.PI);
+    text(ctx, t('exitRow'), 0, 0, { size: px(0.09), color: '#fff6ea', max: px(0.54) });
+    ctx.restore();
+  });
+  exitFloor.mesh.rotation.x = -Math.PI / 2;
+  exitFloor.mesh.position.set(0, 0.004, EXIT_HATCH.z);
+  root.add(exitFloor.mesh);
+
+  // ------------------------------------------------------------------ the drinks cart (moves: view.js places it), its bay
+  const cartGroup = new THREE.Group();
+  cartGroup.position.set(CART.home.x, 0, CART.home.z);
+  root.add(cartGroup);
+  const cartBody = new THREE.Mesh(new THREE.BoxGeometry(CART.w, CART.h, CART.l), mat('#9aa6b2'));
+  cartBody.position.y = CART.h / 2 + 0.03;
+  cartGroup.add(cartBody);
+  interactable('cart', 'cart', null, cartBody);
+  const drinkColor = { water: '#7fb6d9', juice: '#f0a030', coffee: '#6b4423' };
+  CART_DRINKS.forEach((d, i) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 10), mat(drinkColor[d]));
+    m.position.set(0, CART.h + 0.03 + 0.07, -0.22 + i * 0.22);
+    cartGroup.add(m);
+    interactable(`cart:${d}`, 'pickup', d, m);
+  });
+  const brake = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.1), mat('#3a434c'));
+  brake.position.set(0, 0.1, CART.l / 2 + 0.05); // the pedal at the aft end
+  cartGroup.add(brake);
+  interactable('cart:brake', 'brake', null, brake);
+  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake'] };
+
+  const bay = canvasPlane(0.24, 0.16, { ppm: 500, lit: true, transparent: false });
+  bay.draw('bay', (ctx, px) => {
+    ctx.fillStyle = '#9fbfa8'; ctx.fillRect(0, 0, bay.canvas.width, bay.canvas.height);
+    text(ctx, t('cartBay'), bay.canvas.width / 2, px(0.06), { size: px(0.032), max: px(0.22) });
+    text(ctx, '→', bay.canvas.width / 2, px(0.115), { size: px(0.05) });
+  });
+  bay.mesh.position.set(CART_BAY.x, CART_BAY.y, CART_BAY.z);
+  root.add(bay.mesh);
+  interactable('cart:bay', 'bay', null, bay.mesh);
+
+  // ------------------------------------------------------------------ the rear locker: blankets and sick bags
+  const locker = new THREE.Mesh(new THREE.BoxGeometry(LOCKER.w, LOCKER.h, LOCKER.d), mat(PALETTE.galley));
+  locker.position.set(LOCKER.x, LOCKER.y, LOCKER.z);
+  root.add(locker);
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.06, 0.2), mat('#5b7fc0'));
+  blanket.position.set(LOCKER.blanket.x, LOCKER.blanket.y, LOCKER.blanket.z);
+  root.add(blanket);
+  interactable('locker:blanket', 'pickup', 'blanket', blanket);
+  const sickbag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), mat('#f4f4f4'));
+  sickbag.position.set(LOCKER.sickbag.x, LOCKER.sickbag.y, LOCKER.sickbag.z);
+  root.add(sickbag);
+  interactable('locker:sickbag', 'pickup', 'sickbag', sickbag);
+
+  // ------------------------------------------------------------------ the bag hand-over at door L1 (shown while a tagged bag waits)
+  const handover = new THREE.Group();
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.34), mat('#f08a24'));
+  tray.position.set(HANDOVER.x, HANDOVER.y, HANDOVER.z);
+  handover.add(tray);
+  const staffBody = new THREE.Mesh(new THREE.BoxGeometry(PAX.w, 1.4, PAX.d), mat('#f08a24'));
+  staffBody.position.set(HANDOVER.staff.x, 0.7, HANDOVER.staff.z);
+  const staffHead = new THREE.Mesh(new THREE.SphereGeometry(PAX.headR, 12, 8), mat('#c99a74'));
+  staffHead.position.set(HANDOVER.staff.x, 1.52, HANDOVER.staff.z);
+  handover.add(staffBody, staffHead);
+  handover.visible = false;
+  root.add(handover);
+  interactable('bag:door', 'handover', null, tray);
+
+  // ------------------------------------------------------------------ "fasten seatbelt" signs, hanging from the ceiling
+  const signs = SIGNS.map((sg) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, H, sg.z);
+    if (sg.facing < 0) pivot.rotation.y = Math.PI;
+    const p = canvasPlane(0.62, 0.16, { ppm: 400 });
+    p.mesh.position.y = -0.2;
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.02), mat(PALETTE.metal));
+    rod.position.y = -0.06;
+    pivot.add(p.mesh, rod);
+    root.add(pivot);
+    return { pivot, plane: p };
+  });
+
   // ------------------------------------------------------------------ light
   root.add(new THREE.HemisphereLight('#fffaf0', '#5a6068', 2.2));
   const sun = new THREE.DirectionalLight('#ffffff', 1.1);
@@ -349,7 +452,10 @@ export function buildCabin() {
     }
   };
 
-  return { root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, demoBoard, latch, lavHandle, addItem, removeItem, seatIndex };
+  return {
+    root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, demoBoard, latch, lavHandle, addItem, removeItem, seatIndex,
+    cart, handover, signs,
+  };
 }
 
 /** Re-read world positions after a door swung (its parts move with it). */
