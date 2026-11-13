@@ -1,0 +1,6 @@
+{
+  "url": "https://fortal-os.wisitnik.workers.dev/fgs/",
+  "client": "src/sdk",
+  "server": "worker/sdk",
+  "modules": []
+}

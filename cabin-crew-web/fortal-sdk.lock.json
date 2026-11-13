@@ -1,0 +1,26 @@
+{
+  "version": "0.10.7",
+  "url": "https://fortal-os.wisitnik.workers.dev/fgs/",
+  "files": {
+    "client/arena.js": "efbb8910b439593e2cf2f346c68b4a9bff1ccdbf6eed72ba11db782c1785dbc1",
+    "client/fortal.js": "28567e1e53141f2902dafd0686677e74f9f56805d0d411dadcc2ae9813ea0769",
+    "client/net.js": "d6c6a5c952d54e07e185ed4fce2e82ab3ffed73789da1cc7d9ece9adca9461de",
+    "client/players.js": "6422259b8e36f8fb571987ffebc1958f36763c2fc1c3a7b184bc495bc4410959",
+    "client/qr.js": "8a48eabc4028b96eed6e7b6be91bf3255e2adfa778756f70c29562132684d7af",
+    "client/remote.js": "20e802c6b8bd8a57d1b88d610128087a121fa63cb1e66d7de5d296fdaf326dda",
+    "client/voice.js": "dc52fcdbb3be5fc05c7f32c25157434d8d79d48706b969543fe168ad3151d769",
+    "client/xr/hands.js": "05f60cfd157d6f30ef43caeaa0a23d2ea78fd9454f81f54bb55a353df03d196f",
+    "client/xr/mr.js": "93e9b27c9c26b1297b12f3e1a9b4c036b8c6354ce4aff09484ce6324d215e0c2",
+    "client/xr/panel.js": "ed7ee6c92762d06600e3066a0ff8953dba6093655c3f8d68fe9be3610b98e99f",
+    "client/xr/room-setup.js": "6a3d00fe2967e9a90640b5106c5bed4c8af7c1fd10e9ce047249325888985979",
+    "server/compress.js": "bfff787ce4618e408cd93800de5aba20ae5781bf78dec6edc6d187907044b7f0",
+    "server/fortal.js": "d51df4c3a674a66738231c7dd95c1ac40e03485f66adae2166e18ab05c682526",
+    "server/room.js": "6f616ec0be37a6c931d9605468141eec4f954478b6ddeb877373e997d099eeaa",
+    "server/router.js": "ad84cd30a8b95928305f56b2a705b94daab0f2ec4a1bbb1ad91d405ef8c9650e",
+    "client/SDK.md": "3adb309efbd7df18356048677e28fcaa5f5c0678d90172aecb8ad31f35b20517",
+    "client/GUIDE.md": "920c344366bcbdb62b969e4494bfe841fd4dc81b659a1cb7d343f7c0f1510b46",
+    "client/KNOWHOW.md": "18b9c97e6f3d3c4eacd96234788c950b161bc6bd6236b27c792683c984252107",
+    "client/xr/saved-room.js": "bd6b1d511b36c3f448ab1187658b6cbd443b5514002e9834fd10e18740e06f4c",
+    "server/device-gate.js": "e4572e0fd3a3e4dff8c192e520d080cfc019dcb27d5c448230973816aa5a69a6"
+  }
+}

@@ -259,23 +259,26 @@ export class Flight {
     return { grade: stars > 0 ? 'pass' : 'fail', stars, scores, criticals: this.criticals };
   }
 
-  /** What went wrong, in time order, with the real reason for each. */
-  debrief(lang = 'en') {
+  /**
+   * What went wrong, in time order, with the real reason for each.
+   * With a language the words are plain strings; without one each is { en, th }.
+   */
+  debrief(lang = null) {
     const out = [];
-    const say = (words) => (words ? words[lang] ?? words.en : '');
+    const say = (words) => (lang ? (words ? words[lang] ?? words.en : '') : words ?? null);
     for (const e of this.entries) {
       if (!e.run) continue;
       const rep = e.run.report();
       for (const s of rep.steps) {
         if (s.status === 'ok' || s.status === 'open') continue;
-        out.push({ t: s.t, procedure: say(rep.title), what: say(s.text), status: s.status, why: say(s.why), critical: false });
+        out.push({ key: `${e.key}/${s.key}`, t: s.t, procedure: say(rep.title), what: say(s.text), status: s.status, why: say(s.why), critical: false });
       }
       for (const v of rep.violations) {
         if (v.kind !== 'never') {
-          const row = out.find((r) => r.procedure === say(rep.title) && r.what === say(v.text));
+          const row = out.find((r) => r.key === `${e.key}/${v.key.replace(/^(early|late):/, '')}`);
           if (row) { row.critical ||= v.critical; continue; }
         }
-        out.push({ t: v.t, procedure: say(rep.title), what: say(v.text), status: v.kind, why: say(v.why), critical: v.critical });
+        out.push({ key: `${e.key}/${v.key}`, t: v.t, procedure: say(rep.title), what: say(v.text), status: v.kind, why: say(v.why), critical: v.critical });
       }
     }
     return out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));

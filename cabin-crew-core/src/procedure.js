@@ -239,6 +239,7 @@ export class ProcedureRun {
       owner: s.def.by === 'owner' ? this.#ownerOf(s.target) : null,
       not: typeof s.def.by === 'object' && s.def.by.notActorOf
         ? this.#refs(s.def.by.notActorOf, s.target).map((x) => x.by).filter(Boolean) : [],
+      group: s.def.distinct ?? null,
       taken: s.def.distinct
         ? this.steps.filter((x) => x.status === 'done' && x.def.distinct === s.def.distinct).map((x) => x.by) : [],
       deadline: this.#deadline(s),

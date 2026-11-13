@@ -1,0 +1,151 @@
+# Cabin Crew: how the pieces talk
+
+The contract between the rules (`cabin-crew-core`), the room on the server (`cabin-crew-web/worker`) and the game screen (`cabin-crew-web/src`). If code and this file disagree, fix one of them in the same change.
+
+## 1. The one rule
+
+A player's device only **asks**. The room decides and everyone shows the result.
+`CrewSession` (`cabin-crew-core/src/session.js`) is the room's brain. It is plain JS and already tested. The server wraps it; the offline in-tab room (`cabin-crew-core/src/local-client.js`) wraps the same class.
+
+## 2. The session client (what the game screen codes against)
+
+The screen never touches WebSockets or `CrewSession` directly. It gets a **session client** and does not care which kind:
+
+```js
+client.id                    // my player id (string)
+client.state                 // latest snapshot (section 4), or null before the first one
+client.on('state', (snapshot) => {})   // whenever the room's state changes
+client.on('events', (events) => {})    // one-shot events (section 5): sounds, flashes, toasts
+client.on('reply', ({ intent, ok, reason, kind, flags }) => {})  // the answer to my own request
+client.send(intent)          // ask for something (section 3)
+client.now()                 // the room's clock, ms
+client.close()
+```
+
+- Offline: `createLocalClient({ name })` from `cabin-crew-core/src/local-client.js`. Works today.
+- Online: `connectRoom({ room, name })` from `cabin-crew-web/src/net-client.js` returns a Promise of the same shape, plus `client.net` (the SDK `RoomClient`, for `Players`, `selfState` and voice).
+- The page picks with the link: `?offline=1` uses the local client; otherwise it connects to the room named by `?room=<name>` (default `lobby`).
+
+## 3. What a player can ask (client to room)
+
+Plain JSON messages. `n` is optional: a number the room echoes in its reply.
+
+| Message | When | Meaning |
+|---|---|---|
+| `{ t:'seat', station }` | lobby | Take a free station: `L1` (Purser), `R1`, `L2`, `R2` |
+| `{ t:'ready', on }` | lobby | Show ready or not |
+| `{ t:'start' }` | lobby | Start the flight. Needs a Purser (someone at `L1`). Empty stations get helper crew. |
+| `{ t:'act', id, target? }` | flight | "I did this": an action id from section 6, and what it was done to |
+| `{ t:'again' }` | debrief | Back to the lobby, seats kept |
+| `{ t:'skip' }` | flight, dev rooms only | Jump to the next phase |
+
+The reply goes only to the sender: `{ t:'cc-re', n, ok, reason?, kind?, flags? }`.
+- `ok:false` reasons: `not_now`, `no_seat`, `taken`, `bad_station`, `bad_action`, `bad_target`, `no_purser`, `unknown`, `too_fast`.
+- For `act`, `kind` is `step` (it counted; `flags` may hold `early`, `late`, `wrong_crew`, `same_crew`), `violation` (it was a mistake), `rejected` (too soon, try again later) or `repeat` (already done).
+- An `act` that no open procedure knows comes back `not_now`. That is how levers and handsets stay inert outside their moment.
+
+SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK defines them. Positions are the SDK's `s` message; never send them yourself.
+
+## 4. The snapshot (room to everyone)
+
+`{ t:'cc', state }`, sent whole on every change (never a diff), and in the welcome as `cc`. Shape, from `CrewSession.snapshot()`:
+
+```js
+{
+  v, now, phase,            // phase: 'lobby' | 'flight' | 'debrief'
+  dev,                      // true: the skip request works
+  seats:   [{ station, role, name:{en,th}, player, playerName }],   // player null = helper crew
+  players: [{ id, name, ready, station }],
+  flight: null | {
+    seed, t, startedAt, skipped, speed,   // flight seconds now = (client.now() - startedAt)/1000*speed + skipped
+    phase: { id, title:{en,th}, endsAt }, // endsAt in flight seconds
+    criticals,                            // count so far
+    runs:  [{ key, id, title:{en,th}, closesAt, steps:[{ key, status, flags, by }] }],   // open procedures only
+    hints: [{ run, key, action, target, by, owner, not, group, taken, deadline, optional, text:{en,th} }],
+    world: {
+      doors:     { L1:{ armed, open, slide }, ... },
+      equipment: { 'L1:extinguisher':{ checked, defect, reported }, ... },   // defect: null | 'missing' | 'expired' | 'seal_broken', known once checked
+      secure:    null | { run, galley, lav, faults:[{ id, kind, seat, row, zone, fixed }] },
+      seated:    { L1:true, ... },
+      demo:      ['belt', ...],
+      fire:      null | { at, seat, device, state },   // state: 'burning' | 'out' | 'cooled' | 'bagged' | 'left'
+    },
+  },
+  result:  null | { grade, stars, scores:{ safety, teamwork, passengers }, criticals:[...] },
+  debrief: null | [{ key, t, procedure:{en,th}, what:{en,th}, status, why:{en,th}, critical }],
+}
+```
+
+- **`hints`** are the steps that can be done right now. They drive the checklist on screen, which objects glow, and what the handset offers. A hint is **mine** when:
+  `by` is `'any'` and my station is not in `taken`; or `by` is `'owner'` and `owner` is my station; or `by` is `'self'` and `target` is my station; or `by` is `{ notActorOf }` and my station is not in `not`; or `by` equals my role.
+- Crew ids are station names (`L1`, `R1`, `L2`, `R2`).
+- `world` is what the cabin looks like. Draw from it every time; never keep your own copy of whether a door is armed.
+
+## 5. Events (room to everyone)
+
+`{ t:'cc-ev', events:[...] }`, one-shot, may be missed by a late joiner (the snapshot is the truth).
+
+| `type` | Fields | Use |
+|---|---|---|
+| `joined` / `left` | `player`, `station` | lobby list |
+| `started` | `seed` | flight begins |
+| `phase` | `id`, `t` | new flight phase: chime, title card |
+| `open` / `close` | `run`, `id`, `complete` | a procedure starts or ends |
+| `did` | `kind`, `id`, `target`, `crew`, `player` (null = helper or ground), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |
+| `helper` | `crew`, `action`, `target` | a helper crew member starts walking to do a step (3 s before their `did`) |
+| `critical` | `run`, `violation:{ id, text, why, ... }` | a flight-failing error: alarm, red flash |
+| `debrief` | `grade`, `stars` | flight over |
+| `lobby` | | back to the lobby |
+
+## 6. Actions and the object each one belongs to
+
+The cabin frame: metres, +Y up, aisle along Z, the nose at −Z, origin on the floor in the middle of the cabin slice. Facing the nose, **left (L doors, seats A B C) is −X**.
+
+| Zone | Z range | Holds |
+|---|---|---|
+| Front door area | −5.0 to −3.4 | Doors L1 (x −1.8) and R1 (x +1.8) at z −4.2, front galley, Purser panel |
+| Seat rows 1 to 8 | −3.2 to 3.2 | Row r is centred at z = −2.8 + (r−1) × 0.8. Seats A B C at x −1.55 −1.05 −0.55, D E F at x 0.55 1.05 1.55. Aisle 0.5 m wide. |
+| Rear door area | 3.4 to 5.0 | Doors L2 and R2 at z 4.2, rear galley, lavatory |
+
+Every interactable is "reach it, then press the trigger" in this greybox pass (real lever pulls and pours come later). Reach: a hand within about 0.25 m. On a PC: look at it within 2.5 m and click.
+
+| Action `id` | `target` | Object in the cabin | Notes |
+|---|---|---|---|
+| `check_item` | equipment id, e.g. `L1:extinguisher` | The item on the rack at its station (4 per station) | After checking, show a green tick, or a red tag with the defect |
+| `arm_door` / `disarm_door` | door id | The arming lever on that door | Lever position comes from `world.doors[id].armed` |
+| `crosscheck_door` | door id | The round indicator window on that door | You must walk to the door. Own-door checks get flagged `wrong_crew`. |
+| `open_door` | door id | The big door handle | On an armed door at the gate this fires the slide (`world.doors[id].slide`): show it |
+| `sit_jumpseat` | my own station | The jump seat at my station | Only my own seat is live for me |
+| `silent_review` | my own station | A small card on my jump seat | Optional step |
+| `fix_fault` | fault id, e.g. `tray:3A`, `bin:5` | The wrong thing itself, at that seat (kinds: seatback, tray, belt, bag, shade, bin, device) | Faults come from `world.secure.faults`; hide or right them when `fixed` |
+| `secure_galley` | none | The cart latch in the front galley | |
+| `check_lav` | none | The lavatory door handle | |
+| `demo_belt` `demo_exits` `demo_mask` `demo_vest` `demo_card` `demo_devices` | none | Six demo props on a stand at the front of the aisle | Order matters |
+| `extinguish` `pour_water` `bag_device` | none | Done at the burning device (`world.fire.seat`) while holding the right thing | Holding is local to the player in this pass; show it to others with the SDK `set` message (`data.hold`) |
+| `pickup_device` `use_ice` | none | Mistakes that must be possible: bare hand on the hot device; the ice bucket from the galley | |
+| `fetch_backup` | none | Carry the fire kit from the R1 rack to within 1.5 m of the fire | |
+| `move_passengers` | none | A passenger next to the fire | |
+| `monitor_device` | none | The containment bag after bagging | |
+| **Calls on the handset** | | A handset at every station. Pressing it opens a small panel listing the calls I can make now. | The list is my hints whose action is one of the below |
+| `pa_arm_doors` `pa_disarm_doors` | none | Purser PA | |
+| `report_door` | door id | "L1 armed and cross-checked" | |
+| `report_captain_doors` `report_cabin_ready` `report_captain_secure` `report_fire_out` | none | Purser to Captain | |
+| `report_defect` | equipment id | "L2 torch: expired" | |
+| `report_secure` | zone id `front` / `rear` | "Front cabin secure" | Reporting early is a flight-failing error, so the panel must offer it even when faults remain: only the room knows it is wrong |
+| `call_for_help` `call_flight_deck` | none | Fire calls | |
+
+Calls the room would flag as a mistake are still offered when a real crew member could make them (a false "cabin secure", an early report to the Captain). The game teaches by letting the mistake happen.
+
+`ground_signal` is done by the room itself (the ground staff), never by a player.
+
+## 7. The room on the server
+
+`GameRoom extends FortalRoom` holds one `CrewSession`.
+- Join: `session.join(id, name, savedSeat)`; keep the seat in `saved` so a reconnect gets it back if it is still free. Leave: `session.leave(id)`.
+- `onMessage`: check the shape, rate-limit (`too_fast`), pass to `session.intent(id, msg, Date.now())`, reply with `cc-re`.
+- A ticker (4 times a second while anyone is in the room) calls `session.tick(Date.now())`.
+- After every intent and every tick: `session.flush()`; send `cc-ev` if there are events and `cc` if `changed`.
+- `welcomeExtra()` returns `{ cc: session.snapshot(Date.now()) }`.
+- Dev switches come from the room name and only when `CC_DEV` is `on` in `.dev.vars`: a name starting `x10-` runs the flight clock ten times faster, a name containing `-s<digits>` fixes the seed, and `skip` is allowed. Production has none of these.
+
+Not done yet, on purpose: the room does not check that a player is physically near the object they acted on. That comes with the reach rules.

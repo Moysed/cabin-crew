@@ -1,0 +1,374 @@
+// One game room's brain: who sits where, the flight clock, the helper crew, and the state
+// of the cabin that every player sees. Plain JS: the Cloudflare room and the offline
+// in-tab room both wrap this same class. See PROTOCOL.md for the messages.
+//
+// The rule: a player's device only asks ("I pulled the arm lever on L1"). This class
+// decides what happened and everyone shows the result.
+
+import { Flight, PHASES } from './flight.js';
+
+export const STATIONS = [
+  { station: 'L1', role: 'purser', name: { en: 'Purser', th: 'Purser' } },
+  { station: 'R1', role: 'fa', name: { en: 'Crew R1', th: 'ลูกเรือ R1' } },
+  { station: 'L2', role: 'fa', name: { en: 'Crew L2', th: 'ลูกเรือ L2' } },
+  { station: 'R2', role: 'fa', name: { en: 'Crew R2', th: 'ลูกเรือ R2' } },
+];
+const OPPOSITE = { L1: 'R1', R1: 'L1', L2: 'R2', R2: 'L2' };
+const GROUND = { id: 'ground', role: 'ground', station: null };
+
+// Greybox timing: briefing and boarding are short until they have their own content.
+export const GREYBOX_PHASES = PHASES.map((p) => (
+  p.id === 'briefing' ? { ...p, s: 15 } : p.id === 'boarding' ? { ...p, s: 20 } : p
+));
+
+const NPC = {
+  actionTime: 3, // seconds a helper takes to do one thing
+  ownDelay: 1.5, // wait before doing a step that is plainly theirs
+  crossDelay: 10, // wait for the human opposite before cross-checking for them
+  jobDelay: 6, // wait before taking one of the three fire jobs
+  helpDelay: 8, // wait before helping with a step anyone can do
+  groundDelay: 3, // the ground staff signal comes this long after the doors are ready
+};
+
+export class CrewSession {
+  constructor({ seed = null, speed = 1, phases = GREYBOX_PHASES, random = Math.random, dev = false } = {}) {
+    Object.assign(this, { fixedSeed: seed, speed, phases, random, dev });
+    this.v = 0;
+    this.phase = 'lobby'; // lobby | flight | debrief
+    this.players = new Map(); // id -> { id, name, ready }
+    this.seats = Object.fromEntries(STATIONS.map((s) => [s.station, null])); // station -> player id
+    this.flight = null;
+    this.world = null;
+    this.result = null;
+    this.rows = null;
+    this.events = [];
+    this.changed = true;
+  }
+
+  // ------------------------------------------------------------------ players and seats
+
+  seatOf(id) {
+    return STATIONS.find((s) => this.seats[s.station] === id)?.station ?? null;
+  }
+
+  /** A player arrives. They get the seat they ask for if it is free, else the next free one. */
+  join(id, name, want = null) {
+    this.players.set(id, { id, name: String(name ?? '').slice(0, 16) || 'Crew', ready: false });
+    const free = (st) => st && st in this.seats && this.seats[st] == null;
+    const station = free(want) ? want : STATIONS.map((s) => s.station).find(free) ?? null;
+    if (station) this.seats[station] = id;
+    this.#touch({ type: 'joined', player: id, station });
+    return station;
+  }
+
+  /** A player is gone. In a flight their station goes to a helper crew member. */
+  leave(id) {
+    if (!this.players.delete(id)) return;
+    for (const st of Object.keys(this.seats)) if (this.seats[st] === id) this.seats[st] = null;
+    this.#touch({ type: 'left', player: id });
+  }
+
+  // ------------------------------------------------------------------ what players ask for
+
+  /**
+   * One request from a player.
+   *   { t:'seat', station }  { t:'ready', on }  { t:'start' }  { t:'act', id, target }  { t:'again' }  { t:'skip' } (dev)
+   * Returns { ok, reason? }. now: the room clock in ms.
+   */
+  intent(id, msg, now) {
+    const me = this.players.get(id);
+    if (!me || !msg || typeof msg.t !== 'string') return { ok: false, reason: 'unknown' };
+    switch (msg.t) {
+      case 'seat': {
+        if (this.phase !== 'lobby') return { ok: false, reason: 'not_now' };
+        if (!(msg.station in this.seats)) return { ok: false, reason: 'bad_station' };
+        const holder = this.seats[msg.station];
+        if (holder && holder !== id) return { ok: false, reason: 'taken' };
+        for (const st of Object.keys(this.seats)) if (this.seats[st] === id) this.seats[st] = null;
+        this.seats[msg.station] = id;
+        me.ready = false;
+        this.#touch();
+        return { ok: true };
+      }
+      case 'ready': {
+        if (this.phase !== 'lobby' || !this.seatOf(id)) return { ok: false, reason: 'not_now' };
+        me.ready = !!msg.on;
+        this.#touch();
+        return { ok: true };
+      }
+      case 'start': {
+        if (this.phase !== 'lobby') return { ok: false, reason: 'not_now' };
+        if (!this.seatOf(id)) return { ok: false, reason: 'no_seat' };
+        if (this.seats.L1 == null) return { ok: false, reason: 'no_purser' };
+        this.#start(now);
+        return { ok: true };
+      }
+      case 'act': {
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.id !== 'string' || msg.id.length > 40) return { ok: false, reason: 'bad_action' };
+        if (msg.target != null && (typeof msg.target !== 'string' || msg.target.length > 40)) return { ok: false, reason: 'bad_target' };
+        this.#clock(now);
+        const r = this.#do(this.#crew(station), msg.id, msg.target ?? null, id);
+        return r.kind === 'none' ? { ok: false, reason: 'not_now' } : { ok: true, kind: r.kind, flags: r.flags ?? [] };
+      }
+      case 'again': {
+        if (this.phase !== 'debrief') return { ok: false, reason: 'not_now' };
+        this.phase = 'lobby';
+        this.flight = null;
+        this.world = null;
+        this.result = null;
+        this.rows = null;
+        for (const p of this.players.values()) p.ready = false;
+        this.#touch({ type: 'lobby' });
+        return { ok: true };
+      }
+      case 'skip': {
+        if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const next = this.phases[this.flight.phaseIndex + 1];
+        if (next) this.skipped += this.flight.phaseStart[next.id] - this.#time(now);
+        this.#clock(now);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, reason: 'unknown' };
+    }
+  }
+
+  // ------------------------------------------------------------------ the clock
+
+  /** Call a few times a second with the room clock in ms. */
+  tick(now) {
+    if (this.phase === 'flight') this.#clock(now);
+  }
+
+  #time(now) {
+    return ((now - this.startedAt) / 1000) * this.speed + this.skipped;
+  }
+
+  #crew(station) {
+    return this.flight.crew.find((c) => c.station === station);
+  }
+
+  #start(now) {
+    const seed = this.fixedSeed ?? Math.floor(this.random() * 2 ** 31);
+    const crew = STATIONS.map((s) => ({ id: s.station, role: s.role, station: s.station, name: s.name }));
+    this.flight = new Flight({ seed, crew, phases: this.phases });
+    this.startedAt = now;
+    this.skipped = 0;
+    this.phase = 'flight';
+    this.result = null;
+    this.rows = null;
+    this.npc = Object.fromEntries(STATIONS.map((s) => [s.station, { busyUntil: 0, todo: null }]));
+    this.seen = new Map(); // hint -> flight time it first became possible
+    const w = this.flight.world;
+    this.world = {
+      doors: Object.fromEntries(w.doors.map((d) => [d, { armed: false, open: w.exitDoors.includes(d), slide: false }])),
+      equipment: Object.fromEntries(w.equipment.map((i) => [i, { checked: false, defect: null, reported: false }])),
+      secure: null,
+      seated: {},
+      demo: [],
+      fire: null,
+    };
+    this.#touch({ type: 'started', seed });
+    this.#handle(this.flight.start(0));
+  }
+
+  #clock(now) {
+    const t = Math.max(this.flight.t, this.#time(now));
+    this.#handle(this.flight.tick(t));
+    if (this.phase !== 'flight') return;
+    this.#helpers(t);
+    // the clock on players' screens comes from startedAt, so a plain tick changes nothing to send
+  }
+
+  #handle(events) {
+    for (const e of events) {
+      this.events.push(e);
+      this.changed = true;
+      if (e.type === 'phase') {
+        if (e.id === 'doors') for (const d of Object.values(this.world.doors)) d.open = false; // the gate agent shuts the door
+        if (e.id === 'debrief') return this.#finish();
+      }
+      if (e.type === 'open') {
+        const set = e.run === 'secure_takeoff' ? this.flight.world.secureTakeoff : e.run === 'secure_landing' ? this.flight.world.secureLanding : null;
+        if (set) this.world.secure = { run: e.run, galley: false, lav: false, faults: set.faults.map((f) => ({ ...f, fixed: false })) };
+        if (e.run.startsWith('seated_')) this.world.seated = {};
+        if (e.run === 'safety_demo') this.world.demo = [];
+        if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
+      }
+      if (e.type === 'close') {
+        if (e.run.startsWith('secure_') && this.world.secure?.run === e.run) this.world.secure = null;
+        if (e.run === 'battery_fire' && this.world.fire && this.world.fire.state !== 'bagged') this.world.fire.state = 'left';
+      }
+    }
+  }
+
+  #finish() {
+    this.phase = 'debrief';
+    this.result = this.flight.result();
+    this.rows = this.flight.debrief();
+    this.#touch({ type: 'debrief', grade: this.result.grade, stars: this.result.stars });
+  }
+
+  // ------------------------------------------------------------------ doing things
+
+  /** Someone (a player, a helper, the ground staff) does one thing. The flight decides what it meant. */
+  #do(actor, id, target, player = null) {
+    const r = this.flight.act({ id, target: target ?? undefined, actor });
+    if (r.kind === 'none' || r.kind === 'repeat') return r;
+    const w = this.world;
+    const done = r.kind === 'step';
+    if (done) {
+      if (id === 'check_item' && w.equipment[target]) {
+        w.equipment[target].checked = true;
+        w.equipment[target].defect = this.flight.world.defects.find((d) => d.item === target)?.kind ?? null;
+      }
+      if (id === 'report_defect' && w.equipment[target]) w.equipment[target].reported = true;
+      if (id === 'arm_door' && w.doors[target]) w.doors[target].armed = true;
+      if (id === 'disarm_door' && w.doors[target]) w.doors[target].armed = false;
+      if (id === 'open_door' && w.doors[target]) w.doors[target].open = true;
+      if (id === 'fix_fault' && w.secure) { const f = w.secure.faults.find((x) => x.id === target); if (f) f.fixed = true; }
+      if (id === 'secure_galley' && w.secure) w.secure.galley = true;
+      if (id === 'check_lav' && w.secure) w.secure.lav = true;
+      if (id === 'sit_jumpseat') w.seated[target] = true;
+      if (id.startsWith('demo_')) w.demo.push(id.slice(5));
+      if (w.fire) {
+        if (id === 'extinguish') w.fire.state = 'out';
+        if (id === 'pour_water') w.fire.state = 'cooled';
+        if (id === 'bag_device') w.fire.state = 'bagged';
+      }
+    }
+    if (r.kind === 'violation' && r.violation?.id === 'slide_fired' && w.doors[target]) {
+      w.doors[target].open = true;
+      w.doors[target].slide = true;
+    }
+    this.events.push({
+      type: 'did', kind: r.kind, id, target, crew: actor.id, player, run: r.run, step: r.step ?? null,
+      flags: r.flags ?? [], critical: !!r.critical, violation: r.violation?.id ?? null, t: this.flight.t,
+    });
+    this.changed = true;
+    this.#handle(r.events ?? []);
+    return r;
+  }
+
+  // ------------------------------------------------------------------ helper crew (stations with no player)
+
+  #isNpc(station) {
+    return this.seats[station] == null;
+  }
+
+  /** Which helper, if any, should take this step, and after how long. */
+  #helperFor(h) {
+    const npcs = STATIONS.map((s) => s.station).filter((st) => this.#isNpc(st));
+    const free = (st) => st && npcs.includes(st);
+    if (h.by === 'owner') return free(h.owner) ? [h.owner, NPC.ownDelay] : null;
+    if (h.by === 'self') return free(h.target) ? [h.target, NPC.ownDelay] : null;
+    if (typeof h.by === 'object') {
+      const opposite = OPPOSITE[h.target];
+      if (free(opposite) && !h.not.includes(opposite)) return [opposite, NPC.ownDelay];
+      const other = npcs.find((st) => !h.not.includes(st));
+      return other ? [other, NPC.crossDelay] : null;
+    }
+    if (h.by !== 'any') { // a role
+      const st = STATIONS.find((s) => s.role === h.by)?.station;
+      return free(st) ? [st, NPC.ownDelay] : null;
+    }
+    const pick = npcs.find((st) => !h.taken.includes(st) && this.npc[st].todo == null);
+    if (!pick) return null;
+    return [pick, h.group ? NPC.jobDelay : NPC.helpDelay];
+  }
+
+  #helpers(t) {
+    const hints = this.flight.hints();
+    const live = new Set(hints.map((h) => `${h.run}/${h.key}`));
+    for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
+    for (const h of hints) if (!this.seen.has(`${h.run}/${h.key}`)) this.seen.set(`${h.run}/${h.key}`, t);
+
+    // helpers finish what they started
+    for (const [station, n] of Object.entries(this.npc)) {
+      if (!n.todo || t < n.busyUntil) continue;
+      const todo = n.todo;
+      n.todo = null;
+      if (this.#isNpc(station) && live.has(todo.key)) this.#do(this.#crew(station), todo.action, todo.target, null);
+    }
+    if (this.phase !== 'flight') return;
+
+    const claimed = new Set(Object.values(this.npc).map((n) => n.todo?.key).filter(Boolean));
+    for (const h of this.flight.hints()) {
+      const key = `${h.run}/${h.key}`;
+      if (claimed.has(key)) continue;
+      const waited = t - (this.seen.get(key) ?? t);
+      if (h.by === 'ground') {
+        if (waited >= NPC.groundDelay) this.#do(GROUND, h.action, h.target, null);
+        continue;
+      }
+      const pick = this.#helperFor(h);
+      if (!pick) continue;
+      const [station, delay] = pick;
+      const n = this.npc[station];
+      if (n.todo || waited < delay) continue;
+      n.todo = { key, action: h.action, target: h.target };
+      n.busyUntil = t + NPC.actionTime;
+      claimed.add(key);
+      this.events.push({ type: 'helper', crew: station, action: h.action, target: h.target, t });
+    }
+  }
+
+  // ------------------------------------------------------------------ what goes out to the players
+
+  #touch(event = null) {
+    if (event) this.events.push(event);
+    this.changed = true;
+  }
+
+  /** Everything a screen needs. Sent whole every time: a lost or repeated message cannot put players out of step. */
+  snapshot(now) {
+    this.v += 1;
+    const f = this.flight;
+    return {
+      v: this.v,
+      now,
+      phase: this.phase,
+      dev: this.dev,
+      seats: STATIONS.map((s) => ({
+        station: s.station, role: s.role, name: s.name,
+        player: this.seats[s.station], playerName: this.players.get(this.seats[s.station])?.name ?? null,
+      })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, station: this.seatOf(p.id) })),
+      flight: f && this.phase !== 'lobby' ? {
+        seed: f.seed,
+        t: f.t,
+        startedAt: this.startedAt,
+        skipped: this.skipped,
+        speed: this.speed,
+        phase: f.phase ? { id: f.phase.id, title: f.phase.title, endsAt: f.phaseStart[f.phase.id] + f.phase.s } : null,
+        criticals: f.criticals.length,
+        runs: f.entries.filter((e) => e.state === 'open').map((e) => ({
+          key: e.key,
+          id: e.def.id,
+          title: e.def.title,
+          closesAt: e.closesAt,
+          steps: e.run.steps.map((s) => ({ key: s.key, status: s.status, flags: s.flags, by: s.by })),
+        })),
+        hints: this.phase === 'flight' ? f.hints().map((h) => ({
+          run: h.run, key: h.key, action: h.action, target: h.target, by: h.by, owner: h.owner, not: h.not,
+          group: h.group, taken: h.taken,
+          deadline: h.deadline, optional: h.optional, text: h.text,
+        })) : [],
+        world: this.world,
+      } : null,
+      result: this.result,
+      debrief: this.rows,
+    };
+  }
+
+  /** What changed since the last call: one-shot events for sounds and flashes, and whether to send a new snapshot. */
+  flush() {
+    const out = { events: this.events, changed: this.changed };
+    this.events = [];
+    this.changed = false;
+    return out;
+  }
+}
