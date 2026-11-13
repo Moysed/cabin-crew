@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { REACH, CART, CART_REACH, clampCart } from './cabin/layout.js';
 import { PALETTE } from './cabin/build.js';
 import { mySeat, glowIds, callsFor } from './my-hints.js';
+import { t } from './i18n.js';
 
 const HOVER = new THREE.Color(PALETTE.hover);
 const GLOW = new THREE.Color(PALETTE.amber);
@@ -30,6 +31,15 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   function setHold(h) {
     hold = h;
     onHold(h);
+  }
+
+  /** What I can say to a passenger: handing over what I hold comes first. */
+  const GIVABLE = new Set(['blanket', 'water', 'sickbag', 'juice', 'coffee']);
+  function talkList() {
+    const out = [];
+    if (GIVABLE.has(hold)) out.push({ q: 'give', label: `${t('q_give')} ${t(`hold_${hold}`)}`, text: '', ready: true });
+    for (const q of ['greet', 'need', 'trip', 'reassure']) out.push({ q, label: t(`q_${q}`), text: '', ready: true });
+    return out;
   }
 
   const GIVE = { water: 'serve_water', juice: 'serve_juice', coffee: 'serve_coffee', blanket: 'give_blanket', sickbag: 'give_sickbag' };
@@ -81,6 +91,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'demo': return { id: `demo_${item.target}` };
       case 'passenger': return { id: 'move_passengers' };
       case 'pax': return paxIntent(item.target);
+      case 'talk': return { talk: item.target };
       case 'pass': return { id: 'check_boarding_pass', target: item.target };
       case 'belt': return { id: 'fasten_belt', target: item.target };
       case 'bag': {
@@ -121,12 +132,14 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     followCart(x, z) { if (cart.pushing || !cart.holder) return; const p = clampCart({ x, z }); cart.x = p.x; cart.z = p.z; },
     /** The room's answer to my own request: what I handed over is gone from my hands. */
     onReply(r) {
+      if (r?.ok && r.intent?.t === 'talk' && r.kind === 'given') { setHold(null); return; } // the passenger took it
       const id = r?.intent?.id;
       if (!r?.ok || !id || (r.kind !== 'step' && r.kind !== 'violation')) return;
       if (/^(serve_|give_)/.test(id) || id === 'bag_to_door') setHold(null);
       if (id === 'stow_cart' && r.kind === 'step') cartHome();
     },
     glowing: () => glow,
+    talkList: () => talkList(),
 
     setSnapshot(s) {
       snap = s;
@@ -207,6 +220,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (!what) return { error: 'inert' };
       if (what.local) { hud.toast(what.local, 'info'); return what; }
       if (what.calls) { api.openCalls(what.calls); return what; }
+      if (what.talk) { api.openTalk(what.talk, item.pos); return what; }
       if (what.cart) {
         if (cart.holder && !cart.pushing) { hud.toast('cartBusy', 'info'); return { ...what, busy: true }; }
         const mine = cart.pushing; // (offline the room answers inside send(), so read this first)
@@ -223,10 +237,22 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     // ------------------------------------------------------------------ the handset panel
     onCalls(fn) { callListeners.push(fn); },
     openCalls(station) { calls = { station }; api.renderCalls(); },
+    /** The talk menu for a passenger (their own seat), shown where the call panel goes. at: where they are. */
+    openTalk(paxSeat, at = null) { calls = { talk: paxSeat, at }; api.renderCalls(); },
     closeCalls() { calls = null; for (const fn of callListeners) fn(null); },
-    renderCalls() { const list = callsFor(snap, seat); for (const fn of callListeners) fn({ station: calls.station, list }); },
-    /** Make one call from the open panel (index into the list, or { action, target }). */
+    renderCalls() {
+      if (calls.talk) { for (const fn of callListeners) fn({ talk: calls.talk, at: calls.at, title: `${t('talkTo')} ${calls.talk}`, list: talkList() }); return; }
+      const list = callsFor(snap, seat); for (const fn of callListeners) fn({ station: calls.station, list });
+    },
+    /** Make one call from the open panel (index into the list, or { action, target }); in the talk menu, say that line. */
     call(which) {
+      if (calls?.talk) {
+        const opt = typeof which === 'number' ? talkList()[which] : talkList().find((x) => x.q === which.q);
+        if (!opt) return { error: 'no_call' };
+        client.send({ t: 'talk', seat: calls.talk, q: opt.q, ...(opt.q === 'give' ? { item: hold } : {}) });
+        api.closeCalls();
+        return opt;
+      }
       const list = callsFor(snap, seat);
       const c = typeof which === 'number' ? list[which] : list.find((x) => x.action === which.action && (x.target ?? null) === (which.target ?? null));
       if (!c) return { error: 'no_call' };

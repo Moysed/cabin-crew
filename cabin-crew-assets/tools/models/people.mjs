@@ -3,12 +3,14 @@ import { C, box, cyl, lathe, tube, tor, ell, shift, placeY, toSpec } from '../li
 
 const EYE = C.black;
 export const MOUTH = '#b5544c';
+export const MOUTH_IN = '#4a1c1c';
 const HAIR = { dark: '#3b2a20', black: '#25211f', auburn: '#7a4128', blonde: '#cfa863', grey: '#9a978f' };
 const HEAD = [[0, 0], [0.055, 0], [0.098, 0.042], [0.116, 0.1], [0.114, 0.16], [0.096, 0.212], [0.058, 0.243], [0, 0.252]];
 const ROT8 = [0, 22.5, 0]; // turn an 8-sided lathe so a flat face looks forward
 
 // head + face + hair. base = [x, y, z] of the head's bottom centre, k = scale.
-function head(base, skin, hair, style, k = 1) {
+// open: the mouth modelled open (the game shuts it); false for figures the game does not animate (a shut mouth)
+function head(base, skin, hair, style, k = 1, open = true) {
   const [x, y, z] = base;
   const at = (dx, dy, dz) => [x + dx * k, y + dy * k, z + dz * k];
   const front = 0.107 * k; // flat front face distance at eye height
@@ -20,8 +22,9 @@ function head(base, skin, hair, style, k = 1) {
     box('brow', [0.046 * k, 0.011 * k, 0.012], [x + 0.046 * k, y + 0.15 * k, z + 0.106 * k + 0.004], hair, { mirror: true, rotation: [0, 0, -6], colorVariance: 0 }),
     box('nose', [0.026 * k, 0.04 * k, 0.026 * k], [x, y + 0.083 * k, z + 0.103 * k + 0.008 * k], skin, { taper: [0.8, 1], colorVariance: 0 }),
     box('nose tip', [0.03 * k, 0.014 * k, 0.012 * k], [x, y + 0.066 * k, z + 0.103 * k + 0.014 * k], skin, { colorVariance: 0 }),
-    // a small smile: a thin curved line, corners up
-    tube('mouth', [[-0.024 * k, 0.05 * k], [-0.012 * k, 0.041 * k], [0, 0.038 * k], [0.012 * k, 0.041 * k], [0.024 * k, 0.05 * k]].map(([mx, my]) => [x + mx, y + my, z + 0.0915 * k + 0.003]), 0.0055 * k, MOUTH, { segments: 5, colorVariance: 0 }),
+    // the mouth is modelled OPEN (an oval: lips round a dark inside); the game squashes it shut when they are not talking
+    ell('lips', [0.024 * k, (open ? 0.016 : 0.004) * k, 0.006], [x, y + 0.036 * k, z + 0.0915 * k + 0.002], MOUTH, { detail: 1, colorVariance: 0 }),
+    ell('mouth inside', [0.018 * k, (open ? 0.0105 : 0.0018) * k, 0.005], [x, y + 0.036 * k, z + 0.0915 * k + 0.0045], MOUTH_IN, { detail: 1, colorVariance: 0 }),
   ];
   const cap = (r0, y0) => lathe('hair cap', [[r0 * k, y0 * k], [0.126 * k, 0.2 * k], [0.108 * k, 0.236 * k], [0.066 * k, 0.264 * k], [0, 0.274 * k]], [x, y, z], hair, { segments: 8, rotation: ROT8 });
   if (style === 'crop') p.push(cap(0.121, 0.165), box('hair nape', [0.2 * k, 0.12 * k, 0.07 * k], at(0, 0.15, -0.085), hair), box('sideburn', [0.03 * k, 0.07 * k, 0.07 * k], at(0.112, 0.15, -0.035), hair, { mirror: true }));
@@ -91,7 +94,7 @@ function standing(v, H = 1.7) {
     cyl('neck', 0.052, 0.08, [0, Y(1.435), -0.005], skin, { segments: 8 }),
     tube('arm', [[-0.2, Y(1.38), 0], [-0.215, Y(1.1), 0.0], [-0.205, Y(0.87), 0.025]], [0.058, 0.052, 0.046], top, { segments: 8 }),
     box('hand', [0.075, 0.1, 0.085], [-0.205, Y(0.81), 0.03], skin),
-    ...head([0, Y(1.45), -0.01], skin, hair, style),
+    ...head([0, Y(1.45), -0.01], skin, hair, style, 1, !v.shut),
   ];
   return { p, Y };
 }
@@ -105,7 +108,7 @@ function standingPassenger(v) {
   return p;
 }
 function groundStaff(v) {
-  const { p: all, Y } = standing({ ...v, style: 'crop' }, 1.75);
+  const { p: all, Y } = standing({ ...v, style: 'crop', shut: true }, 1.75);
   const p = all.filter((q) => q.name !== 'collar');
   const { top, skin } = v;
   const vest = C.amber, band = '#c8ccd2';
@@ -153,7 +156,7 @@ function crewBody() {
   return out;
 }
 // another player's head: the origin is between the eyes, where their headset is. Faces +Z.
-const crewHead = () => [...head([0, -0.112, -0.105], CREW.skin, CREW.hair, CREW.style), ...cap(-0.112 + 0.285, -0.105)];
+const crewHead = () => [...head([0, -0.112, -0.105], CREW.skin, CREW.hair, CREW.style, 1, false), ...cap(-0.112 + 0.285, -0.105)];
 // another player's hand: a mitt with a navy cuff toward the wrist (+Z). The origin is the palm.
 const crewHand = () => [
   box('palm', [0.085, 0.05, 0.11], [0, 0, 0], CREW.skin, { taper: [0.9, 1] }),

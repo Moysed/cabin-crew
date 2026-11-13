@@ -76,12 +76,18 @@ export function createMrHud({ scene, client }) {
       calls = c;
       if (!visible) return;
       if (!c) { callPanel.lines([]); return; }
-      const st = STATION[c.station];
-      callPanel.mesh.position.set(st.handset.x - st.side * 0.15, st.handset.y + 0.2, st.handset.z - st.end * 0.45);
-      callPanel.mesh.rotation.set(0, st.end < 0 ? 0 : Math.PI, 0);
+      if (c.talk && c.at) { // by the passenger, over the aisle, facing it
+        const side = c.at.x < 0 ? -1 : 1;
+        callPanel.mesh.position.set(side * 0.25, 1.45, c.at.z);
+        callPanel.mesh.rotation.set(0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+      } else {
+        const st = STATION[c.station];
+        callPanel.mesh.position.set(st.handset.x - st.side * 0.15, st.handset.y + 0.2, st.handset.z - st.end * 0.45);
+        callPanel.mesh.rotation.set(0, st.end < 0 ? 0 : Math.PI, 0);
+      }
       callPanel.lines([
-        { text: `${t('calls')} ${c.station}`, color: AMBER, size: 34 },
-        ...(c.list.length ? [] : [{ text: t('noCalls'), size: 24 }]),
+        { text: c.title ?? `${t('calls')} ${c.station}`, color: AMBER, size: c.title ? 28 : 34 },
+        ...(c.list.length || c.talk ? [] : [{ text: t('noCalls'), size: 24 }]),
         ...c.list.map((x, i) => ({ text: cut(x.label, 34), button: `call:${i}`, size: 26, color: x.ready ? GREEN : '#ffe0c8' })),
         { text: t('close'), button: 'closecalls', size: 24, color: DIM },
       ]);

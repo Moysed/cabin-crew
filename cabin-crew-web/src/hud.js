@@ -159,9 +159,9 @@ export function createHud({ client, onCall, onCloseCalls }) {
       const btn = (x, i) => `<button data-do="call:${i}" data-call="${x.action}${x.target ? `:${x.target}` : ''}" class="${x.ready ? 'primary' : 'ghost'}"><span class="k">${i + 1}</span>${esc(x.label)}<small>${esc(x.text)}</small></button>`;
       const now = c.list.map((x, i) => [x, i]).filter(([x]) => x.ready), other = c.list.map((x, i) => [x, i]).filter(([x]) => !x.ready);
       els.calls.innerHTML = `
-        <h2>${t('calls')} ${c.station}</h2>
-        ${c.list.length ? '' : `<p class="dim">${t('noCalls')}</p>`}
-        ${now.length ? `<h3>${t('callsNow')}</h3>${now.map(([x, i]) => btn(x, i)).join('')}` : ''}
+        <h2>${c.title ? esc(c.title) : `${t('calls')} ${c.station}`}</h2>
+        ${c.list.length || c.talk ? '' : `<p class="dim">${t('noCalls')}</p>`}
+        ${now.length ? `${c.talk ? '' : `<h3>${t('callsNow')}</h3>`}${now.map(([x, i]) => btn(x, i)).join('')}` : ''}
         ${other.length ? `<h3>${t('callsOther')}</h3>${other.map(([x, i]) => btn(x, i)).join('')}` : ''}
         <button data-do="closecalls" class="ghost close">${t('close')} (Esc)</button>`;
     },

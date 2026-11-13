@@ -6,6 +6,9 @@
 // decides what happened and everyone shows the result.
 
 import { Flight, PHASES } from './flight.js';
+import { createTalk, QUESTIONS } from './talk.js';
+
+const BUBBLE_S = 7; // how long a passenger's answer stays over their head (flight seconds)
 
 export const STATIONS = [
   { station: 'L1', role: 'purser', name: { en: 'Purser', th: 'Purser' } },
@@ -79,6 +82,7 @@ export class CrewSession {
   /**
    * One request from a player.
    *   { t:'seat', station }  { t:'ready', on }  { t:'start' }  { t:'act', id, target }  { t:'again' }  { t:'skip' } (dev)
+   *   { t:'talk', seat, q, item? } (say something to a passenger: talk.js QUESTIONS)
    * Returns { ok, reason? }. now: the room clock in ms.
    */
   intent(id, msg, now) {
@@ -152,6 +156,23 @@ export class CrewSession {
         }
         return { ok: false, reason: 'bad_action' };
       }
+      case 'talk': {
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.seat !== 'string' || !this.talk.has(msg.seat)) return { ok: false, reason: 'bad_target' };
+        if (!QUESTIONS.includes(msg.q)) return { ok: false, reason: 'bad_action' };
+        this.#clock(now);
+        const item = typeof msg.item === 'string' && msg.item.length <= 16 ? msg.item : null;
+        const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: !!this.world.turbulence, item });
+        const t = this.flight.t;
+        const tw = this.world.talk;
+        tw.bubbles = tw.bubbles.filter((b) => b.seat !== msg.seat);
+        tw.bubbles.push({ seat: msg.seat, q: msg.q, line: r.line, until: t + BUBBLE_S, crew: station });
+        tw.known = this.talk.known();
+        this.#touch({ type: 'talk', seat: msg.seat, q: msg.q, crew: station, player: id, found: r.found ?? null, solved: r.solved ?? null, t });
+        return { ok: true, kind: r.kind, line: r.line };
+      }
       case 'skip': {
         if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };
         const next = this.phases[this.flight.phaseIndex + 1];
@@ -211,7 +232,12 @@ export class CrewSession {
       calls: [],
       turbulence: null,
       cart: { holder: null, x: CART_HOME.x, z: CART_HOME.z },
+      talk: { bubbles: [], known: [] }, // answers over heads, and the problems crew have found (talk.js)
     };
+    // passengers already in some other trouble get no hidden problem as well
+    const busy = [...w.exitRow.seats, w.mixup.seat, w.bag.seat, ...w.service.orders.map((o) => o.seat), ...w.calls.map((c) => c.seat),
+      ...w.turbulence.unbelted, w.fire?.seat].filter(Boolean);
+    this.talk = createTalk(seed, w.passengers, busy, this.phases.map((p) => p.id));
     this.#touch({ type: 'started', seed });
     this.#handle(this.flight.start(0));
   }
@@ -221,6 +247,8 @@ export class CrewSession {
     this.#handle(this.flight.tick(t));
     if (this.phase !== 'flight') return;
     this.#helpers(t);
+    const tw = this.world?.talk;
+    if (tw?.bubbles.some((b) => b.until <= t)) { tw.bubbles = tw.bubbles.filter((b) => b.until > t); this.changed = true; }
     // the clock on players' screens comes from startedAt, so a plain tick changes nothing to send
   }
 
@@ -262,6 +290,14 @@ export class CrewSession {
     this.phase = 'debrief';
     this.result = this.flight.result();
     this.rows = this.flight.debrief();
+    // looking after the passengers you talked to (talk.js): part of the passengers score, and a row for each left alone
+    const care = this.talk?.report(this.flight.t);
+    if (care?.care != null) {
+      const p = this.result.scores.passengers;
+      this.result.scores.passengers = p == null ? care.care : 0.75 * p + 0.25 * care.care;
+      this.result.scores.care = care.care;
+      this.rows.push(...care.rows);
+    }
     this.#touch({ type: 'debrief', grade: this.result.grade, stars: this.result.stars });
   }
 

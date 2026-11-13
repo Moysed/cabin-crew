@@ -292,7 +292,7 @@ const NAME = {
   jumpseat: (it) => `${t('jumpseat')} ${it.target}`, card: (it) => `${t('card')} ${it.target}`, handset: (it) => `${t('handset')} ${it.target}`,
   item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
   demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
-  pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
+  pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, talk: (it) => `${t('talk')} ${it.target}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
   belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
 
@@ -326,7 +326,7 @@ renderer.setAnimationLoop((now) => {
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
   view.update(dt, time);
-  updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt); // passengers breathe, blink, look at me
+  updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt, view.speakers()); // passengers breathe, blink, look at me
 
   const aimed = interact.hoveredBy('pc');
   const it = aimed && cabin.items.get(aimed);
@@ -369,9 +369,13 @@ window.game = {
   send: (msg) => client.send(msg),
   teleport: (x, z, yaw) => desktop.teleport(x, z, yaw),
   look: (yaw, pitch) => desktop.look(yaw, pitch),
+  /** Test pictures: a narrower view (degrees) for close-ups; no argument puts it back. */
+  zoom: (fov = 70) => { camera.fov = fov; camera.updateProjectionMatrix(); },
   /** The same path as a real trigger on that object. */
   clickOn: (id) => interact.trigger(id),
-  calls: () => callsFor(client.state, interact.seat),
+  calls: () => (interact.callsOpen?.talk ? interact.talkList() : callsFor(client.state, interact.seat)),
+  /** The passenger whose talk menu is open, or null. */
+  get talkOpen() { return interact.callsOpen?.talk ?? null; },
   call: (which) => interact.call(which),
   glowing: () => [...interact.glowing()],
   get hold() { return interact.hold; },

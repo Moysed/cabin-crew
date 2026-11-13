@@ -216,6 +216,7 @@ export function createView(cabin) {
     setHold(h) { people.setHold(h); },
     markUpset(target) { people.markUpset(target); },
     people: () => people.info(),
+    speakers: () => people.speakers(),
     get turbulence() { return !!world?.turbulence; },
 
     /** Every frame: ease the moving parts toward what the world says. */

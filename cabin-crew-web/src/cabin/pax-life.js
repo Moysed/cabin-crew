@@ -13,8 +13,10 @@ export const PAX_U = {
   paxTime: { value: 0 },
   paxTarget: { value: new THREE.Vector3(0, 1.6, -100) },
   paxTurb: { value: 0 },
-  /** For pictures and tuning: everyone does one thing (1 phone or book, 2 doze, 3 window, 4 talk, 5 hand to face); 0 = their own routine. */
+  /** For pictures and tuning: everyone does one thing (1 phone or book, 2 doze, 3 window, 4 talk, 5 hand to face, 6 just sitting); 0 = their own routine. */
   paxForce: { value: 0 },
+  /** Up to four passengers answering a crew member right now: xyz where they sit (world), w 1 while they speak. */
+  paxSpeak: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -9, 0, 0)) },
 };
 
 /**
@@ -32,7 +34,8 @@ export const PAX_POSE = {
 const GLSL = /* glsl */ `
 uniform float paxTime, paxTurb, paxForce;
 uniform vec3 paxTarget;
-attribute vec4 paxW; // head weight, upper body weight, eye (mouth) centre minus y, 1 on an eye, 2 on the mouth
+uniform vec4 paxSpeak[4];
+attribute vec4 paxW; // head weight, upper body weight, eye (mouth) centre minus y, 1 on an eye, 2 on the lips, 3 inside the mouth
 attribute vec4 paxP; // neck minus position (xyz), hips minus position (y)
 attribute vec4 paxS; // shoulder minus position (xyz), arm side (+1 left, -1 right, 0 not an arm)
 attribute vec4 paxE; // elbow minus position (xyz), forearm weight
@@ -93,7 +96,9 @@ vec3 paxPose(vec3 p) {
   float front = smoothstep(-0.6, 0.0, d.z / max(dist, 1e-3));
   float attn = smoothstep(-0.25, 0.35, sin(t * 0.17 + ph * 5.0)) * step(0.3, h2) * (1.0 - use * 0.7);
   attn = max(attn, smoothstep(1.5, 0.9, dist)); // right next to them: they look up (from the phone too)
-  float w = near * front * attn * (1.0 - doze) * step(paxForce, 0.5); // (a forced pose for pictures: nobody looks at the camera)
+  float speak = 0.0;
+  for (int i = 0; i < 4; i++) speak = max(speak, paxSpeak[i].w * step(length(paxSpeak[i].xz - o.xz), 0.28));
+  float w = max(near * front * attn * (1.0 - doze), speak) * step(paxForce, 0.5); // (a forced pose for pictures: nobody looks at the camera)
   yaw = mix(yaw, clamp(atan(d.x, d.z), -1.15, 1.15), w);
   pitch = mix(pitch, clamp(-atan(d.y, max(dist, 0.2)), -0.5, 0.35), w);
   roll *= 1.0 - w;
@@ -102,9 +107,12 @@ vec3 paxPose(vec3 p) {
 
   vec3 q = p;
   // ---- blink (shut while dozing)
-  if (paxW.w > 1.5) { // the mouth: it moves while they talk (and a dozer's falls open a little)
-    float open = talk * max(0.0, sin(t * 11.0 + ph)) * smoothstep(-0.2, 0.6, sin(t * 0.9 + ph)) + doze * 0.35;
-    q.y -= paxW.z * open * 2.2;
+  if (paxW.w > 1.5) { // the mouth (modelled open): shut at rest, opening and closing in syllables while they talk
+    float syll = 0.5 + 0.5 * sin(t * 13.0 + ph) * sin(t * 4.1 + ph * 2.0); // uneven, like words
+    float words = max(talk * smoothstep(-0.2, 0.6, sin(t * 0.9 + ph)), speak); // a talker pauses; an answer runs on
+    float open = clamp(words * (0.25 + 0.75 * syll) + doze * 0.25, 0.0, 1.0);
+    // shut: the lips close to a thin line and the dark inside goes flat (gone) behind them
+    q.y += paxW.z * (1.0 - open) * (paxW.w > 2.5 ? 1.0 : 0.84);
   } else if (paxW.w > 0.5) {
     float f = fract(t * (0.22 + 0.12 * h) + h);
     float b = smoothstep(0.955, 0.968, f) * (1.0 - smoothstep(0.982, 0.995, f));
@@ -190,7 +198,7 @@ export function addPaxAttributes(g, { head, hip, kind = 0, arm = null }) {
   const eye = new THREE.Color('#2a2e36'); // (lib.mjs C.black: the eyes, painted with no colour variance)
   const W = new Float32Array(n * 4), P = new Float32Array(n * 4), S = new Float32Array(n * 4), E = new Float32Array(n * 4);
   const eyes = [], mouth = [];
-  const lip = new THREE.Color('#b5544c'); // (people.mjs MOUTH)
+  const lip = new THREE.Color('#b5544c'), inside = new THREE.Color('#4a1c1c'); // (people.mjs MOUTH, MOUTH_IN)
   let eyeMin = Infinity, eyeMax = -Infinity, mMin = Infinity, mMax = -Infinity;
   const near = (c, i) => Math.abs(col.getX(i) - c.r) < 0.004 && Math.abs(col.getY(i) - c.g) < 0.004 && Math.abs(col.getZ(i) - c.b) < 0.004;
   const fore = arm ? new THREE.Vector3().fromArray(arm.wrist).sub(new THREE.Vector3().fromArray(arm.elbow)).normalize() : null;
@@ -213,13 +221,13 @@ export function addPaxAttributes(g, { head, hip, kind = 0, arm = null }) {
     }
     if (col && y > neckY && !(isArm?.getX(i) > 0.5)) {
       if (near(eye, i)) { eyes.push(i); eyeMin = Math.min(eyeMin, y); eyeMax = Math.max(eyeMax, y); }
-      else if (near(lip, i)) { mouth.push(i); mMin = Math.min(mMin, y); mMax = Math.max(mMax, y); }
+      else if (near(lip, i) || near(inside, i)) { mouth.push(i); mMin = Math.min(mMin, y); mMax = Math.max(mMax, y); }
     }
   }
   const eyeC = (eyeMin + eyeMax) / 2;
   for (const i of eyes) { W[i * 4 + 2] = eyeC - pos.getY(i); W[i * 4 + 3] = 1; }
   const mC = (mMin + mMax) / 2;
-  for (const i of mouth) { W[i * 4 + 2] = mC - pos.getY(i); W[i * 4 + 3] = 2; }
+  for (const i of mouth) { W[i * 4 + 2] = mC - pos.getY(i); W[i * 4 + 3] = near(inside, i) ? 3 : 2; }
   g.setAttribute('paxW', new THREE.BufferAttribute(W, 4));
   g.setAttribute('paxP', new THREE.BufferAttribute(P, 4));
   g.setAttribute('paxS', new THREE.BufferAttribute(S, 4));
@@ -230,7 +238,8 @@ export function addPaxAttributes(g, { head, hip, kind = 0, arm = null }) {
 }
 
 /** Every frame: the clock, where the player's eyes are, and how rough the air is (eased). */
-export function updatePaxLife(time, eyes, turbulence, dt) {
+export function updatePaxLife(time, eyes, turbulence, dt, speakers = []) {
+  PAX_U.paxSpeak.value.forEach((v, i) => { const p = speakers[i]; if (p) v.set(p.x, 0, p.z, 1); else v.w = 0; });
   PAX_U.paxTime.value = time;
   PAX_U.paxTarget.value.copy(eyes);
   const want = turbulence ? 1 : 0, u = PAX_U.paxTurb;

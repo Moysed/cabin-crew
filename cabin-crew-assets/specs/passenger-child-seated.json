@@ -21,7 +21,8 @@
     {"name":"brow","shape":"box","size":[0.0414,0.0099,0.012],"position":[0.0414,0.985,-0.0106],"color":"#3b2a20","mirror":true,"rotation":[0,0,-6],"colorVariance":0},
     {"name":"nose","shape":"box","size":[0.0234,0.036,0.0234],"position":[0,0.9247,-0.0101],"color":"#d9a577","taper":[0.8,1],"colorVariance":0},
     {"name":"nose tip","shape":"box","size":[0.027,0.0126,0.0108],"position":[0,0.9094,-0.0047],"color":"#d9a577","colorVariance":0},
-    {"name":"mouth","shape":"tube","points":[[-0.0216,0.895,-0.0246],[-0.0108,0.8869,-0.0246],[0,0.8842,-0.0246],[0.0108,0.8869,-0.0246],[0.0216,0.895,-0.0246]],"radius":0.0049,"segments":5,"cap":0,"color":"#b5544c","colorVariance":0},
+    {"name":"lips","shape":"ellipsoid","radius":[0.0216,0.0144,0.006],"detail":1,"position":[0,0.8824,-0.0256],"color":"#b5544c","colorVariance":0},
+    {"name":"mouth inside","shape":"ellipsoid","radius":[0.0162,0.0095,0.005],"detail":1,"position":[0,0.8824,-0.0231],"color":"#4a1c1c","colorVariance":0},
     {"name":"hair cap","shape":"lathe","profile":[[0.1089,0.1485],[0.1134,0.18],[0.0972,0.2124],[0.0594,0.2376],[0,0.2466]],"segments":8,"position":[0,0.85,-0.11],"color":"#3b2a20","rotation":[0,22.5,0]},
     {"name":"hair nape","shape":"box","size":[0.18,0.108,0.063],"position":[0,0.985,-0.1865],"color":"#3b2a20"},
     {"name":"pigtail","shape":"ellipsoid","radius":[0.0405,0.054,0.0405],"detail":0,"position":[0.126,1.003,-0.146],"color":"#3b2a20","mirror":true,"colorVariance":0}

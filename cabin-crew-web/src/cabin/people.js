@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { PAX, sitAt, standAt, passAt, beltAt, bagAt, BAG } from './layout.js';
 import { PALETTE, text } from './build.js';
 import { paxLook } from './build-models.js';
-import { t, drinkName } from '../i18n.js';
+import { t, L, drinkName } from '../i18n.js';
+import { hitBox } from './models.js';
 
 const CAP = 40; // 30 passengers, plus room to spare
 const SHIRTS = ['#7a8fa6', '#a67a6b', '#6f9a7d', '#b59a5a', '#8a7aa6', '#5f7f8f', '#a6866f', '#6d7d5a', '#9a6f86', '#7f8a96'];
@@ -61,6 +62,9 @@ export function createPeople(cabin) {
   const labelMats = new Map(); // "words|bg|ink" -> SpriteMaterial (shared by every label with those words)
 
   const specials = new Map(); // item id -> { key, mesh }
+  const talks = new Map(); // talk:<seat> -> { mesh, sig }: every other seated passenger, to talk to (talk.js)
+  const bubbles = new Map(); // seat -> { sprite, sig, since }: a passenger's answer over their head
+  const SPEAK_MS = 2600; // how long they move their mouth for an answer
   const labels = new Map(); // figure key -> { sprite, words }
   const lights = new Map(); // seat -> mesh
   const extras = new Map(); // item id (pass:, belt:, bag) -> { mesh, sig }
@@ -86,6 +90,61 @@ export function createPeople(cabin) {
     const mat = new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false });
     labelMats.set(key, mat);
     return mat;
+  }
+
+  /** A speech bubble with the words wrapped, as a sprite (its own texture: answers are all different). */
+  function bubbleSprite(words) {
+    const cv = document.createElement('canvas');
+    const W = 512, pad = 26, size = 30, lh = 38;
+    cv.width = W;
+    const ctx = cv.getContext('2d');
+    ctx.font = `600 ${size}px system-ui, "Segoe UI", sans-serif`;
+    const lines = [];
+    let line = '';
+    // Thai has no spaces between words: break on spaces when there are any, else by characters
+    const parts = /s/.test(words) ? words.split(/(s+)/) : [...words];
+    for (const p of parts) {
+      const next = line + p;
+      if (ctx.measureText(next).width > W - pad * 2 && line.trim()) { lines.push(line.trim()); line = p.trimStart(); } else line = next;
+    }
+    if (line.trim()) lines.push(line.trim());
+    cv.height = pad * 2 + lines.length * lh + 22;
+    ctx.font = `600 ${size}px system-ui, "Segoe UI", sans-serif`;
+    const h = cv.height - 22;
+    ctx.fillStyle = '#fffdf7';
+    ctx.strokeStyle = '#15131c';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(3, 3, W - 6, h - 3, 26); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W / 2 - 18, h - 2); ctx.lineTo(W / 2, cv.height - 3); ctx.lineTo(W / 2 + 18, h - 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W / 2 - 18, h); ctx.lineTo(W / 2, cv.height - 3); ctx.lineTo(W / 2 + 18, h); ctx.stroke();
+    ctx.fillStyle = '#1d232a';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, W / 2, pad + lh * (i + 0.5)));
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false }));
+    const wm = 0.62;
+    sprite.scale.set(wm, (wm * cv.height) / W, 1);
+    sprite.renderOrder = 3;
+    return sprite;
+  }
+
+  function syncBubbles(list) { // [{ seat, line }]
+    const want = new Map(list.map((b) => [b.seat, L(b.line)]));
+    for (const [seat, b] of bubbles) {
+      if (want.get(seat) === b.sig && figures.has(seat)) continue;
+      b.sprite.removeFromParent(); b.sprite.material.map.dispose(); b.sprite.material.dispose();
+      bubbles.delete(seat);
+    }
+    for (const [seat, words] of want) {
+      if (bubbles.has(seat)) continue;
+      const fig = figures.get(seat);
+      if (!fig) continue;
+      const sprite = bubbleSprite(words);
+      sprite.position.set(fig.x, (fig.standing ? PAX.stand : PAX.sit).labelY + 0.12 + sprite.scale.y / 2, fig.z);
+      cabin.root.add(sprite);
+      bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig });
+    }
   }
 
   const figColor = (key) => SHIRTS[hash(key) % SHIRTS.length];
@@ -275,6 +334,9 @@ export function createPeople(cabin) {
         if (!wantLabels.has(u.seat)) wantLabels.set(u.seat, [t('beltOpen'), AMBER]);
       }
 
+      // problems a crew member found by talking (talk.js), until they are solved
+      for (const k of w?.talk?.known ?? []) if (!k.solved && !wantLabels.has(k.seat)) wantLabels.set(k.seat, [L(k.label), AMBER]);
+
       // special bodies: interactables in place of the instanced body
       const wantBodies = new Map();
       for (const [id, s] of wantPax) {
@@ -286,6 +348,20 @@ export function createPeople(cabin) {
       syncSet(extras, wantExtras, 'extra');
       syncLabels(wantLabels);
       syncLights(ring);
+      syncBubbles(w?.talk?.bubbles ?? []);
+      // everyone else seated can be talked to: an invisible box round them (it shows as a soft shell when aimed at)
+      const specialKeys = new Set([...wantBodies.values()].map((x) => x.key));
+      const wantTalk = new Map();
+      if (f && snap.phase === 'flight') {
+        for (const [key, fig] of figures) {
+          if (key.includes(':') || fig.standing || specialKeys.has(key) || (hideSeat && fig.seat === hideSeat)) continue;
+          wantTalk.set(`talk:${key}`, {
+            kind: 'talk', target: key, sig: `${fig.x},${fig.z}`,
+            make: () => { const m = hitBox(0.42, 0.78, 0.46); m.position.set(fig.x, 0.86, fig.z + 0.02); return m; },
+          });
+        }
+      }
+      syncSet(talks, wantTalk, 'talk');
 
       // everyone else: instanced
       const special = new Set([...specials.values()].map((x) => x.key));
@@ -328,6 +404,13 @@ export function createPeople(cabin) {
       for (const l of lights.values()) l.scale.setScalar(s);
     },
 
+    /** Passengers answering a crew member right now (their mouths move, they look at you): [{ x, z }]. */
+    speakers() {
+      const now = performance.now(), out = [];
+      for (const b of bubbles.values()) if (now - b.since < SPEAK_MS) out.push(b.fig);
+      return out;
+    },
+
     /** For tests and the debug handle. */
     info() {
       return {
@@ -335,6 +418,8 @@ export function createPeople(cabin) {
         at: Object.fromEntries([...figures].map(([k, f]) => [k, f.standing ? 'aisle' : f.seat])),
         labels: Object.fromEntries([...labels].map(([k, l]) => [k, l.words])),
         lights: [...lights.keys()],
+        bubbles: Object.fromEntries([...bubbles].map(([k, b]) => [k, b.sig])),
+        talkable: talks.size,
         bag: bag ? { shown: bag.mesh.visible, tagged: bag.tag.visible, interactive: bag.interactive } : null,
       };
     },

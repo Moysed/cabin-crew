@@ -524,7 +524,7 @@
     "min": [-0.258, 0.002, -0.23],
     "max": [0.258, 1.309, 0.44]
    },
-   "tris": 722,
+   "tris": 832,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
@@ -543,7 +543,7 @@
     "min": [-0.258, 0.002, -0.23],
     "max": [0.258, 1.309, 0.44]
    },
-   "tris": 722,
+   "tris": 832,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
@@ -562,7 +562,7 @@
     "min": [-0.258, 0.002, -0.245],
     "max": [0.258, 1.355, 0.44]
    },
-   "tris": 754,
+   "tris": 864,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
@@ -581,7 +581,7 @@
     "min": [-0.258, 0.002, -0.266],
     "max": [0.258, 1.355, 0.44]
    },
-   "tris": 690,
+   "tris": 800,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
@@ -600,7 +600,7 @@
     "min": [-0.195, 0.17, -0.218],
     "max": [0.195, 1.097, 0.32]
    },
-   "tris": 702,
+   "tris": 812,
    "origin": "seat floor centre; faces +Z",
    "sockets": {
     "lap": [0, 0.56, 0.06],
@@ -617,7 +617,7 @@
     "min": [-0.267, 0, -0.13],
     "max": [0.267, 1.724, 0.306]
    },
-   "tris": 634,
+   "tris": 744,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
@@ -631,7 +631,7 @@
     "min": [-0.267, 0, -0.13],
     "max": [0.267, 1.724, 0.306]
    },
-   "tris": 634,
+   "tris": 744,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
@@ -645,7 +645,7 @@
     "min": [-0.267, 0, -0.13],
     "max": [0.404, 1.772, 0.16]
    },
-   "tris": 806,
+   "tris": 916,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "head": [0, 1.62, -0.01]
@@ -658,7 +658,7 @@
     "min": [-0.258, 0.002, -0.245],
     "max": [0.258, 1.355, 0.44]
    },
-   "tris": 842,
+   "tris": 952,
    "origin": "seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z",
    "sockets": {
     "head": [0, 1.16, -0.1],
@@ -687,7 +687,7 @@
     "min": [-0.131, -0.112, -0.25],
     "max": [0.131, 0.208, 0.019]
    },
-   "tris": 478,
+   "tris": 588,
    "origin": "between the eyes (where the headset is); faces +Z",
    "sockets": {}
   },
