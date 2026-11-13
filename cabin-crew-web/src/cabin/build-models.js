@@ -4,6 +4,7 @@
 // is merged into one mesh per material; things you can reach are their own model (with a material of its own, so it
 // can glow) or an invisible hit shape around a part that an instance draws (a reclined back, an open bin door).
 // Where things are comes from layout.js; this file only turns layout points into model placements.
+import { buildRowLabels } from './row-labels.js';
 import * as THREE from 'three';
 import {
   CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
@@ -94,6 +95,7 @@ export function buildModelCabin(lib) {
     binDoors.setMatrixAt(i, binDoorM(row, side, false));
   }
   root.add(walls, exitWalls, shades, binBodies, binDoors);
+  root.add(buildRowLabels((row, side) => binDoorM(row, side, false))); // "3 ABC" on every bin door: one mesh
   shell.push(walls, exitWalls);
   const binsApi = {
     /** A bin's door open or shut (a "bin" fault). */
@@ -192,8 +194,9 @@ export function buildModelCabin(lib) {
     interactable(`${id}:handset`, 'handset', id, hs);
 
     // a crew member in the jump seat (shown when world.seated says so)
-    const crew = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.55, 3, 10), new THREE.MeshLambertMaterial({ color: PALETTE.crew }));
-    crew.position.set(st.jumpseat.x, st.jumpseat.y + 0.45, st.jumpseat.z + st.end * -0.04);
+    // (the figure is modelled for a passenger seat, hips at 0.43: lifted to the jump seat's pad)
+    const crew = lib.mesh('crew-seated');
+    lib.put(crew, { x: st.jumpseat.model.x, y: st.jumpseat.y - 0.43, z: st.jumpseat.model.z }, st.jumpseat.model.yaw);
     crew.visible = false;
     root.add(crew);
     crewMarkers[id] = crew;
@@ -426,8 +429,8 @@ export function buildModelCabin(lib) {
     /** The battery fire: the device on the lap, its flame, the containment bag, the passenger beside it. */
     fireMeshes(p, neighbour) {
       const device = own('fire-device', { x: p.x, y: p.y - 0.015, z: p.z }, SEAT_YAW);
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0.85 }));
-      flame.position.y = 0.17;
+      const flame = lib.mesh('flame');
+      flame.position.y = 0.02;
       const bag = lib.mesh('containment-bag', { centred: true });
       bag.position.y = 0.1;
       device.add(flame, bag);

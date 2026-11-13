@@ -7,8 +7,9 @@ const fireRed = C.red, fireRedD = '#b83b30';
 const FLAME = [[0, -0.05], [0.03, -0.04], [0.04, -0.015], [0.035, 0.015], [0.026, 0.034], [0.022, 0.06], [0.009, 0.03], [0, 0.076], [-0.011, 0.03], [-0.022, 0.05], [-0.031, 0.02], [-0.04, -0.012], [-0.032, -0.038]];
 const FLAME_IN = [[0, -0.036], [0.02, -0.026], [0.024, 0.0], [0.013, 0.02], [0.006, 0.008], [0, 0.036], [-0.008, 0.008], [-0.016, 0.016], [-0.022, -0.008], [-0.018, -0.028]];
 
-// ---- slide: path from the sill down and out along -Z
-const P0 = [-0.12, -0.15], P1 = [-1.35, -1.15], P2 = [-1.53, -3.05];
+// ---- slide: lies level outside the door, like a slide-raft, out along -Z. The cabin floor is the real floor in
+// mixed reality, so nothing may go below y = 0. Path points are [y, z] of the side tubes' centre line.
+const P0 = [0.17, -0.2], P1 = [0.17, -1.7], P2 = [0.26, -3.05];
 const N = 9;
 const path = [], tang = [];
 for (let i = 0; i < N; i++) {
@@ -21,16 +22,25 @@ for (let i = 0; i < N; i++) {
 const SX = 0.35, SR = 0.15;
 const slideTube = '#c3c8ce', slideFloor = '#9aa0a8';
 const slide = [
-  box('girt bar', [0.8, 0.05, 0.08], [0, -0.025, -0.03], C.mDark),
-  cyl('head tube', 0.17, 1.0, [0, -0.12, -0.15], slideTube, { rotation: [0, 0, 90], segments: 10 }),
+  box('girt bar', [0.8, 0.05, 0.08], [0, 0.03, -0.03], C.mDark),
+  cyl('head tube', 0.17, 1.0, [0, P0[0], P0[1]], slideTube, { rotation: [0, 0, 90], segments: 10 }),
   tube('side tube', path.map(([y, z]) => [SX, y, z]), SR, slideTube, { segments: 10 }),
   tube('side tube (other side)', path.map(([y, z]) => [-SX, y, z]), SR, slideTube, { segments: 10 }),
   cyl('toe tube', 0.17, 1.0, [0, P2[0], P2[1]], slideTube, { rotation: [0, 0, 90], segments: 10 }),
   ribbon('sliding floor', slideFloor, path.map(([y, z], i) => add([0, y, z], [0, -tang[i][2] * -0.07, tang[i][1] * -0.07]).map((v, k) => (k === 1 ? v : v))), [1, 0, 0], tang.map(([, ty, tz]) => [0, -tz, ty]), 0.72, 0.05),
   // amber stripes: rings round the side tubes and a band on the head tube
   ...[2, 4, 6].flatMap((i) => [SX, -SX].map((x) => cyl('stripe', SR + 0.012, 0.12, [x, path[i][0], path[i][1]], C.amber, { rotation: [(Math.atan2(tang[i][2], tang[i][1]) * 180) / Math.PI, 0, 0], segments: 10, colorVariance: 0 }))),
-  cyl('head stripe', 0.178, 0.12, [0, -0.12, -0.15], C.amber, { rotation: [0, 0, 90], segments: 10, colorVariance: 0 }),
+  cyl('head stripe', 0.178, 0.12, [0, P0[0], P0[1]], C.amber, { rotation: [0, 0, 90], segments: 10, colorVariance: 0 }),
   cyl('toe stripe', 0.178, 0.12, [0, P2[0], P2[1]], C.amber, { rotation: [0, 0, 90], segments: 10, colorVariance: 0 }),
+];
+
+// ---- flame: four teardrop tongues side by side, each poking out of the others
+const tongue = (name, r, h, pos, color, glow) => lathe(name, [[0, 0], [r * 0.7, h * 0.06], [r, h * 0.26], [r * 0.78, h * 0.5], [r * 0.36, h * 0.78], [0, h]], pos, color, { segments: 6, glow, colorVariance: 0 });
+const flame = [
+  tongue('tongue big', 0.062, 0.3, [0, 0, -0.01], C.red, 1.2),
+  tongue('tongue back', 0.04, 0.17, [-0.02, 0, -0.065], C.red, 1.2),
+  tongue('tongue orange', 0.046, 0.22, [0.048, 0, 0.036], C.juice, 1.6),
+  tongue('tongue amber', 0.036, 0.15, [-0.042, 0, 0.044], C.amber, 2),
 ];
 
 // ---- belt-open: two loose ends lying on a lap, buckle open. Origin = the lap point.
@@ -142,6 +152,9 @@ export const models = [
     ],
     desc: 'The fire containment bag standing closed and full, flap sealed, flame pictogram.', origin: 'floor centre; front faces +Z', grip: { position: [0, 0.23, 0], rotation: GRIP_BAR }, sockets: {} },
   { id: 'slide', name: 'Slide', tags: ['slide', 'escape', 'inflatable'], parts: slide,
-    desc: 'The inflated escape slide: two fat side tubes, head and toe tubes, a sliding floor between them, grey with amber stripes. Runs from the door sill down and out along -Z to the ground 1.7 m below.',
-    origin: 'door sill, top centre (girt bar); slide runs along -Z and down', sockets: { sill: [0, 0, 0], foot: [0, -1.7, -3.2] } },
+    desc: 'The inflated escape slide: two fat side tubes, head and toe tubes, a sliding floor between them, grey with amber stripes. Lies level on the floor outside the door sill, out along -Z, with the toe turned up a little. Nothing goes below y = 0.',
+    origin: 'door sill, floor level, centre; the slide runs out along -Z', sockets: { sill: [0, 0, 0], foot: [0, 0, -3.2] } },
+  { id: 'flame', name: 'Flame', tags: ['fire', 'flame', 'effect'], parts: flame,
+    desc: 'A small fire: four chunky tongues of flame, red outside, orange and amber in front. Stands on what is burning.',
+    origin: 'base centre; the bright tongues face +Z', sockets: {} },
 ];

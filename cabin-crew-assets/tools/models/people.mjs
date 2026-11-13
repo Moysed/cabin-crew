@@ -106,6 +106,43 @@ function groundStaff(v) {
   return p;
 }
 
+// ---- cabin crew in the Fortal Air uniform: navy suit, coral scarf, cream name badge, hair in a bun under a small cap
+const CREW = { skin: C.skin[1], top: C.navy, bottom: C.navyD, hair: HAIR.dark, style: 'bun' };
+const scarf = (y, z, lean = 0) => [
+  box('scarf', [0.17, 0.05, 0.16], [0, y, z], C.coral, { rotation: [lean, 0, 0], colorVariance: 0 }),
+  box('scarf tail', [0.05, 0.11, 0.03], [0.05, y - 0.065, z + 0.09], C.coral, { rotation: [lean, 0, -12], colorVariance: 0 }),
+];
+const cap = (y, z) => [
+  cyl('cap', 0.092, 0.055, [0, y, z], C.navy, { segments: 8, rotation: ROT8 }),
+  cyl('cap band', 0.096, 0.02, [0, y - 0.018, z], C.coral, { segments: 8, rotation: ROT8, colorVariance: 0 }),
+];
+// sitting in a jump seat (same pose as a seated passenger)
+function crewSeated() {
+  const p = seated(CREW).filter((q) => q.name !== 'collar');
+  p.push(...scarf(1.0, -0.13, -8), box('badge', [0.055, 0.028, 0.014], [0.09, 0.9, 0.022], C.cream, { rotation: [-8, 0, 0], colorVariance: 0 }), ...cap(1.035 + 0.285, -0.1));
+  return p;
+}
+// another player's body: standing, no head and no arms (their real head and hands are drawn where they really are)
+function crewBody() {
+  const { p, Y } = standing(CREW);
+  const out = p.filter((q) => ['shoe', 'leg', 'hips', 'torso', 'neck'].includes(q.name));
+  out.push(
+    ...scarf(Y(1.41), 0, 0),
+    box('badge', [0.055, 0.028, 0.014], [0.09, Y(1.28), 0.112], C.cream, { colorVariance: 0 }),
+    cyl('shoulder', 0.068, 0.11, [0.2, Y(1.35), 0], C.navy, { mirror: true, rotation: [0, 0, 90], segments: 8 }),
+    box('jacket hem', [0.335, 0.04, 0.236], [0, Y(0.975), 0], C.navyD),
+  );
+  return out;
+}
+// another player's head: the origin is between the eyes, where their headset is. Faces +Z.
+const crewHead = () => [...head([0, -0.112, -0.105], CREW.skin, CREW.hair, CREW.style), ...cap(-0.112 + 0.285, -0.105)];
+// another player's hand: a mitt with a navy cuff toward the wrist (+Z). The origin is the palm.
+const crewHand = () => [
+  box('palm', [0.085, 0.05, 0.11], [0, 0, 0], CREW.skin, { taper: [0.9, 1] }),
+  box('thumb', [0.03, 0.035, 0.055], [0.05, 0.005, -0.01], CREW.skin, { rotation: [0, -20, 0] }),
+  cyl('cuff', 0.05, 0.06, [0, 0, 0.082], C.navy, { rotation: [90, 0, 0], segments: 8 }),
+];
+
 const SEATED = {
   a: { skin: C.skin[0], top: '#5b7f6e', bottom: '#3f4a5a', hair: HAIR.dark, style: 'crop', look: 'short dark crop, sage top, slate trousers, light skin' },
   b: { skin: C.skin[1], top: '#8d6e8a', bottom: '#4a4f57', hair: HAIR.black, style: 'bob', look: 'black bob, mauve top, charcoal trousers' },
@@ -137,6 +174,21 @@ export const models = [
     desc: 'Ground staff at the door: amber hi-vis vest with two grey reflective bands, ear defenders, left arm raised in a thumbs-up.',
     origin: 'floor centre; faces +Z', sockets: { head: [0, 1.62, -0.01] } },
 ];
+
+models.push(
+  { id: 'crew-seated', name: 'Crew Seated', tags: ['person', 'crew', 'seated', 'npc'], parts: crewSeated(),
+    desc: 'A cabin crew member in the Fortal Air uniform sitting in a jump seat: navy suit, coral scarf, cream badge, hair in a bun under a small navy cap.',
+    origin: 'seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z', sockets: { head: [0, 1.16, -0.1] } },
+  { id: 'crew-body', name: 'Crew Body', tags: ['person', 'crew', 'player', 'avatar'], parts: crewBody(),
+    desc: 'The body of another player: standing in the Fortal Air uniform, with no head and no arms (head and hands are separate and follow the real ones).',
+    origin: 'floor centre; faces +Z', sockets: { neck: [0, 1.48, 0] } },
+  { id: 'crew-head', name: 'Crew Head', tags: ['person', 'crew', 'player', 'avatar'], parts: crewHead(),
+    desc: 'The head of another player: hair in a bun under a small navy cap with a coral band.',
+    origin: 'between the eyes (where the headset is); faces +Z', sockets: {} },
+  { id: 'crew-hand', name: 'Crew Hand', tags: ['person', 'crew', 'player', 'avatar'], parts: crewHand(),
+    desc: 'The hand of another player: a mitt with a navy cuff.',
+    origin: 'the palm; fingers toward -Z, cuff toward +Z', sockets: {} },
+);
 
 // test composite: a seat (base + back + tray) with passenger a, and the child next to it
 export const checks = {

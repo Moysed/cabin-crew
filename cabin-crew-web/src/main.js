@@ -8,6 +8,7 @@ import { Players, selfState } from './sdk/players.js';
 import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
 import { loadModels } from './cabin/models.js';
+import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { STATION, fireAt } from './cabin/layout.js';
 import { createInteract } from './interact.js';
@@ -106,7 +107,7 @@ async function connectOnline() {
   const load = mods['./net-client.js'];
   if (!load) throw new Error('src/net-client.js is missing');
   const { connectRoom } = await load();
-  return connectRoom({ room: roomName, name: playerName, setup: (net) => { players = new Players(scene, net); } });
+  return connectRoom({ room: roomName, name: playerName, setup: (net) => { players = new Players(scene, net, lib ? { makeAvatar: makeCrewAvatar(lib) } : {}); } });
 }
 
 // ------------------------------------------------------------------ HUD, interactions, rigs

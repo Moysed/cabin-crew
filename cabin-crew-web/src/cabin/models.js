@@ -29,6 +29,7 @@ export const CABIN_MODELS = [
   'passenger-standing-a', 'passenger-standing-b', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
   'sick-bag', 'belt-open', 'laptop', 'aisle-bag', 'fire-device', 'containment-bag',
   'cart-body', 'water-bottle', 'juice-carton', 'coffee-pot', 'cup',
+  'flame', 'crew-seated', 'crew-body', 'crew-head', 'crew-hand',
 ];
 
 /** Plain geometry: non-indexed, position + normal + float RGB colour, in the model's own frame. */

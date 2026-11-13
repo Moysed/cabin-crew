@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Flame",
+  "description": "A small fire: four chunky tongues of flame, red outside, orange and amber in front. Stands on what is burning.",
+  "tags": ["cabin-crew","aircraft","fire","flame","effect"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"tongue big","shape":"lathe","profile":[[0,0],[0.0434,0.018],[0.062,0.078],[0.0484,0.15],[0.0223,0.234],[0,0.3]],"segments":6,"position":[0,0,-0.01],"color":"#d9483b","glow":1.2,"colorVariance":0},
+    {"name":"tongue back","shape":"lathe","profile":[[0,0],[0.028,0.0102],[0.04,0.0442],[0.0312,0.085],[0.0144,0.1326],[0,0.17]],"segments":6,"position":[-0.02,0,-0.065],"color":"#d9483b","glow":1.2,"colorVariance":0},
+    {"name":"tongue orange","shape":"lathe","profile":[[0,0],[0.0322,0.0132],[0.046,0.0572],[0.0359,0.11],[0.0166,0.1716],[0,0.22]],"segments":6,"position":[0.048,0,0.036],"color":"#f29a3a","glow":1.6,"colorVariance":0},
+    {"name":"tongue amber","shape":"lathe","profile":[[0,0],[0.0252,0.009],[0.036,0.039],[0.0281,0.075],[0.013,0.117],[0,0.15]],"segments":6,"position":[-0.042,0,0.044],"color":"#f0b23a","glow":2,"colorVariance":0}
+  ]
+}

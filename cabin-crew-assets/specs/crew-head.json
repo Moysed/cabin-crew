@@ -1,0 +1,18 @@
+{
+  "name": "Cabin Crew Crew Head",
+  "description": "The head of another player: hair in a bun under a small navy cap with a coral band.",
+  "tags": ["cabin-crew","aircraft","person","crew","player","avatar"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"head","shape":"lathe","profile":[[0,0],[0.055,0],[0.098,0.042],[0.116,0.1],[0.114,0.16],[0.096,0.212],[0.058,0.243],[0,0.252]],"segments":8,"position":[0,-0.112,-0.105],"color":"#d9a577","rotation":[0,22.5,0]},
+    {"name":"eye","shape":"box","size":[0.03,0.042,0.02],"position":[0.045,0,0.004],"color":"#2a2e36","mirror":true,"colorVariance":0},
+    {"name":"ear","shape":"box","size":[0.03,0.06,0.045],"position":[0.116,0.003,-0.115],"color":"#d9a577","mirror":true,"colorVariance":0},
+    {"name":"hair cap","shape":"lathe","profile":[[0.121,0.165],[0.126,0.2],[0.108,0.236],[0.066,0.264],[0,0.274]],"segments":8,"position":[0,-0.112,-0.105],"color":"#3b2a20","rotation":[0,22.5,0]},
+    {"name":"hair nape","shape":"box","size":[0.2,0.12,0.07],"position":[0,0.038,-0.19],"color":"#3b2a20"},
+    {"name":"bun","shape":"ellipsoid","radius":[0.065,0.06,0.065],"detail":1,"position":[0,0.148,-0.185],"color":"#3b2a20"},
+    {"name":"cap","shape":"cylinder","radius":0.092,"height":0.055,"segments":8,"position":[0,0.173,-0.105],"color":"#2f5586","rotation":[0,22.5,0]},
+    {"name":"cap band","shape":"cylinder","radius":0.096,"height":0.02,"segments":8,"position":[0,0.155,-0.105],"color":"#e8674a","rotation":[0,22.5,0],"colorVariance":0}
+  ]
+}
