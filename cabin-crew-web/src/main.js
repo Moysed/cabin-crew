@@ -7,7 +7,8 @@ import { PHASES } from '../../cabin-crew-core/src/flight.js';
 import { Players, selfState } from './sdk/players.js';
 import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
-import { loadModels } from './cabin/models.js';
+import { loadModels, MAT } from './cabin/models.js';
+import { applyToon } from './cabin/toon.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { STATION, fireAt } from './cabin/layout.js';
@@ -43,7 +44,14 @@ addEventListener('resize', () => {
 
 // The cabin: the low-poly models (loaded before the first frame), or the greybox boxes with ?look=box. If a model
 // fails to load or build, the page warns in the console and draws the greybox.
+// The models are drawn as a cartoon (two light steps + a dark outline); ?look=flat is the plain look they had before,
+// ?outline=0 the cartoon without its outlines (both for comparing the frame rate in a headset), ?tone=0 no tone mapping.
 const look = params.get('look') === 'box' ? 'box' : 'model';
+const toon = look === 'model' && params.get('look') !== 'flat' ? applyToon(MAT, { outline: params.get('outline') !== '0' }) : null;
+if (toon && params.get('tone') !== '0') {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+}
 let lib = null;
 if (look === 'model') {
   document.getElementById('status').textContent = t('loading');
@@ -87,6 +95,7 @@ const status = document.getElementById('status');
 status.textContent = offline ? t('offline') : `${t('connecting')} ${roomName}`;
 // Draw one frame before joining the room: building the shaders can freeze the page for seconds on a slow device,
 // and the SDK drops a connection that hears nothing for 6 s. With the freeze behind us the join starts clean.
+toon?.update(renderer);
 renderer.render(scene, camera);
 
 let players = null; // other players (online only): made before the room's welcome, so nobody already there is missed
@@ -339,6 +348,7 @@ renderer.setAnimationLoop((now) => {
 
   players?.update(dt);
   client.net?.sendState(selfState({ camera, mr: mrRig?.mr ?? null }), dt);
+  toon?.update(renderer);
   renderer.render(scene, camera);
 });
 
@@ -368,6 +378,8 @@ window.game = {
   triangles: () => renderer.info.render.triangles,
   /** 'model' (the low-poly models) or 'box' (the greybox, ?look=box or a model that failed). */
   cabinLook: cabin.look ?? 'box',
+  /** How the models are shaded: 'toon', 'toon-no-outline', 'flat' (?look=flat) or null (the greybox). */
+  shading: cabin.look === 'model' ? (MAT.toon ? (MAT.outline ? 'toon' : 'toon-no-outline') : 'flat') : null,
   /** Passengers on screen: { drawn, seated, standing, at: { key: seat | 'aisle' }, labels: { key: words }, lights, bag }. */
   passengers: () => view.people(),
   get cart() { return { ...interact.cart }; },

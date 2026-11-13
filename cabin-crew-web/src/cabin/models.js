@@ -6,8 +6,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { addOutline } from './toon.js';
 
-/** Materials shared by every model. shell: walls, floor and ceiling (see-through in MR, so not shared with the rest). */
+/**
+ * Materials shared by every model. shell: walls, floor and ceiling (see-through in MR, so not shared with the rest).
+ * toon.js applyToon() swaps base and shell for the cartoon ones and adds MAT.outline, before the cabin is built.
+ */
 export const MAT = {
   base: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   shell: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
@@ -138,6 +142,7 @@ export function createLib(baked, manifest) {
       mesh.userData.model = id;
       if (cen) mesh.userData.centre = centre(id).clone();
       if (b.glow) { const gm = new THREE.Mesh(g('glow', b.glow), glowMat); gm.name = `${id}:glow`; mesh.add(gm); mesh.userData.glow = gm; }
+      addOutline(mesh, MAT.outline);
       mesh.userData.named = {};
       for (const [name, n] of Object.entries(b.named)) {
         const nm = new THREE.Mesh(g(name, n.geo), new THREE.MeshBasicMaterial({ color: n.color, toneMapped: false }));
@@ -167,6 +172,7 @@ export function createLib(baked, manifest) {
       im.frustumCulled = false; // instances move (doors, shades): no stale bounds
       const zero = new THREE.Matrix4().makeScale(0, 0, 0);
       for (let i = 0; i < count; i++) im.setMatrixAt(i, zero);
+      if (im.material === MAT.base) addOutline(im, MAT.outline);
       return im;
     },
 
@@ -181,7 +187,8 @@ export function createLib(baked, manifest) {
           const b = baked.get(id);
           if (!b) throw new Error(`model ${id} not loaded`);
           const flip = matrix.determinant() < 0;
-          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); return flip ? flipWinding(c) : c; };
+          // (a model's outline normals are not turned by applyMatrix4: the merged mesh gets its own in build())
+          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); c.deleteAttribute('olNormal'); return flip ? flipWinding(c) : c; };
           if (b.base) base.push(tf(b.base));
           if (b.glow) glow.push(tf(b.glow));
           const out = {};
@@ -197,7 +204,11 @@ export function createLib(baked, manifest) {
         addGeometry(g) { base.push(g); },
         build() {
           const meshes = [];
-          if (base.length) meshes.push(new THREE.Mesh(mergeGeometries(base), material));
+          if (base.length) {
+            const m = new THREE.Mesh(mergeGeometries(base), material);
+            if (material === MAT.base) addOutline(m, MAT.outline);
+            meshes.push(m);
+          }
           if (glow.length) meshes.push(new THREE.Mesh(mergeGeometries(glow), MAT.glow));
           return [...meshes, ...named];
         },

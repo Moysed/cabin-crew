@@ -171,6 +171,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       for (const s of sources) { const id = api.pick(s); if (id) hovered.set(s.key, id); }
       const on = new Set(hovered.values());
       const pulse = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(time * 4));
+      let styles = null;
       for (const it of cabin.items.values()) {
         if (it.mesh.userData.hit) { // an invisible hit shape (model look): it shows as a soft coloured shell while it glows
           const m = it.mesh.material, a = on.has(it.id) ? 0.3 : glow.has(it.id) ? pulse * 0.55 : 0;
@@ -179,11 +180,19 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
           m.visible = a > 0;
           continue;
         }
+        // The cartoon look says it with the outline (a wide coloured one), so the thing keeps its own colours:
+        // only a little of the tint is left on the surface. Without an outline, the surface carries it all.
+        const ol = it.mesh.userData.outline, st = ol?.userData.styles, k = st ? 0.3 : 1;
         const e = it.mesh.material.emissive;
-        if (on.has(it.id)) e.copy(HOVER).multiplyScalar(0.55);
-        else if (glow.has(it.id)) e.copy(GLOW).multiplyScalar(pulse);
+        if (on.has(it.id)) e.copy(HOVER).multiplyScalar(0.55 * k);
+        else if (glow.has(it.id)) e.copy(GLOW).multiplyScalar(pulse * (st ? 0.1 : 1));
         else e.setRGB(0, 0, 0);
+        if (st) {
+          styles = st;
+          ol.material = on.has(it.id) ? st.hover : glow.has(it.id) ? st.glow : st.plain;
+        }
       }
+      if (styles) { styles.hover.color.copy(HOVER); styles.glow.color.copy(GLOW).multiplyScalar(0.75 + pulse * 0.5); }
       // carrying the fire kit to the fire is the step itself
       if (hold === 'kit' && world()?.fire && api.nearFire?.() && !api.kitSent) { api.kitSent = true; send({ id: 'fetch_backup' }); }
     },

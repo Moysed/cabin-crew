@@ -352,8 +352,9 @@ export function buildModelCabin(lib) {
   for (const m of statShell.build()) { root.add(m); if (m.material === MAT.shell) shell.push(m); }
 
   // ------------------------------------------------------------------ light: calm and even, no shadows
-  root.add(new THREE.HemisphereLight('#fffaf0', '#aaa397', 2.3));
-  const sun = new THREE.DirectionalLight('#fff4e6', 0.75);
+  // (the cartoon look wants a stronger key light: it is the one that makes the two steps)
+  root.add(new THREE.HemisphereLight('#fffaf0', '#aaa397', MAT.toon ? 1.5 : 2.3));
+  const sun = new THREE.DirectionalLight('#fff4e6', MAT.toon ? 2.0 : 0.75);
   sun.position.set(1.2, 4, 2.5);
   root.add(sun);
 
