@@ -1,0 +1,10 @@
+{
+  "name": "cabin-crew-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cabin Crew: game rules as plain JS. No 3D, no network. Checked with node --test.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}

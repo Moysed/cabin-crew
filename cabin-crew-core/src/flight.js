@@ -1,0 +1,300 @@
+// One flight from briefing to debrief.
+//
+// The flight walks through its phases on a clock, opens each procedure when its moment
+// comes, passes crew actions to the open procedures, and adds up the result.
+// Same seed, same flight: the equipment defects, cabin faults and event times come from
+// a seeded random generator, so a test (or a replay) sees exactly what the players saw.
+
+import { ProcedureRun } from './procedure.js';
+import {
+  equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
+} from './procedures/index.js';
+
+export const PHASES = [
+  { id: 'briefing', s: 60, title: { en: 'Briefing', th: 'บรีฟ' } },
+  { id: 'preflight', s: 120, title: { en: 'Pre-flight checks', th: 'เช็กก่อนบิน' } },
+  { id: 'boarding', s: 180, title: { en: 'Boarding', th: 'รับผู้โดยสาร' } },
+  { id: 'doors', s: 120, title: { en: 'Doors and demo', th: 'ประตูและสาธิต' } },
+  { id: 'takeoff', s: 30, title: { en: 'Take-off', th: 'ขึ้นบิน' } },
+  { id: 'cruise', s: 300, title: { en: 'Cruise', th: 'Cruise' } },
+  { id: 'landing', s: 150, title: { en: 'Landing', th: 'ลงจอด' } },
+  { id: 'debrief', s: 60, title: { en: 'Debrief', th: 'สรุปหลังบิน' } },
+];
+
+export const DEFAULT_CREW = [
+  { id: 'c1', role: 'purser', station: 'L1', name: { en: 'Purser', th: 'Purser' } },
+  { id: 'c2', role: 'fa', station: 'R1', name: { en: 'Crew R1', th: 'ลูกเรือ R1' } },
+  { id: 'c3', role: 'fa', station: 'L2', name: { en: 'Crew L2', th: 'ลูกเรือ L2' } },
+  { id: 'c4', role: 'fa', station: 'R2', name: { en: 'Crew R2', th: 'ลูกเรือ R2' } },
+];
+
+const EQUIPMENT = {
+  extinguisher: { en: 'fire extinguisher', th: 'ถังดับเพลิง' },
+  oxygen: { en: 'portable oxygen bottle', th: 'ถังออกซิเจนพกพา' },
+  first_aid: { en: 'first aid kit', th: 'ชุดปฐมพยาบาล' },
+  megaphone: { en: 'megaphone', th: 'โทรโข่ง' },
+  smoke_hood: { en: 'smoke hood', th: 'หน้ากากกันควัน' },
+  fire_bag: { en: 'battery containment bag', th: 'ถุงกักไฟแบตเตอรี่' },
+  aed: { en: 'AED', th: 'AED' },
+  torch: { en: 'torch', th: 'ไฟฉาย' },
+  life_vests: { en: 'spare life vests', th: 'เสื้อชูชีพสำรอง' },
+};
+const STATION_KIT = {
+  L1: ['extinguisher', 'oxygen', 'first_aid', 'megaphone'],
+  R1: ['extinguisher', 'oxygen', 'smoke_hood', 'fire_bag'],
+  L2: ['extinguisher', 'oxygen', 'aed', 'torch'],
+  R2: ['extinguisher', 'oxygen', 'smoke_hood', 'life_vests'],
+};
+const DEFECT_KINDS = ['missing', 'expired', 'seal_broken'];
+const ZONES = { front: { en: 'Front', th: 'ด้านหน้า' }, rear: { en: 'Rear', th: 'ด้านหลัง' } };
+const ROWS = 8;
+const SEATS = 'ABCDEF';
+
+// Small seeded random generator (mulberry32).
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeFaults(rand, count) {
+  const kinds = Object.keys(FAULT_KINDS);
+  const faults = [];
+  const labels = {};
+  while (faults.length < count) {
+    const kind = kinds[Math.floor(rand() * kinds.length)];
+    const row = 1 + Math.floor(rand() * ROWS);
+    const seat = kind === 'bin' ? `${row}` : `${row}${SEATS[Math.floor(rand() * SEATS.length)]}`;
+    const id = `${kind}:${seat}`;
+    if (labels[id]) continue;
+    const fill = (words) => Object.fromEntries(Object.entries(words).map(([l, s]) => [l, s.replaceAll('{seat}', seat)]));
+    labels[id] = { text: fill(FAULT_KINDS[kind].text), why: FAULT_KINDS[kind].why };
+    faults.push({ id, kind, seat, row, zone: row <= ROWS / 2 ? 'front' : 'rear' });
+  }
+  return { faults, labels };
+}
+
+/** Everything that is decided by the seed before the flight starts. */
+export function makeWorld(seed, crew = DEFAULT_CREW) {
+  const rand = rng(seed);
+  const doors = crew.map((c) => c.station);
+  const equipment = [];
+  const ownerOf = {};
+  const names = {};
+  for (const station of doors) {
+    for (const kind of STATION_KIT[station] ?? STATION_KIT.L1) {
+      const id = `${station}:${kind}`;
+      equipment.push(id);
+      ownerOf[id] = station;
+      names[id] = { en: `${station} ${EQUIPMENT[kind].en}`, th: `${EQUIPMENT[kind].th} ${station}` };
+    }
+  }
+  const defects = [];
+  while (defects.length < 2) {
+    const item = equipment[Math.floor(rand() * equipment.length)];
+    if (defects.some((d) => d.item === item)) continue;
+    defects.push({ item, kind: DEFECT_KINDS[Math.floor(rand() * DEFECT_KINDS.length)] });
+  }
+  const crewNames = Object.fromEntries(crew.map((c) => [c.id, c.name ?? c.id]));
+  return {
+    seed,
+    doors,
+    exitDoors: [doors[0]],
+    equipment,
+    ownerOf,
+    equipmentNames: names,
+    defects,
+    crewNames,
+    secureTakeoff: makeFaults(rand, 5),
+    secureLanding: makeFaults(rand, 5),
+    fire: {
+      at: 60 + Math.floor(rand() * 140),
+      seat: `${1 + Math.floor(rand() * ROWS)}${SEATS[Math.floor(rand() * SEATS.length)]}`,
+      device: rand() < 0.5 ? 'power_bank' : 'phone',
+    },
+  };
+}
+
+// When each procedure opens: seconds into its phase. "lasts" closes it early; otherwise it runs to the phase end.
+function makePlan(world, crew) {
+  const crewIds = crew.map((c) => c.id);
+  const secureCtx = (set) => ({
+    faults: set.faults.map((f) => f.id), zones: Object.keys(ZONES), labels: set.labels, names: ZONES,
+  });
+  return [
+    {
+      key: 'equipment_check', phase: 'preflight', at: 0, def: equipmentCheck,
+      ctx: { equipment: world.equipment, defects: world.defects.map((d) => d.item), ownerOf: world.ownerOf, names: world.equipmentNames },
+    },
+    { key: 'arm_doors', phase: 'doors', at: 0, def: armDoors, ctx: { doors: world.doors } },
+    { key: 'safety_demo', phase: 'doors', at: 30, def: safetyDemo, ctx: {} },
+    { key: 'secure_takeoff', phase: 'doors', at: 55, def: cabinSecure, ctx: secureCtx(world.secureTakeoff) },
+    { key: 'seated_takeoff', phase: 'takeoff', at: 0, def: seated(20), ctx: { crew: crewIds, names: world.crewNames } },
+    { key: 'battery_fire', phase: 'cruise', at: world.fire.at, lasts: 90, def: batteryFire, ctx: { fire: world.fire } },
+    { key: 'secure_landing', phase: 'landing', at: 0, lasts: 80, def: cabinSecure, ctx: secureCtx(world.secureLanding) },
+    { key: 'seated_landing', phase: 'landing', at: 40, def: seated(40), ctx: { crew: crewIds, names: world.crewNames } },
+    { key: 'disarm_doors', phase: 'landing', at: 95, def: disarmDoors, ctx: { doors: world.doors, exitDoors: world.exitDoors } },
+  ];
+}
+
+export class Flight {
+  constructor({ seed = 1, crew = DEFAULT_CREW, phases = PHASES } = {}) {
+    this.seed = seed;
+    this.crew = crew;
+    this.phases = phases;
+    this.world = makeWorld(seed, crew);
+    this.t = 0;
+    this.started = false;
+    this.ended = false;
+    this.phaseIndex = -1;
+    this.entries = [];
+    this.criticals = [];
+  }
+
+  start(t = 0) {
+    this.started = true;
+    this.t0 = t;
+    this.t = t;
+    let at = t;
+    this.phaseStart = {};
+    for (const p of this.phases) { this.phaseStart[p.id] = at; at += p.s; }
+    this.endsAt = at;
+    this.entries = makePlan(this.world, this.crew).map((e) => {
+      const phase = this.phases.find((p) => p.id === e.phase);
+      const opensAt = this.phaseStart[e.phase] + e.at;
+      const phaseEnd = this.phaseStart[e.phase] + phase.s;
+      return { ...e, opensAt, closesAt: e.lasts ? Math.min(opensAt + e.lasts, phaseEnd) : phaseEnd, run: null, state: 'waiting' };
+    });
+    return this.tick(t);
+  }
+
+  get phase() {
+    return this.phases[this.phaseIndex] ?? null;
+  }
+
+  #critical(violation, key, out) {
+    if (this.criticals.some((c) => c.key === `${key}/${violation.key}`)) return;
+    const c = { ...violation, key: `${key}/${violation.key}`, run: key };
+    this.criticals.push(c);
+    out.push({ type: 'critical', run: key, violation: c, t: violation.t });
+  }
+
+  #close(entry, t, out) {
+    for (const v of entry.run.close(t)) if (v.critical) this.#critical(v, entry.key, out);
+    entry.state = 'closed';
+    out.push({ type: 'close', run: entry.key, t, complete: entry.run.complete });
+  }
+
+  /** Move the clock. Returns what happened, for the room to send to the players. */
+  tick(t) {
+    const out = [];
+    if (!this.started || this.ended) return out;
+    this.t = t;
+    while (this.phaseIndex + 1 < this.phases.length && t >= this.phaseStart[this.phases[this.phaseIndex + 1].id]) {
+      this.phaseIndex += 1;
+      out.push({ type: 'phase', id: this.phase.id, t: this.phaseStart[this.phase.id] });
+    }
+    for (const e of this.entries) {
+      if (e.state === 'waiting' && t >= e.opensAt) {
+        e.run = new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx });
+        e.state = 'open';
+        out.push({ type: 'open', run: e.key, id: e.def.id, t: e.opensAt });
+      }
+      if (e.state !== 'open') continue;
+      for (const v of e.run.tick(t)) this.#critical(v, e.key, out);
+      if (t >= e.closesAt) this.#close(e, e.closesAt, out);
+    }
+    if (t >= this.endsAt) {
+      this.ended = true;
+      out.push({ type: 'end', t: this.endsAt });
+    }
+    return out;
+  }
+
+  /** One thing a crew member did: { id, actor, target, t }. */
+  act(action) {
+    if (!this.started || this.ended) return { kind: 'none', events: [] };
+    const a = { ...action, t: action.t ?? this.t };
+    const events = [];
+    let repeat = null;
+    for (const e of this.entries) {
+      if (e.state !== 'open') continue;
+      const r = e.run.act(a);
+      if (r.kind === 'none') continue;
+      if (r.kind === 'repeat') { repeat ??= { ...r, run: e.key, events }; continue; }
+      for (const v of e.run.violations) if (v.critical) this.#critical(v, e.key, events);
+      if (e.run.complete && r.kind === 'step') this.#close(e, a.t, events);
+      return { ...r, run: e.key, events };
+    }
+    return repeat ?? { kind: 'none', events };
+  }
+
+  /** Steps that can be done right now, across every open procedure. */
+  hints() {
+    return this.entries.filter((e) => e.state === 'open')
+      .flatMap((e) => e.run.available().map((h) => ({ ...h, run: e.key })));
+  }
+
+  result() {
+    const sums = {};
+    for (const e of this.entries) {
+      if (!e.run) continue;
+      const rep = e.run.report();
+      for (const [cat, s] of Object.entries(rep.scores)) {
+        const sum = (sums[cat] ??= { got: 0, max: 0 });
+        sum.max += s.max;
+        sum.got += s.got - s.penalty * (s.max || 1);
+      }
+    }
+    const scores = {};
+    for (const [cat, s] of Object.entries(sums)) scores[cat] = s.max ? Math.max(0, Math.min(1, s.got / s.max)) : 1;
+    const safety = scores.safety ?? 0;
+    const failed = this.criticals.length > 0;
+    const stars = failed ? 0 : safety >= 0.9 ? 3 : safety >= 0.75 ? 2 : safety >= 0.5 ? 1 : 0;
+    return { grade: stars > 0 ? 'pass' : 'fail', stars, scores, criticals: this.criticals };
+  }
+
+  /** What went wrong, in time order, with the real reason for each. */
+  debrief(lang = 'en') {
+    const out = [];
+    const say = (words) => (words ? words[lang] ?? words.en : '');
+    for (const e of this.entries) {
+      if (!e.run) continue;
+      const rep = e.run.report();
+      for (const s of rep.steps) {
+        if (s.status === 'ok' || s.status === 'open') continue;
+        out.push({ t: s.t, procedure: say(rep.title), what: say(s.text), status: s.status, why: say(s.why), critical: false });
+      }
+      for (const v of rep.violations) {
+        if (v.kind !== 'never') {
+          const row = out.find((r) => r.procedure === say(rep.title) && r.what === say(v.text));
+          if (row) { row.critical ||= v.critical; continue; }
+        }
+        out.push({ t: v.t, procedure: say(rep.title), what: say(v.text), status: v.kind, why: say(v.why), critical: v.critical });
+      }
+    }
+    return out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+  }
+
+  /** Plain data for the players' screens and for anyone who joins late. */
+  snapshot() {
+    return {
+      seed: this.seed,
+      t: this.t,
+      phase: this.phase?.id ?? null,
+      ended: this.ended,
+      criticals: this.criticals.length,
+      runs: this.entries.filter((e) => e.run).map((e) => ({
+        key: e.key,
+        id: e.def.id,
+        state: e.state,
+        steps: e.run.steps.map((s) => ({ key: s.key, status: s.status, flags: s.flags, by: s.by })),
+      })),
+    };
+  }
+}
