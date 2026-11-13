@@ -66,8 +66,17 @@ function bake(scene) {
       const col = (m.emissive && m.emissive.getHex() ? m.emissive : m.color).clone();
       named[m.name] = { geo: g, color: col };
     } else if (m.emissive && m.emissive.getHex() !== 0) parts.glow.push(g);
-    else parts.base.push(g);
+    else if (/^arm-/.test(m.name)) { // a passenger's arm (pax-life.js bends it): the baker put its colour in the material
+      const c = g.attributes.color;
+      for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * m.color.r, c.getY(i) * m.color.g, c.getZ(i) * m.color.b);
+      g.userData.arm = true;
+      parts.base.push(g);
+    } else parts.base.push(g);
   });
+  // a model with arms: every vertex says whether it is on an arm (paxArm 1) before the parts merge
+  if (parts.base.some((g) => g.userData.arm)) {
+    for (const g of parts.base) g.setAttribute('paxArm', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.arm ? 1 : 0), 1));
+  }
   const merge = (list) => (list.length ? (list.length === 1 ? list[0] : mergeGeometries(list)) : null);
   return { base: merge(parts.base), glow: merge(parts.glow), named };
 }
@@ -99,7 +108,7 @@ export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
     const gltf = await loader.loadAsync(base + m.file);
     const b = bake(gltf.scene);
     // a passenger: the shader breathes, blinks and turns their head (pax-life.js)
-    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip });
+    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: PAX_POSE[id].kind });
     baked.set(id, b);
   }));
   return createLib(baked, manifest);
@@ -212,7 +221,7 @@ export function createLib(baked, manifest) {
           if (!b) throw new Error(`model ${id} not loaded`);
           const flip = matrix.determinant() < 0;
           // (a model's outline normals are not turned by applyMatrix4: the merged mesh gets its own in build())
-          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); for (const a of ['olNormal', 'paxW', 'paxP']) c.deleteAttribute(a); return flip ? flipWinding(c) : c; };
+          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); for (const a of ['olNormal', 'paxW', 'paxP', 'paxS', 'paxE', 'paxArm']) c.deleteAttribute(a); return flip ? flipWinding(c) : c; };
           if (b.base) base.push(tf(b.base));
           if (b.glow) glow.push(tf(b.glow));
           const out = {};

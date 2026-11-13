@@ -2,6 +2,7 @@
 import { C, box, cyl, lathe, tube, tor, ell, shift, placeY, toSpec } from '../lib.mjs';
 
 const EYE = C.black;
+export const MOUTH = '#b5544c';
 const HAIR = { dark: '#3b2a20', black: '#25211f', auburn: '#7a4128', blonde: '#cfa863', grey: '#9a978f' };
 const HEAD = [[0, 0], [0.055, 0], [0.098, 0.042], [0.116, 0.1], [0.114, 0.16], [0.096, 0.212], [0.058, 0.243], [0, 0.252]];
 const ROT8 = [0, 22.5, 0]; // turn an 8-sided lathe so a flat face looks forward
@@ -15,6 +16,12 @@ function head(base, skin, hair, style, k = 1) {
     lathe('head', HEAD.map(([r, h]) => [r * k, h * k]), [x, y, z], skin, { segments: 8, rotation: ROT8 }),
     box('eye', [0.03 * k, 0.042 * k, 0.02], [x + 0.045 * k, y + 0.112 * k, z + front + 0.002], EYE, { mirror: true, colorVariance: 0 }),
     box('ear', [0.03 * k, 0.06 * k, 0.045 * k], at(0.116, 0.115, -0.01), skin, { mirror: true }),
+    // the rest of the face: brows in the hair colour, a nose, a mouth (MOUTH is matched by the game: it moves when they talk)
+    box('brow', [0.046 * k, 0.011 * k, 0.012], [x + 0.046 * k, y + 0.15 * k, z + 0.106 * k + 0.004], hair, { mirror: true, rotation: [0, 0, -6], colorVariance: 0 }),
+    box('nose', [0.026 * k, 0.04 * k, 0.026 * k], [x, y + 0.083 * k, z + 0.103 * k + 0.008 * k], skin, { taper: [0.8, 1], colorVariance: 0 }),
+    box('nose tip', [0.03 * k, 0.014 * k, 0.012 * k], [x, y + 0.066 * k, z + 0.103 * k + 0.014 * k], skin, { colorVariance: 0 }),
+    // a small smile: a thin curved line, corners up
+    tube('mouth', [[-0.024 * k, 0.05 * k], [-0.012 * k, 0.041 * k], [0, 0.038 * k], [0.012 * k, 0.041 * k], [0.024 * k, 0.05 * k]].map(([mx, my]) => [x + mx, y + my, z + 0.0915 * k + 0.003]), 0.0055 * k, MOUTH, { segments: 5, colorVariance: 0 }),
   ];
   const cap = (r0, y0) => lathe('hair cap', [[r0 * k, y0 * k], [0.126 * k, 0.2 * k], [0.108 * k, 0.236 * k], [0.066 * k, 0.264 * k], [0, 0.274 * k]], [x, y, z], hair, { segments: 8, rotation: ROT8 });
   if (style === 'crop') p.push(cap(0.121, 0.165), box('hair nape', [0.2 * k, 0.12 * k, 0.07 * k], at(0, 0.15, -0.085), hair), box('sideburn', [0.03 * k, 0.07 * k, 0.07 * k], at(0.112, 0.15, -0.035), hair, { mirror: true }));
@@ -26,8 +33,18 @@ function head(base, skin, hair, style, k = 1) {
 }
 
 // ---- seated adult: hips on the cushion (0.43), back against the seat back (leaning 8 deg)
+// The arms and hands are painted in materials named arm-<something> (one per colour: the baker keeps one colour a material): the game finds them by it and bends them at the shoulder and
+// the elbow (pax-life.js); what a hand holds is "arm" too, so it moves with the hand. Joints: ARM sockets (left, +X).
+const ARM = { shoulderL: [0.2, 0.96, -0.14], elbowL: [0.205, 0.67, -0.075], wristL: [0.1, 0.615, 0.14] };
+const ARM_CHILD = { shoulderL: [0.15, 0.81, -0.13], elbowL: [0.155, 0.6, -0.07], wristL: [0.08, 0.565, 0.08] };
+const HELD = {
+  phone: () => [box('phone', [0.07, 0.012, 0.135], [-0.085, 0.637, 0.2], '#22262d', { material: 'arm-phone', colorVariance: 0 }),
+    box('phone screen', [0.058, 0.004, 0.115], [-0.085, 0.645, 0.2], '#7fb0d6', { material: 'arm-screen', colorVariance: 0 })],
+  book: () => [box('book', [0.14, 0.035, 0.19], [0.085, 0.648, 0.205], '#a8573f', { material: 'arm-book', colorVariance: 0 }),
+    box('book pages', [0.13, 0.026, 0.004], [0.085, 0.648, 0.302], C.paper, { material: 'arm-pages', colorVariance: 0 })],
+};
 function seated(v) {
-  const { skin, top, bottom, shoes = C.black, hair, style } = v;
+  const { skin, top, bottom, shoes = C.black, hair, style, holds } = v;
   const sh = 0.2; // shoulder x
   return [
     box('hips', [0.33, 0.15, 0.3], [0, 0.505, -0.07], bottom),
@@ -37,9 +54,10 @@ function seated(v) {
     box('torso', [0.31, 0.43, 0.22], [0, 0.795, -0.1], top, { rotation: [-8, 0, 0], taper: [1.14, 0.92] }),
     box('collar', [0.15, 0.04, 0.14], [0, 1.0, -0.13], top, { rotation: [-8, 0, 0] }),
     cyl('neck', 0.052, 0.1, [0, 1.03, -0.125], skin, { segments: 8 }),
-    tube('arm', [[sh, 0.96, -0.14], [sh + 0.005, 0.67, -0.075], [0.1, 0.615, 0.14]], [0.058, 0.052, 0.046], top, { mirror: true, segments: 8 }),
-    box('hand', [0.08, 0.05, 0.1], [0.085, 0.605, 0.19], skin, { mirror: true, rotation: [0, 12, 0] }),
+    tube('arm', [[sh, 0.96, -0.14], [sh + 0.005, 0.67, -0.075], [0.1, 0.615, 0.14]], [0.058, 0.052, 0.046], top, { mirror: true, segments: 8, material: 'arm-sleeve' }),
+    box('hand', [0.08, 0.05, 0.1], [0.085, 0.605, 0.19], skin, { mirror: true, rotation: [0, 12, 0], material: 'arm-skin' }),
     ...head([0, 1.035, -0.1], skin, hair, style),
+    ...(holds ? HELD[holds]() : []),
   ];
 }
 
@@ -53,8 +71,8 @@ function seatedChild(v) {
     box('shoe', [0.085, 0.06, 0.14], [0.07, 0.2, 0.25], shoes, { mirror: true, taper: [0.92, 0.8] }),
     box('torso', [0.24, 0.29, 0.17], [0, 0.69, -0.115], top, { rotation: [-8, 0, 0], taper: [1.1, 0.92] }),
     cyl('neck', 0.042, 0.07, [0, 0.835, -0.13], skin, { segments: 8 }),
-    tube('arm', [[0.15, 0.81, -0.13], [0.155, 0.6, -0.07], [0.08, 0.565, 0.08]], [0.045, 0.04, 0.036], top, { mirror: true, segments: 8 }),
-    box('hand', [0.065, 0.04, 0.08], [0.068, 0.56, 0.12], skin, { mirror: true, rotation: [0, 12, 0] }),
+    tube('arm', [[0.15, 0.81, -0.13], [0.155, 0.6, -0.07], [0.08, 0.565, 0.08]], [0.045, 0.04, 0.036], top, { mirror: true, segments: 8, material: 'arm-sleeve' }),
+    box('hand', [0.065, 0.04, 0.08], [0.068, 0.56, 0.12], skin, { mirror: true, rotation: [0, 12, 0], material: 'arm-skin' }),
     ...head([0, 0.85, -0.11], skin, hair, style, 0.9),
   ];
 }
@@ -144,12 +162,12 @@ const crewHand = () => [
 ];
 
 const SEATED = {
-  a: { skin: C.skin[0], top: '#5b7f6e', bottom: '#3f4a5a', hair: HAIR.dark, style: 'crop', look: 'short dark crop, sage top, slate trousers, light skin' },
-  b: { skin: C.skin[1], top: '#8d6e8a', bottom: '#4a4f57', hair: HAIR.black, style: 'bob', look: 'black bob, mauve top, charcoal trousers' },
+  a: { skin: C.skin[0], top: '#5b7f6e', bottom: '#3f4a5a', hair: HAIR.dark, style: 'crop', holds: 'phone', look: 'short dark crop, sage top, slate trousers, light skin, a phone in the right hand' },
+  b: { skin: C.skin[1], top: '#8d6e8a', bottom: '#4a4f57', hair: HAIR.black, style: 'bob', holds: 'book', look: 'black bob, mauve top, charcoal trousers, a book in the left hand' },
   c: { skin: C.skin[2], top: '#4f7f86', bottom: '#6b5a48', hair: HAIR.auburn, style: 'bun', look: 'auburn bun, teal top, brown trousers' },
   d: { skin: C.skin[3], top: '#6f7fa6', bottom: '#3a3f47', hair: HAIR.black, style: 'curly', look: 'big curly hair, periwinkle top, dark trousers, deep skin' },
 };
-const seatedSockets = { lap: [0, 0.6, 0.12], head: [0, 1.16, -0.1], handL: [0.085, 0.63, 0.19], handR: [-0.085, 0.63, 0.19] };
+const seatedSockets = { lap: [0, 0.6, 0.12], head: [0, 1.16, -0.1], handL: [0.085, 0.63, 0.19], handR: [-0.085, 0.63, 0.19], ...ARM };
 
 export const models = [
   ...Object.entries(SEATED).map(([k, v]) => ({
@@ -160,7 +178,7 @@ export const models = [
   { id: 'passenger-child-seated', name: 'Passenger Child Seated', tags: ['person', 'passenger', 'child', 'seated', 'npc'],
     parts: seatedChild({ skin: C.skin[1], top: '#7fa3c9', bottom: '#4a5a6a', hair: HAIR.dark, style: 'pigtails' }),
     desc: 'A child sitting in an economy seat (exit-row trouble), legs dangling, head at about 0.95 m.',
-    origin: 'seat floor centre; faces +Z', sockets: { lap: [0, 0.56, 0.06], head: [0, 0.96, -0.11] } },
+    origin: 'seat floor centre; faces +Z', sockets: { lap: [0, 0.56, 0.06], head: [0, 0.96, -0.11], ...ARM_CHILD } },
   { id: 'passenger-standing-a', name: 'Passenger Standing A', tags: ['person', 'passenger', 'standing', 'npc'],
     parts: standingPassenger({ skin: C.skin[2], top: '#7d8a5e', bottom: '#3f4a5a', hair: HAIR.black, style: 'crop' }),
     desc: 'An adult passenger standing in the aisle, left arm bent forward, hand empty (the boarding pass is separate): olive top, short black hair.',
@@ -178,7 +196,7 @@ export const models = [
 models.push(
   { id: 'crew-seated', name: 'Crew Seated', tags: ['person', 'crew', 'seated', 'npc'], parts: crewSeated(),
     desc: 'A cabin crew member in the Fortal Air uniform sitting in a jump seat: navy suit, coral scarf, cream badge, hair in a bun under a small navy cap.',
-    origin: 'seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z', sockets: { head: [0, 1.16, -0.1] } },
+    origin: 'seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z', sockets: { head: [0, 1.16, -0.1], ...ARM } },
   { id: 'crew-body', name: 'Crew Body', tags: ['person', 'crew', 'player', 'avatar'], parts: crewBody(),
     desc: 'The body of another player: standing in the Fortal Air uniform, with no head and no arms (head and hands are separate and follow the real ones).',
     origin: 'floor centre; faces +Z', sockets: { neck: [0, 1.48, 0] } },

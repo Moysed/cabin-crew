@@ -9,7 +9,7 @@ import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
 import { loadModels, MAT } from './cabin/models.js';
 import { applyToon } from './cabin/toon.js';
-import { updatePaxLife } from './cabin/pax-life.js';
+import { updatePaxLife, PAX_U } from './cabin/pax-life.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { STATION, fireAt } from './cabin/layout.js';
@@ -387,4 +387,6 @@ window.game = {
   passengers: () => view.people(),
   get cart() { return { ...interact.cart }; },
   hudText: () => hudEl.innerText,
+  /** Everyone does one thing (pax-life.js paxForce), for pictures: 0 = their own routine. */
+  paxForce: (n) => { PAX_U.paxForce.value = n; },
 };
