@@ -146,18 +146,23 @@ const handset = [
   box('talk button', [0.025, 0.035, 0.012], [0, 0.0, 0.008], C.mLight),
 ];
 
-// ---- equipment rack: shelves at 0.55, 0.85, 1.15, 1.45 (top surfaces)
-const SH = [0.55, 0.85, 1.15, 1.45];
+// ---- equipment rack: three shelves (top surfaces at 0.30, 0.86, 1.22). The bottom bay is tall: the extinguisher
+// and the oxygen bottle (0.43 m) stand side by side there, split by a divider; one item on each upper shelf.
+const RW = 0.52;
+const SH = [0.3, 0.86, 1.22];
+const SLOTS = [[-0.12, SH[0]], [0.12, SH[0]], [0, SH[1]], [0, SH[2]]];
 const rack = [
-  box('back plate', [0.6, 1.7, 0.02], [0, 0.85, -0.1], C.panel),
-  box('upright', [0.03, 1.7, 0.22], [0.285, 0.85, 0], C.trim, { mirror: true }),
-  box('plinth', [0.6, 0.08, 0.22], [0, 0.04, 0], C.mMid),
-  box('header bar', [0.62, 0.12, 0.23], [0, 1.64, 0.005], C.navy),
-  box('header stripe', [0.622, 0.02, 0.232], [0, 1.57, 0.005], C.coral, { colorVariance: 0 }),
+  box('back plate', [RW, 1.7, 0.02], [0, 0.85, -0.1], C.panel),
+  box('upright', [0.03, 1.7, 0.22], [RW / 2 - 0.015, 0.85, 0], C.trim, { mirror: true }),
+  box('plinth', [RW, 0.08, 0.22], [0, 0.04, 0], C.mMid),
+  box('header bar', [RW + 0.02, 0.12, 0.23], [0, 1.64, 0.005], C.navy),
+  box('header stripe', [RW + 0.022, 0.02, 0.232], [0, 1.57, 0.005], C.coral, { colorVariance: 0 }),
   ...SH.flatMap((y, i) => [
-    box(`shelf ${i + 1}`, [0.54, 0.025, 0.2], [0, y - 0.0125, 0], C.alu),
-    box(`shelf ${i + 1} lip`, [0.54, 0.05, 0.02], [0, y + 0.015, 0.1], C.mMid),
+    box(`shelf ${i + 1}`, [RW - 0.06, 0.025, 0.2], [0, y - 0.0125, 0], C.alu),
+    box(`shelf ${i + 1} lip`, [RW - 0.06, 0.05, 0.02], [0, y + 0.015, 0.1], C.mMid),
   ]),
+  box('bay divider', [0.02, 0.3, 0.16], [0, SH[0] + 0.15, -0.02], C.trim),
+  box('bay strap', [RW - 0.06, 0.03, 0.015], [0, SH[0] + 0.3, 0.095], C.mDark),
 ];
 
 // ---- status tags: origin at the hang loop (top centre)
@@ -214,8 +219,10 @@ export const models = [
     desc: 'The interphone handset, ear piece up, cups facing +Z.',
     grip: { position: [0, 0, -0.01], rotation: GRIP_UP }, origin: 'centre', sockets: { ear: [0, 0.083, 0.03], mouth: [0, -0.083, 0.03] } },
   { id: 'equipment-rack', name: 'Equipment Rack', tags: ['rack', 'crew', 'station'], parts: rack,
-    desc: 'Open wall rack: back plate, four shelves (tops at 0.55, 0.85, 1.15, 1.45 m) with retaining lips, a navy header bar.',
-    origin: 'floor centre; back at z = -0.11; faces +Z', sockets: Object.fromEntries(SH.map((y, i) => ['shelf' + (i + 1), [0, y, 0]])) },
+    desc: 'Open wall rack, 0.52 m wide: back plate, three shelves (tops at 0.30, 0.86, 1.22 m) with retaining lips, a tall bottom bay with a divider and a strap for the two tall bottles, a navy header bar.',
+    origin: 'floor centre; back at z = -0.11; faces +Z',
+    sockets: { ...Object.fromEntries(SH.map((y, i) => ['shelf' + (i + 1), [0, y, 0]])), ...Object.fromEntries(SLOTS.map(([x, y], i) => ['slot' + (i + 1), [x, y, 0]])) },
+    note: 'slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf' },
   { id: 'status-tag-ok', name: 'Status Tag OK', tags: ['tag', 'prop'], parts: tag(C.green, [ext('tick', tick, 0.012, [0, -0.042, 0.006], C.white)]),
     desc: 'A green tag with a white tick, hangs on a checked item.', origin: 'hang loop (top centre)', sockets: {} },
   { id: 'status-tag-bad', name: 'Status Tag Bad', tags: ['tag', 'prop'], parts: tag(C.red, [box('cross', [0.05, 0.013, 0.012], [0, -0.04, 0.006], C.white, { rotation: [0, 0, 45] }), box('cross 2', [0.05, 0.013, 0.012], [0, -0.04, 0.006], C.white, { rotation: [0, 0, -45] })]),

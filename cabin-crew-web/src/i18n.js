@@ -13,6 +13,7 @@ export function L(words) {
 
 const WORDS = {
   title: { en: 'Cabin Crew', th: 'Cabin Crew' },
+  loading: { en: 'Loading the cabin...', th: 'กำลังโหลดห้องโดยสาร' },
   lobby: { en: 'Crew room', th: 'ห้องลูกเรือ' },
   lobbyHelp: { en: 'Pick a station. Empty stations get helper crew.', th: 'เลือกประจำประตู ที่ว่างจะมีลูกเรือผู้ช่วยมาแทน' },
   helper: { en: 'helper crew', th: 'ลูกเรือผู้ช่วย' },

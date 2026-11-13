@@ -458,19 +458,23 @@
   },
   "equipment-rack": {
    "file": "glb/equipment-rack.glb",
-   "size": [0.62, 1.7, 0.23],
+   "size": [0.54, 1.7, 0.23],
    "bounds": {
-    "min": [-0.311, 0, -0.111],
-    "max": [0.311, 1.7, 0.121]
+    "min": [-0.271, 0, -0.111],
+    "max": [0.271, 1.7, 0.121]
    },
    "tris": 168,
    "origin": "floor centre; back at z = -0.11; faces +Z",
    "sockets": {
-    "shelf1": [0, 0.55, 0],
-    "shelf2": [0, 0.85, 0],
-    "shelf3": [0, 1.15, 0],
-    "shelf4": [0, 1.45, 0]
-   }
+    "shelf1": [0, 0.3, 0],
+    "shelf2": [0, 0.86, 0],
+    "shelf3": [0, 1.22, 0],
+    "slot1": [-0.12, 0.3, 0],
+    "slot2": [0.12, 0.3, 0],
+    "slot3": [0, 0.86, 0],
+    "slot4": [0, 1.22, 0]
+   },
+   "note": "slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf"
   },
   "status-tag-ok": {
    "file": "glb/status-tag-ok.glb",

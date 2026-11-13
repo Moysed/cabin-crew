@@ -39,6 +39,7 @@ export function createView(cabin) {
   const cartAt = { x: null, z: null };
 
   function drawDoor(id, d) {
+    if (cabin.models) return cabin.models.drawDoor(id, d);
     const door = cabin.doors[id], st = STATION[id], dd = st.door;
     door.decal.draw(`${d.armed}|${d.open}|${d.slide}`, (ctx, px) => {
       const u = (z) => px(st.side * (z - dd.z) + dd.width / 2);
@@ -58,6 +59,7 @@ export function createView(cabin) {
   }
 
   function drawRack(station, equipment) {
+    if (cabin.models) return cabin.models.drawRack(station, equipment);
     const board = cabin.racks[station], st = STATION[station], W = st.rack.width;
     const kit = KIT[station].map((k) => [k, equipment?.[`${station}:${k}`] ?? null]);
     board.draw(JSON.stringify(kit), (ctx, px) => {
@@ -87,6 +89,7 @@ export function createView(cabin) {
   }
 
   function drawDemo(done) {
+    if (cabin.models) return cabin.models.drawDemo(done);
     const b = cabin.demoBoard;
     b.draw(done.join(','), (ctx, px) => {
       ctx.fillStyle = '#d8d2c4'; ctx.fillRect(0, 0, b.canvas.width, b.canvas.height);
@@ -105,18 +108,23 @@ export function createView(cabin) {
     for (const [id, f] of faults) {
       if (live.has(id)) continue;
       cabin.removeItem(`fault:${id}`);
-      if (f.kind === 'seatback') cabin.seats.recline(f.seat, false);
+      if (cabin.models) cabin.models.faultUndo(f);
+      else if (f.kind === 'seatback') cabin.seats.recline(f.seat, false);
       faults.delete(id);
     }
     for (const [id, f] of live) {
       if (faults.has(id)) continue;
       const p = faultAt(f);
       if (!p) continue;
-      const look = FAULT_LOOK[f.kind] ?? FAULT_LOOK.bag;
-      const m = new THREE.Mesh(look.geo(), new THREE.MeshLambertMaterial({ color: look.color, transparent: !!look.opacity, opacity: look.opacity ?? 1 }));
-      m.position.set(p.x, p.y, p.z);
-      if (f.kind === 'bin') m.rotation.z = -0.9; // the open lid swings down toward the aisle
-      if (f.kind === 'seatback') { cabin.seats.recline(f.seat, true); m.rotation.x = 0.45; }
+      let m;
+      if (cabin.models) m = cabin.models.faultMesh(f, p); // the model look: the moved part itself, or a hit shape on it
+      else {
+        const look = FAULT_LOOK[f.kind] ?? FAULT_LOOK.bag;
+        m = new THREE.Mesh(look.geo(), new THREE.MeshLambertMaterial({ color: look.color, transparent: !!look.opacity, opacity: look.opacity ?? 1 }));
+        m.position.set(p.x, p.y, p.z);
+        if (f.kind === 'bin') m.rotation.z = -0.9; // the open lid swings down toward the aisle
+        if (f.kind === 'seatback') { cabin.seats.recline(f.seat, true); m.rotation.x = 0.45; }
+      }
       const tag = seatTag(f.seat);
       tag.position.y = f.kind === 'bag' ? 0.3 : 0.2;
       m.add(tag);
@@ -130,6 +138,14 @@ export function createView(cabin) {
     if (!fire) {
       const p = fireAt(f);
       if (!p) return;
+      if (cabin.models) {
+        fire = cabin.models.fireMeshes(p, fireNeighbour(f.seat));
+        cabin.addItem('fire', 'fire', null, fire.device);
+        cabin.addItem('fire:passenger', 'passenger', null, fire.pax);
+      }
+    }
+    if (!fire) {
+      const p = fireAt(f);
       const device = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.16), new THREE.MeshLambertMaterial({ color: '#2a2f35' }));
       device.position.set(p.x, p.y, p.z);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0.85 }));
@@ -149,7 +165,7 @@ export function createView(cabin) {
     fire.state = f.state;
     fire.flame.visible = f.state === 'burning' || f.state === 'left';
     fire.bag.visible = f.state === 'bagged';
-    fire.device.material.color.set(f.state === 'out' ? '#7a3a22' : f.state === 'cooled' ? '#4f6f86' : '#2a2f35');
+    fire.device.material.color.set(cabin.models ? cabin.models.fireTint(f.state) : f.state === 'out' ? '#7a3a22' : f.state === 'cooled' ? '#4f6f86' : '#2a2f35');
   }
 
   return {
@@ -164,8 +180,11 @@ export function createView(cabin) {
       drawDemo(world?.demo ?? []);
       syncFaults(world?.secure);
       const sec = world?.secure;
-      cabin.latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
-      cabin.lavHandle.material.color.set(sec ? (sec.lav ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
+      if (cabin.models) cabin.models.setSecure(sec);
+      else {
+        cabin.latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
+        cabin.lavHandle.material.color.set(sec ? (sec.lav ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
+      }
       const fireRun = snap?.flight?.runs?.find((r) => r.id === 'battery_fire');
       const fireMoved = fireRun?.steps.find((x) => x.key === 'move')?.status === 'done';
       syncFire(world?.fire ?? null, fireMoved);
@@ -173,7 +192,8 @@ export function createView(cabin) {
       people.apply(snap, { hideSeat: world?.fire && cabin.items.has('fire:passenger') ? fireNeighbour(world.fire.seat) : null });
       // turbulence: the signs, the cart brake
       const turb = world?.turbulence ?? null;
-      for (const sg of cabin.signs) {
+      if (cabin.models) cabin.models.setSigns(!!turb);
+      else for (const sg of cabin.signs) {
         sg.plane.draw(turb ? 'on' : 'off', (ctx, px) => {
           ctx.fillStyle = turb ? PALETTE.amber : '#59616a';
           ctx.beginPath(); ctx.roundRect(0, 0, sg.plane.canvas.width, sg.plane.canvas.height, px(0.03)); ctx.fill();
@@ -204,13 +224,14 @@ export function createView(cabin) {
       let moved = false;
       for (const id of STATIONS) {
         const d = cabin.doors[id];
-        const lever = d.leverPivot.rotation;
-        if (Math.abs((d.targetLever ?? 0) - lever.x) > 1e-3) { lever.x += ((d.targetLever ?? 0) - lever.x) * k; moved = true; }
+        const lever = d.leverPivot.rotation, ax = d.leverAxis ?? 'x'; // (the model's lever turns about its own Z)
+        if (Math.abs((d.targetLever ?? 0) - lever[ax]) > 1e-3) { lever[ax] += ((d.targetLever ?? 0) - lever[ax]) * k; moved = true; }
         const g = d.group.rotation;
         if (Math.abs((d.targetOpen ?? 0) - g.y) > 1e-3) { g.y += ((d.targetOpen ?? 0) - g.y) * k * 0.6; moved = true; }
         if (d.slide.visible && d.slideT < 1) {
           d.slideT = Math.min(1, d.slideT + dt * 1.6);
-          d.slide.scale.set(0.1 + 0.9 * d.slideT, 0.3 + 0.7 * d.slideT, 1);
+          if (d.inflate) d.inflate(d.slideT);
+          else d.slide.scale.set(0.1 + 0.9 * d.slideT, 0.3 + 0.7 * d.slideT, 1);
         }
       }
       if (moved) { cabin.root.updateMatrixWorld(true); refreshPositions(cabin.items); }

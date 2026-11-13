@@ -6,6 +6,8 @@ import { createLocalClient } from '../../cabin-crew-core/src/local-client.js';
 import { PHASES } from '../../cabin-crew-core/src/flight.js';
 import { Players, selfState } from './sdk/players.js';
 import { buildCabin, PALETTE } from './cabin/build.js';
+import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
+import { loadModels } from './cabin/models.js';
 import { createView } from './cabin/view.js';
 import { STATION, fireAt } from './cabin/layout.js';
 import { createInteract } from './interact.js';
@@ -38,15 +40,45 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-const cabin = buildCabin();
+// The cabin: the low-poly models (loaded before the first frame), or the greybox boxes with ?look=box. If a model
+// fails to load or build, the page warns in the console and draws the greybox.
+const look = params.get('look') === 'box' ? 'box' : 'model';
+let lib = null;
+if (look === 'model') {
+  document.getElementById('status').textContent = t('loading');
+  try { lib = await loadModels(); } catch (e) { console.warn('[cabin-crew] models did not load, drawing the greybox:', e); }
+}
+let cabin = null;
+if (lib) {
+  try { cabin = buildModelCabin(lib); } catch (e) { console.warn('[cabin-crew] model cabin failed, drawing the greybox:', e); lib = null; }
+}
+cabin ??= buildCabin();
 scene.add(cabin.root);
 cabin.root.updateMatrixWorld(true);
 const view = createView(cabin);
 
-// what I hold, shown in front of me (PC) or in my right hand (MR)
-const held = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), new THREE.MeshLambertMaterial({ color: PALETTE.red }));
+// what I hold, shown in front of me (PC) or in my right hand (MR): the matching model, or a coloured box (greybox)
+const held = new THREE.Group();
+const heldBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), new THREE.MeshLambertMaterial({ color: PALETTE.red }));
+held.add(heldBox);
 held.visible = false;
 scene.add(held);
+const heldModels = new Map(); // hold -> { mesh, pc: Matrix4, mr: Matrix4 }
+if (lib) {
+  for (const [h, id] of Object.entries(HOLD_MODEL)) {
+    const mesh = lib.mesh(id, { centred: true });
+    mesh.matrixAutoUpdate = false;
+    mesh.visible = false;
+    // MR: the model's grip (manifest: a thumb-up fist, +Z toward the tip) in the controller's grip space (-Z out of the fist)
+    const g = lib.info(id).grip;
+    const c = mesh.userData.centre;
+    const gripM = g ? new THREE.Matrix4().compose(new THREE.Vector3(...g.position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...g.rotation.map((d) => (d * Math.PI) / 180))), new THREE.Vector3(1, 1, 1)) : new THREE.Matrix4().makeTranslation(c.x, c.y, c.z);
+    const mr = new THREE.Matrix4().makeRotationY(Math.PI).multiply(gripM.invert()).multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
+    held.add(mesh);
+    heldModels.set(h, { mesh, pc: new THREE.Matrix4(), mr });
+  }
+}
+const camYaw = new THREE.Euler(0, 0, 0, 'YXZ');
 
 // ------------------------------------------------------------------ the session client
 const hudEl = document.getElementById('hud');
@@ -86,12 +118,14 @@ interact = createInteract({
   cabin, client, hud,
   onHold: (h) => {
     held.visible = !!h;
-    if (h) held.material.color.set({
+    for (const [k, m] of heldModels) m.mesh.visible = k === h;
+    heldBox.visible = !heldModels.has(h);
+    if (h) heldBox.material.color.set({
       extinguisher: PALETTE.red, water: '#7fb6d9', ice: '#c9dde8', kit: '#8a4a2a',
       juice: '#f0a030', coffee: '#6b4423', blanket: '#5b7fc0', sickbag: '#f4f4f4', bag: '#7a4f2e',
     }[h] ?? '#999');
-    held.scale.setScalar(1);
-    if (h === 'bag') held.scale.set(5, 3.4, 3.6); // the oversized bag, carried low
+    heldBox.scale.setScalar(1);
+    if (h === 'bag') heldBox.scale.set(5, 3.4, 3.6); // the oversized bag, carried low
     view.setHold(h);
     client.net?.send({ t: 'set', data: { hold: h } });
     if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
@@ -288,8 +322,15 @@ renderer.setAnimationLoop((now) => {
 
   if (held.visible) {
     const hand = mrRig?.mr.controllers.right?.grip;
-    if (hand) hand.getWorldPosition(held.position);
-    else held.position.copy(camera.localToWorld(interact.hold === 'bag' ? new THREE.Vector3(0.35, -0.8, -0.6) : new THREE.Vector3(0.25, -0.25, -0.5)));
+    const hm = heldModels.get(interact.hold);
+    if (hand) {
+      hand.getWorldPosition(held.position);
+      if (hm) { hand.getWorldQuaternion(held.quaternion); hm.mesh.matrix.copy(hm.mr); } // in the fist
+    } else {
+      held.position.copy(camera.localToWorld(interact.hold === 'bag' ? new THREE.Vector3(0.35, -0.8, -0.6) : new THREE.Vector3(0.25, -0.25, -0.5)));
+      if (hm) { camYaw.setFromQuaternion(camera.getWorldQuaternion(held.quaternion), 'YXZ'); held.quaternion.setFromEuler(camYaw.set(0, camYaw.y + 0.5, 0)); hm.mesh.matrix.copy(hm.pc); } // upright, turned a little
+    }
+    if (!hm) held.quaternion.identity();
   }
 
   hudT -= dt;
@@ -322,6 +363,10 @@ window.game = {
   get hold() { return interact.hold; },
   replies,
   drawCalls: () => renderer.info.render.calls,
+  /** Triangles drawn in the last frame. */
+  triangles: () => renderer.info.render.triangles,
+  /** 'model' (the low-poly models) or 'box' (the greybox, ?look=box or a model that failed). */
+  cabinLook: cabin.look ?? 'box',
   /** Passengers on screen: { drawn, seated, standing, at: { key: seat | 'aisle' }, labels: { key: words }, lights, bag }. */
   passengers: () => view.people(),
   get cart() { return { ...interact.cart }; },

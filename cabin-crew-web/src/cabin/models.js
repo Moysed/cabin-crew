@@ -1,0 +1,228 @@
+// The cabin's low-poly models (cabin-crew-assets, copied to assets/models by scripts/sync-models.mjs).
+// Loads the GLBs the cabin needs before the first frame and bakes each into plain geometries, so everything can share
+// ONE vertex-coloured material and batch: a model is its "base" geometry (shared Lambert material), an optional "glow"
+// geometry (lit parts: one shared unlit material) and named parts that keep a material of their own so the game can
+// recolour them (the door's status-lamp, the call light, the lavatory sign).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** Materials shared by every model. shell: walls, floor and ceiling (see-through in MR, so not shared with the rest). */
+export const MAT = {
+  base: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+  shell: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+};
+MAT.base.name = 'cabin-models'; MAT.shell.name = 'cabin-shell'; MAT.glow.name = 'cabin-glow';
+/** Parts that keep their own material (recoloured by the game). */
+const NAMED = new Set(['status-lamp', 'call-light', 'lav-sign']);
+
+/** Every model the cabin draws. */
+export const CABIN_MODELS = [
+  'seat-base', 'seat-back', 'seat-tray', 'wall-module', 'wall-module-exit', 'window-shade', 'bin-module', 'bin-door',
+  'call-light', 'seatbelt-sign', 'floor-light', 'door-frame', 'door-leaf', 'door-lever', 'door-handle', 'slide',
+  'galley', 'galley-upper', 'ice-bucket', 'lavatory', 'rear-locker', 'jump-seat', 'review-card', 'handset-cradle',
+  'handset', 'equipment-rack', 'status-tag-ok', 'status-tag-bad', 'demo-stand', 'extinguisher', 'oxygen-bottle',
+  'first-aid-kit', 'megaphone', 'smoke-hood', 'fire-bag', 'aed', 'torch', 'life-vests', 'fire-kit',
+  'demo-belt', 'demo-exits', 'demo-mask', 'demo-vest', 'demo-card', 'demo-devices',
+  'passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-child-seated',
+  'passenger-standing-a', 'passenger-standing-b', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
+  'sick-bag', 'belt-open', 'laptop', 'aisle-bag', 'fire-device', 'containment-bag',
+  'cart-body', 'water-bottle', 'juice-carton', 'coffee-pot', 'cup',
+];
+
+/** Plain geometry: non-indexed, position + normal + float RGB colour, in the model's own frame. */
+function plain(mesh) {
+  let g = mesh.geometry.clone();
+  g.applyMatrix4(mesh.matrixWorld);
+  if (g.index) g = g.toNonIndexed();
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', g.getAttribute('position'));
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  out.setAttribute('normal', g.getAttribute('normal'));
+  const n = g.getAttribute('position').count, col = new Float32Array(n * 3), src = g.getAttribute('color');
+  const c = mesh.material.color ?? new THREE.Color(1, 1, 1);
+  for (let i = 0; i < n; i++) {
+    col[i * 3] = src ? src.getX(i) : c.r; col[i * 3 + 1] = src ? src.getY(i) : c.g; col[i * 3 + 2] = src ? src.getZ(i) : c.b;
+  }
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return out;
+}
+
+/** One GLB scene -> { base, glow, named: { name: { geo, color } } }. */
+function bake(scene) {
+  scene.updateMatrixWorld(true);
+  const parts = { base: [], glow: [] }, named = {};
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material, g = plain(o);
+    if (NAMED.has(m.name)) {
+      const col = (m.emissive && m.emissive.getHex() ? m.emissive : m.color).clone();
+      named[m.name] = { geo: g, color: col };
+    } else if (m.emissive && m.emissive.getHex() !== 0) parts.glow.push(g);
+    else parts.base.push(g);
+  });
+  const merge = (list) => (list.length ? (list.length === 1 ? list[0] : mergeGeometries(list)) : null);
+  return { base: merge(parts.base), glow: merge(parts.glow), named };
+}
+
+/** Flip the winding of a non-indexed geometry (after a mirror). */
+function flipWinding(g) {
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name], s = a.itemSize, arr = a.array;
+    for (let t = 0; t < a.count; t += 3) {
+      for (let k = 0; k < s; k++) { const i1 = (t + 1) * s + k, i2 = (t + 2) * s + k; const v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v; }
+    }
+  }
+  return g;
+}
+
+/**
+ * Load the models (ids) and the manifest. Rejects if any of them fails: the page then draws the greybox.
+ * Returns the model library (see createLib).
+ */
+export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
+  const res = await fetch(`${base}manifest.json`);
+  if (!res.ok) throw new Error(`manifest.json: HTTP ${res.status}`);
+  const manifest = await res.json();
+  const loader = new GLTFLoader();
+  const baked = new Map();
+  await Promise.all(ids.map(async (id) => {
+    const m = manifest.models[id];
+    if (!m) throw new Error(`${id} is not in the manifest`);
+    const gltf = await loader.loadAsync(base + m.file);
+    baked.set(id, bake(gltf.scene));
+  }));
+  return createLib(baked, manifest);
+}
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+/** A matrix: at (x y z), turned by yaw about Y (then pitch about X, roll about Z, in the turned frame), uniform scale. */
+export function matrixAt(x, y, z, yaw = 0, pitch = 0, scale = 1, out = new THREE.Matrix4(), roll = 0) {
+  _q.setFromEuler(_e.set(pitch, yaw, roll, 'YXZ'));
+  return out.compose(_v.set(x, y, z), _q, _s.set(scale, scale, scale));
+}
+
+export function createLib(baked, manifest) {
+  const info = (id) => manifest.models[id];
+  const geo = (id, part = 'base') => baked.get(id)?.[part] ?? null;
+  const centres = new Map(); // id -> Vector3 (bounding-box middle in the model frame)
+  const centred = new Map(); // `${id}|${part}` -> geometry moved so that middle is at 0
+  const centre = (id) => {
+    if (!centres.has(id)) { const b = info(id).bounds; centres.set(id, new THREE.Vector3().fromArray(b.min).add(_v.fromArray(b.max)).multiplyScalar(0.5)); }
+    return centres.get(id);
+  };
+  const geoC = (id, part, g) => {
+    const k = `${id}|${part}`;
+    if (!centred.has(k)) { const c = centre(id); centred.set(k, g.clone().translate(-c.x, -c.y, -c.z)); }
+    return centred.get(k);
+  };
+
+  const lib = {
+    manifest, info, geo, centre,
+    sockets: (id) => info(id).sockets ?? {},
+    has: (id) => baked.has(id),
+
+    /**
+     * A mesh of one model: the base part, with the glow part and the named parts as children.
+     * own: the base gets its own material (an interactable glows on its own); centred: the mesh's origin is the
+     * middle of the model (put() still takes the model's own origin); glowMat: a material for the glow part.
+     */
+    mesh(id, { own = false, centred: cen = false, glowMat = MAT.glow } = {}) {
+      const b = baked.get(id);
+      if (!b) throw new Error(`model ${id} not loaded`);
+      const g = (part, gg) => (cen ? geoC(id, part, gg) : gg);
+      const mesh = new THREE.Mesh(b.base ? g('base', b.base) : new THREE.BufferGeometry(), own ? MAT.base.clone() : MAT.base);
+      mesh.name = id;
+      mesh.userData.model = id;
+      if (cen) mesh.userData.centre = centre(id).clone();
+      if (b.glow) { const gm = new THREE.Mesh(g('glow', b.glow), glowMat); gm.name = `${id}:glow`; mesh.add(gm); mesh.userData.glow = gm; }
+      mesh.userData.named = {};
+      for (const [name, n] of Object.entries(b.named)) {
+        const nm = new THREE.Mesh(g(name, n.geo), new THREE.MeshBasicMaterial({ color: n.color, toneMapped: false }));
+        nm.name = `${id}:${name}`;
+        mesh.add(nm);
+        mesh.userData.named[name] = nm;
+      }
+      return mesh;
+    },
+
+    /** Place a mesh by its model origin o ({x y z}) and yaw (and scale): handles centred meshes. */
+    put(mesh, o, yaw = 0, scale = 1) {
+      const c = mesh.userData.centre;
+      mesh.rotation.set(0, yaw, 0);
+      mesh.scale.setScalar(scale);
+      mesh.position.set(o.x, o.y ?? 0, o.z);
+      if (c) mesh.position.add(_v.copy(c).multiplyScalar(scale).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw));
+      return mesh;
+    },
+
+    /** An InstancedMesh of one part of a model (count instances, all hidden until set). */
+    instanced(id, count, { part = 'base', material } = {}) {
+      const g = geo(id, part);
+      if (!g) return null;
+      const im = new THREE.InstancedMesh(g, material ?? (part === 'glow' ? MAT.glow : MAT.base), count);
+      im.name = `${id}:${part}*${count}`;
+      im.frustumCulled = false; // instances move (doors, shades): no stale bounds
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < count; i++) im.setMatrixAt(i, zero);
+      return im;
+    },
+
+    /**
+     * A batch of static models merged into one mesh per material: add(id, matrix) as often as needed, then build().
+     * A mirrored matrix (negative determinant) is fine. Named parts come back as their own meshes.
+     */
+    batch(material = MAT.base) {
+      const base = [], glow = [], named = [];
+      return {
+        add(id, matrix) {
+          const b = baked.get(id);
+          if (!b) throw new Error(`model ${id} not loaded`);
+          const flip = matrix.determinant() < 0;
+          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); return flip ? flipWinding(c) : c; };
+          if (b.base) base.push(tf(b.base));
+          if (b.glow) glow.push(tf(b.glow));
+          const out = {};
+          for (const [name, n] of Object.entries(b.named)) {
+            const nm = new THREE.Mesh(tf(n.geo), new THREE.MeshBasicMaterial({ color: n.color, toneMapped: false }));
+            nm.name = `${id}:${name}`;
+            named.push(nm);
+            out[name] = nm;
+          }
+          return out;
+        },
+        /** Merge raw geometry (with a colour attribute) into the base part. */
+        addGeometry(g) { base.push(g); },
+        build() {
+          const meshes = [];
+          if (base.length) meshes.push(new THREE.Mesh(mergeGeometries(base), material));
+          if (glow.length) meshes.push(new THREE.Mesh(mergeGeometries(glow), MAT.glow));
+          return [...meshes, ...named];
+        },
+      };
+    },
+
+    /** Triangles of one model (all parts), for the budget log. */
+    tris: (id) => info(id)?.tris ?? 0,
+  };
+  return lib;
+}
+
+/** A box with a flat vertex colour (for walls, floor and ceiling), non-indexed so it merges with the models. */
+export function colourBox(w, h, d, x, y, z, color) {
+  const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+  g.deleteAttribute('uv');
+  g.translate(x, y, z);
+  const c = new THREE.Color(color), n = g.getAttribute('position').count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+/** An invisible hit shape for something drawn by an instance or inside a bigger model: interact.js shows its glow. */
+export function hitBox(w, h, d) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false, toneMapped: false }));
+  m.userData.hit = true;
+  return m;
+}

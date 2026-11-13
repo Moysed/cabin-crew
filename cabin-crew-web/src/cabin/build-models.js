@@ -1,0 +1,497 @@
+// The cabin drawn with the low-poly models (cabin-crew-assets): the same interactables, ids and handles as the
+// greybox in build.js, so view.js, people.js and interact.js drive either one. Everything that repeats is instanced
+// (seats, walls, bins, bin doors, shades, floor lights, passengers, status tags); everything static that does not move
+// is merged into one mesh per material; things you can reach are their own model (with a material of its own, so it
+// can glow) or an invisible hit shape around a part that an instance draws (a reclined back, an open bin door).
+// Where things are comes from layout.js; this file only turns layout points into model placements.
+import * as THREE from 'three';
+import {
+  CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
+  EXIT_HATCH, EXIT_ROW, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, SOCKET, place, wallYaw, seatAt, sitAt,
+  BIN_OPEN,
+} from './layout.js';
+import { PALETTE, canvasPlane, text } from './build.js';
+import { MAT, matrixAt, colourBox, hitBox } from './models.js';
+import { t } from '../i18n.js';
+
+const KIT_MODEL = {
+  extinguisher: 'extinguisher', oxygen: 'oxygen-bottle', first_aid: 'first-aid-kit', megaphone: 'megaphone',
+  smoke_hood: 'smoke-hood', fire_bag: 'fire-bag', aed: 'aed', torch: 'torch', life_vests: 'life-vests',
+};
+/** What a player carries, drawn with the matching model. */
+export const HOLD_MODEL = {
+  extinguisher: 'extinguisher', water: 'water-bottle', ice: 'ice-bucket', kit: 'fire-kit', juice: 'juice-carton',
+  coffee: 'coffee-pot', blanket: 'blanket', sickbag: 'sick-bag', bag: 'big-bag',
+};
+const DRINK_MODEL = { water: 'water-bottle', juice: 'juice-carton', coffee: 'coffee-pot' };
+// the demo props are made life size; on the stand each is shrunk to fit its spot (0.22 x 0.26 m)
+const DEMO_SCALE = { belt: 0.5, exits: 0.75, mask: 0.6, vest: 0.46, card: 0.8, devices: 1 };
+export const PAX_LOOKS = ['passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d'];
+const STAND_LOOKS = ['passenger-standing-a', 'passenger-standing-b'];
+const SEAT_YAW = Math.PI; // the models face +Z, the seats face the nose (-Z)
+const RECLINE = -0.35, TRAY_DOWN = -1.4;
+const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** A passenger's look, fixed by their seat (or figure key) for the whole flight. */
+export const paxLook = (key, { standing = false, child = false } = {}) =>
+  standing ? STAND_LOOKS[hash(key) % 2] : child ? 'passenger-child-seated' : PAX_LOOKS[hash(key) % PAX_LOOKS.length];
+
+const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
+const T = (p) => new THREE.Matrix4().makeTranslation(p[0], p[1], p[2]);
+const RX = (a) => new THREE.Matrix4().makeRotationX(a);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+
+export function buildModelCabin(lib) {
+  const root = new THREE.Group();
+  root.name = 'cabin';
+  const items = new Map();
+  const shell = [];
+  const W = CABIN.halfWidth, H = CABIN.height, F = CABIN.front, R = CABIN.rear;
+  const stat = lib.batch(MAT.base); // static models, merged at the end
+  const statShell = lib.batch(MAT.shell); // static shell boxes (see-through in MR)
+
+  const interactable = (id, kind, target, mesh, extra = {}) => {
+    mesh.updateWorldMatrix(true, false);
+    const item = { id, kind, target, mesh, mats: [mesh.material], pos: mesh.getWorldPosition(new THREE.Vector3()), ...extra };
+    mesh.userData.item = id;
+    if (!mesh.userData.hit) mesh.material.emissive ??= new THREE.Color(0); // (a hit shape glows by its opacity: interact.js)
+    items.set(id, item);
+    return item;
+  };
+  const own = (id, o, yaw = 0, opts = {}) => lib.put(lib.mesh(id, { own: true, centred: true, ...opts }), o, yaw);
+
+  // ------------------------------------------------------------------ the shell: floor, ceiling, wall modules, fillers
+  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, 0, PALETTE.floor));
+  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, 0, '#6e6a66')); // the aisle carpet
+  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, H + 0.01, 0, '#f6f3ec'));
+  for (const end of [-1, 1]) statShell.addGeometry(colourBox(W * 2 + 0.12, H, 0.06, 0, H / 2, (end < 0 ? F : R) + end * 0.03, '#e9e4d8'));
+  const rows0 = rowZ(1) - 0.4, rows1 = rowZ(ROWS) + 0.4; // the wall modules cover the seat rows
+  for (const side of [-1, 1]) {
+    const x = side * (W + 0.03);
+    const seg = (z0, z1, y0 = 0, y1 = H) => statShell.addGeometry(colourBox(0.06, y1 - y0, z1 - z0, x, (y0 + y1) / 2, (z0 + z1) / 2, '#e9e4d8'));
+    for (const end of [-1, 1]) {
+      const dz = STATION[`${side < 0 ? 'L' : 'R'}${end < 0 ? 1 : 2}`].door.z;
+      const f0 = dz - 0.62, f1 = dz + 0.62; // the door frame is 1.24 m wide
+      if (end < 0) { seg(F, f0); seg(f1, rows0); } else { seg(rows1, f0); seg(f1, R); }
+      seg(f0, f1, 2.235, H); // above the frame
+      // the frame's own back is open: close the wall around the door opening behind it
+    }
+  }
+  const walls = lib.instanced('wall-module', ROWS * 2, { material: MAT.shell });
+  const exitWalls = lib.instanced('wall-module-exit', 2, { material: MAT.shell });
+  const shades = lib.instanced('window-shade', ROWS * 2);
+  const binBodies = lib.instanced('bin-module', ROWS * 2);
+  const binDoors = lib.instanced('bin-door', ROWS * 2);
+  const wallM = (row, side) => matrixAt(side * W, 0, rowZ(row), wallYaw(side));
+  const wi = (row, side) => (row - 1) * 2 + (side < 0 ? 0 : 1);
+  const binM = (row, side) => wallM(row, side).multiply(T(SOCKET.wall.bin));
+  const binDoorM = (row, side, open) => binM(row, side).multiply(T(SOCKET.bin.door)).multiply(RX(open ? BIN_OPEN : 0));
+  const shadeM = (row, side) => wallM(row, side).multiply(T(SOCKET.wall.shade));
+  for (let row = 1; row <= ROWS; row++) for (const side of [-1, 1]) {
+    const i = wi(row, side);
+    if (row === EXIT_ROW) exitWalls.setMatrixAt(side < 0 ? 0 : 1, wallM(row, side));
+    else walls.setMatrixAt(i, wallM(row, side));
+    binBodies.setMatrixAt(i, binM(row, side));
+    binDoors.setMatrixAt(i, binDoorM(row, side, false));
+  }
+  root.add(walls, exitWalls, shades, binBodies, binDoors);
+  shell.push(walls, exitWalls);
+  const binsApi = {
+    /** A bin's door open or shut (a "bin" fault). */
+    open(row, side, on) { binDoors.setMatrixAt(wi(row, side), binDoorM(row, side, on)); binDoors.instanceMatrix.needsUpdate = true; },
+    /** A window's shade pulled down (a "shade" fault) or up out of sight. */
+    shade(row, side, on) { shades.setMatrixAt(wi(row, side), on ? shadeM(row, side) : ZERO); shades.instanceMatrix.needsUpdate = true; },
+  };
+
+  // aisle path lights along both edges of the carpet
+  const lightZ = [];
+  for (let z = F + 0.8; z <= R - 0.8; z += 0.8) lightZ.push(z);
+  const fl = lib.instanced('floor-light', lightZ.length * 2), flg = lib.instanced('floor-light', lightZ.length * 2, { part: 'glow' });
+  lightZ.forEach((z, i) => [-1, 1].forEach((side, k) => { const m = matrixAt(side * 0.34, 0, z); fl.setMatrixAt(i * 2 + k, m); flg?.setMatrixAt(i * 2 + k, m); }));
+  root.add(fl);
+  if (flg) root.add(flg);
+
+  // ------------------------------------------------------------------ seats: base, back, tray (instanced)
+  const seatIds = [];
+  for (let r = 1; r <= ROWS; r++) for (const l of Object.keys(SEAT_X)) seatIds.push(`${r}${l}`);
+  const seatBase = lib.instanced('seat-base', seatIds.length);
+  const seatBack = lib.instanced('seat-back', seatIds.length);
+  const seatTray = lib.instanced('seat-tray', seatIds.length);
+  const seatIndex = new Map();
+  const reclined = new Set(), traysDown = new Set();
+  const seatM = (id) => matrixAt(SEAT_X[id.slice(-1)], 0, rowZ(Number(id.slice(0, -1))), SEAT_YAW);
+  const backM = (id) => seatM(id).multiply(T(SOCKET.seatBase.back)).multiply(RX(reclined.has(id) ? RECLINE : 0));
+  const trayM = (id) => backM(id).multiply(T(SOCKET.seatBack.tray)).multiply(RX(traysDown.has(id) ? TRAY_DOWN : 0));
+  const setSeat = (id) => {
+    const i = seatIndex.get(id);
+    seatBack.setMatrixAt(i, backM(id));
+    seatTray.setMatrixAt(i, trayM(id));
+    seatBack.instanceMatrix.needsUpdate = seatTray.instanceMatrix.needsUpdate = true;
+  };
+  seatIds.forEach((id, i) => { seatIndex.set(id, i); seatBase.setMatrixAt(i, seatM(id)); setSeat(id); });
+  root.add(seatBase, seatBack, seatTray);
+  const seats = {
+    /** Recline one seat back (a "seatback" fault) or bring it upright: that instance's matrix only. */
+    recline(seat, on) { if (!seatIndex.has(seat)) return; if (on) reclined.add(seat); else reclined.delete(seat); setSeat(seat); },
+    /** Fold one seat's tray table down (it faces the row behind) or stow it. */
+    tray(seat, on) { if (!seatIndex.has(seat)) return; if (on) traysDown.add(seat); else traysDown.delete(seat); setSeat(seat); },
+  };
+
+  // ------------------------------------------------------------------ doors and their stations
+  const doors = {}, jumpseats = {}, racks = {}, crewMarkers = {};
+  for (const id of STATIONS) {
+    const st = STATION[id], d = st.door, fr = d.frame;
+    stat.add('door-frame', matrixAt(fr.x, 0, fr.z, fr.yaw));
+    const group = new THREE.Group(); // the leaf, turning about its hinge
+    group.position.set(d.leaf.x, 0, d.leaf.z);
+    group.rotation.y = d.leaf.yaw;
+    root.add(group);
+    const leaf = lib.mesh('door-leaf');
+    group.add(leaf);
+    const lamp = leaf.userData.named['status-lamp'];
+    const S = SOCKET.doorLeaf;
+    const lever = lib.mesh('door-lever', { own: true });
+    lever.position.copy(v3(S.lever));
+    group.add(lever);
+    const handle = lib.mesh('door-handle', { own: true });
+    handle.position.copy(v3(S.handle));
+    group.add(handle);
+    const win = hitBox(0.2, 0.2, 0.05); // the porthole is part of the leaf: a hit shape over it
+    win.position.copy(v3(S.window));
+    group.add(win);
+    const slide = lib.mesh('slide');
+    const sill = place(fr, fr.yaw, [0, 0, -0.08]);
+    slide.position.set(sill.x, 0, sill.z);
+    slide.rotation.y = fr.yaw;
+    slide.visible = false;
+    root.add(slide);
+    group.updateWorldMatrix(true, true);
+    doors[id] = {
+      group, leaf, lamp, leverPivot: lever, lever, win, handle, slide, open: 0, slideT: 0, st,
+      leverAxis: 'z', leverArmed: Math.PI, baseYaw: d.leaf.yaw, openBy: 1.35,
+      targetOpen: d.leaf.yaw, targetLever: 0,
+      inflate(k) { slide.scale.set(0.35 + 0.65 * k, 0.05 + 0.95 * k, 0.05 + 0.95 * k); },
+    };
+    interactable(`${id}:lever`, 'lever', id, lever);
+    interactable(`${id}:window`, 'window', id, win);
+    interactable(`${id}:handle`, 'handle', id, handle);
+
+    // jump seat, review card, handset on the bulkhead
+    const js = own('jump-seat', st.jumpseat.model, st.jumpseat.model.yaw);
+    root.add(js);
+    jumpseats[id] = js;
+    interactable(`${id}:jumpseat`, 'jumpseat', id, js);
+    const card = own('review-card', st.card.model, st.card.model.yaw);
+    root.add(card);
+    interactable(`${id}:card`, 'card', id, card);
+    const c = st.handset.cradle;
+    stat.add('handset-cradle', matrixAt(c.x, c.y, c.z, c.yaw));
+    const hs = lib.mesh('handset', { own: true });
+    hs.position.set(st.handset.x, st.handset.y, st.handset.z);
+    hs.rotation.y = c.yaw;
+    root.add(hs);
+    interactable(`${id}:handset`, 'handset', id, hs);
+
+    // a crew member in the jump seat (shown when world.seated says so)
+    const crew = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.55, 3, 10), new THREE.MeshLambertMaterial({ color: PALETTE.crew }));
+    crew.position.set(st.jumpseat.x, st.jumpseat.y + 0.45, st.jumpseat.z + st.end * -0.04);
+    crew.visible = false;
+    root.add(crew);
+    crewMarkers[id] = crew;
+
+    // the equipment rack on the side wall, and its four items (the two tall ones side by side in the bottom bay)
+    stat.add('equipment-rack', matrixAt(st.rack.x, 0, st.rack.z, st.rack.yaw));
+    KIT[id].forEach((kind, i) => {
+      const p = itemAt(`${id}:${kind}`);
+      const m = own(KIT_MODEL[kind] ?? 'first-aid-kit', { x: p.x, y: p.base, z: p.z }, p.yaw);
+      root.add(m);
+      interactable(`item:${id}:${kind}`, 'item', `${id}:${kind}`, m, { shelf: i });
+    });
+    racks[id] = null; // (the greybox's painted board: here the status tags on the items say it)
+  }
+
+  // ------------------------------------------------------------------ status tags (instanced): checked items, demo props
+  const tagMesh = { ok: lib.instanced('status-tag-ok', 32), bad: lib.instanced('status-tag-bad', 32) };
+  root.add(tagMesh.ok, tagMesh.bad);
+  const tagged = new Map(); // key -> { kind, matrix }
+  const tags = {
+    /** Hang a tag (kind 'ok' | 'bad') at a matrix, or take it away (kind null). */
+    set(key, kind, matrix) {
+      const was = tagged.get(key);
+      if (!kind) { if (!was) return; tagged.delete(key); } else {
+        if (was && was.kind === kind) return;
+        tagged.set(key, { kind, matrix });
+      }
+      const n = { ok: 0, bad: 0 };
+      for (const tg of tagged.values()) if (n[tg.kind] < 32) tagMesh[tg.kind].setMatrixAt(n[tg.kind]++, tg.matrix);
+      for (const k of ['ok', 'bad']) { tagMesh[k].count = n[k]; tagMesh[k].visible = n[k] > 0; tagMesh[k].instanceMatrix.needsUpdate = true; }
+    },
+  };
+  tags.set('_', null);
+  tagMesh.ok.count = tagMesh.bad.count = 0;
+  tagMesh.ok.visible = tagMesh.bad.visible = false;
+  /** Where an item's tag hangs: from the shelf lip in front of it. */
+  const itemTagM = (station, i) => {
+    const st = STATION[station], [sx, sy] = SOCKET.rack.slots[i];
+    return matrixAt(st.rack.x, 0, st.rack.z, st.rack.yaw).multiply(T([sx, sy + 0.04, 0.13]));
+  };
+  const demoTagM = (i) => { const [px, py] = SOCKET.demoStand.pegs[i]; return matrixAt(DEMO_STAND.x + px + 0.08, py + 0.03, DEMO_STAND.z + 0.12); };
+
+  // ------------------------------------------------------------------ galley, lavatory, rear locker, demo stand
+  const gm = GALLEY.model;
+  stat.add('galley', matrixAt(gm.x, 0, gm.z).multiply(new THREE.Matrix4().makeScale(gm.mirror ? -1 : 1, 1, 1)));
+  stat.add('galley-upper', matrixAt(GALLEY.upper.x, GALLEY.upper.y, GALLEY.upper.z));
+  // the latch: a handle block on the red latch bar, coloured by the room's state (as the greybox latch)
+  const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.05), new THREE.MeshLambertMaterial({ color: PALETTE.metal }));
+  latch.position.set(GALLEY.latch.x, GALLEY.latch.y, GALLEY.latch.z + 0.02);
+  root.add(latch);
+  interactable('galley', 'galley', null, latch);
+  const water = own('water-bottle', { x: GALLEY.water.x, y: GALLEY.water.base, z: GALLEY.water.z });
+  root.add(water);
+  interactable('galley:water', 'pickup', 'water', water);
+  const ice = own('ice-bucket', { x: GALLEY.ice.x, y: GALLEY.ice.base, z: GALLEY.ice.z });
+  root.add(ice);
+  interactable('galley:ice', 'pickup', 'ice', ice);
+
+  const lm = LAV.model;
+  const lavNamed = stat.add('lavatory', matrixAt(lm.x, 0, lm.z, lm.yaw));
+  const lavSign = lavNamed['lav-sign'] ?? null;
+  const lavHandle = hitBox(0.12, 0.22, 0.1);
+  lavHandle.position.set(LAV.handle.x, LAV.handle.y, LAV.handle.z);
+  root.add(lavHandle);
+  interactable('lav', 'lav', null, lavHandle);
+
+  const lk = LOCKER.model;
+  stat.add('rear-locker', matrixAt(lk.x, lk.y, lk.z, lk.yaw));
+  const blanket = own('blanket', { x: LOCKER.blanket.x, y: LOCKER.blanket.base, z: LOCKER.blanket.z }, lk.yaw);
+  root.add(blanket);
+  interactable('locker:blanket', 'pickup', 'blanket', blanket);
+  const sickbag = own('sick-bag', { x: LOCKER.sickbag.x, y: LOCKER.sickbag.base, z: LOCKER.sickbag.z }, lk.yaw);
+  root.add(sickbag);
+  interactable('locker:sickbag', 'pickup', 'sickbag', sickbag);
+
+  stat.add('demo-stand', matrixAt(DEMO_STAND.x, 0, DEMO_STAND.z));
+  for (const id of DEMO_ORDER) {
+    const p = demoAt(id);
+    const m = lib.mesh(`demo-${id}`, { own: true, centred: true });
+    m.position.set(p.x, p.y, p.z);
+    m.scale.setScalar(DEMO_SCALE[id] ?? 1);
+    root.add(m);
+    interactable(`demo:${id}`, 'demo', id, m);
+  }
+
+  // the exit row: the hatches are in wall-module-exit; the floor label stays (it says which row)
+  const exitFloor = canvasPlane(0.58, 0.4, { ppm: 300 });
+  exitFloor.draw('exitrow', (ctx, px) => {
+    const w = exitFloor.canvas.width;
+    ctx.fillStyle = 'rgba(217,83,74,0.85)';
+    ctx.beginPath(); ctx.roundRect(0, 0, w, exitFloor.canvas.height, px(0.04)); ctx.fill();
+    text(ctx, t('exitRow'), w / 2, px(0.3), { size: px(0.09), color: '#fff6ea', max: px(0.54) });
+    ctx.save(); ctx.translate(w / 2, px(0.1)); ctx.rotate(Math.PI);
+    text(ctx, t('exitRow'), 0, 0, { size: px(0.09), color: '#fff6ea', max: px(0.54) });
+    ctx.restore();
+  });
+  exitFloor.mesh.rotation.x = -Math.PI / 2;
+  exitFloor.mesh.position.set(0, 0.008, EXIT_HATCH.z);
+  root.add(exitFloor.mesh);
+
+  // ------------------------------------------------------------------ the drinks cart (moves: view.js places it)
+  const cartGroup = new THREE.Group();
+  cartGroup.position.set(CART.home.x, 0, CART.home.z);
+  root.add(cartGroup);
+  const cartBody = own('cart-body', { x: 0, y: 0, z: 0 });
+  cartGroup.add(cartBody);
+  interactable('cart', 'cart', null, cartBody);
+  for (const dr of CART_DRINKS) {
+    const s = SOCKET.cart[dr];
+    const m = own(DRINK_MODEL[dr], { x: s[0], y: s[1], z: s[2] });
+    cartGroup.add(m);
+    interactable(`cart:${dr}`, 'pickup', dr, m);
+  }
+  const cups = lib.batch(MAT.base);
+  const cs = SOCKET.cart.cups;
+  for (const [dx, dz] of [[0, 0], [0.075, 0.02], [0.02, -0.08]]) cups.add('cup', matrixAt(cs[0] + dx, cs[1] - 0.05, cs[2] + dz));
+  for (const m of cups.build()) cartGroup.add(m);
+  // the brake pedal is part of the cart model: a pedal cap on it, coloured by the room's state (as the greybox pedal)
+  const brake = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.07), new THREE.MeshLambertMaterial({ color: '#3a434c' }));
+  brake.position.set(SOCKET.cart.brake[0], SOCKET.cart.brake[1] + 0.02, SOCKET.cart.brake[2]);
+  cartGroup.add(brake);
+  interactable('cart:brake', 'brake', null, brake);
+  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake'] };
+  const bay = hitBox(0.34, 0.86, 0.05); // the drinks cart bay door (with the coral band) in the galley model
+  bay.position.set(CART_BAY.x, CART_BAY.y, CART_BAY.z + 0.01);
+  root.add(bay);
+  interactable('cart:bay', 'bay', null, bay);
+
+  // ------------------------------------------------------------------ the bag hand-over at door L1: the ground staff outside
+  const handover = new THREE.Group();
+  const staff = lib.mesh('ground-staff');
+  lib.put(staff, { x: HANDOVER.staff.x, y: 0, z: HANDOVER.staff.z }, Math.PI / 2); // facing in through the door
+  const spot = hitBox(0.36, 0.3, 0.4);
+  spot.position.set(HANDOVER.x, HANDOVER.y, HANDOVER.z);
+  handover.add(staff, spot);
+  handover.visible = false;
+  root.add(handover);
+  interactable('bag:door', 'handover', null, spot);
+
+  // ------------------------------------------------------------------ "fasten seatbelt" signs, hanging from the ceiling
+  const signGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#77797c' });
+  const signs = SIGNS.map((sg) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, H, sg.z);
+    if (sg.facing < 0) pivot.rotation.y = Math.PI;
+    pivot.add(lib.mesh('seatbelt-sign', { glowMat: signGlow }));
+    root.add(pivot);
+    return { pivot, plane: null };
+  });
+
+  // ------------------------------------------------------------------ the static models, merged
+  for (const m of stat.build()) root.add(m);
+  for (const m of statShell.build()) { root.add(m); if (m.material === MAT.shell) shell.push(m); }
+
+  // ------------------------------------------------------------------ light: calm and even, no shadows
+  root.add(new THREE.HemisphereLight('#fffaf0', '#aaa397', 2.3));
+  const sun = new THREE.DirectionalLight('#fff4e6', 0.75);
+  sun.position.set(1.2, 4, 2.5);
+  root.add(sun);
+
+  const addItem = (id, kind, target, mesh, extra) => { root.add(mesh); return interactable(id, kind, target, mesh, extra); };
+  const removeItem = (id) => { const it = items.get(id); if (!it) return; it.mesh.removeFromParent(); items.delete(id); };
+
+  const seeThrough = (on) => {
+    for (const m of new Set(shell)) {
+      m.material.userData.t0 ??= m.material.transparent;
+      m.material.transparent = on || m.material.userData.t0;
+      m.material.opacity = on ? 0.3 : 1;
+      m.material.depthWrite = !on;
+      m.material.needsUpdate = true;
+    }
+  };
+
+  // ------------------------------------------------------------------ what view.js asks of the model look
+  const COL = { red: new THREE.Color(PALETTE.red), green: new THREE.Color(PALETTE.green), amber: new THREE.Color(PALETTE.amber), dim: new THREE.Color('#9aa3ad') };
+  const look = {
+    /** A door from the world: lamp, lever, leaf, slide. */
+    drawDoor(id, dd) {
+      const door = doors[id];
+      door.lamp?.material.color.copy(dd.armed ? COL.red : COL.green);
+      door.targetLever = dd.armed ? door.leverArmed : 0;
+      door.targetOpen = door.baseYaw + (dd.open ? door.openBy : 0);
+      if (dd.slide && !door.slide.visible) { door.slide.visible = true; door.slideT = 0; door.inflate(0); }
+      if (!dd.slide) door.slide.visible = false;
+    },
+    /** The rack: a green tick or a red cross tag hangs under each checked item. */
+    drawRack(station, equipment) {
+      KIT[station].forEach((kind, i) => {
+        const s = equipment?.[`${station}:${kind}`];
+        tags.set(`item:${station}:${kind}`, s?.checked ? (s.defect ? 'bad' : 'ok') : null, itemTagM(station, i));
+      });
+    },
+    /** The demo: a tick beside each prop already shown. */
+    drawDemo(done) { DEMO_ORDER.forEach((id, i) => tags.set(`demo:${id}`, done.includes(id) ? 'ok' : null, demoTagM(i))); },
+    /** The galley latch and the lavatory sign, from world.secure. */
+    setSecure(sec) {
+      latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
+      tags.set('galley', sec?.galley ? 'ok' : null, matrixAt(GALLEY.latch.x + 0.1, GALLEY.latch.y - 0.03, GALLEY.latch.z + 0.04));
+      if (lavSign) lavSign.material.color.copy(sec ? (sec.lav ? COL.green : COL.amber) : COL.dim);
+    },
+    /** The seatbelt signs lit (turbulence) or dark. */
+    setSigns(on) { signGlow.color.set(on ? '#ffbf47' : '#77797c'); },
+
+    /** A cabin fault's look, and the mesh you reach (fault.kind decides). p: faultAt(fault). */
+    faultMesh(f, p) {
+      const s = seatAt(f.seat);
+      const side = s?.x == null ? -1 : Math.sign(s.x);
+      let m;
+      switch (f.kind) {
+        case 'seatback': seats.recline(f.seat, true); m = hitBox(0.46, 0.74, 0.34); break;
+        case 'tray': seats.tray(`${p.row}${s.letter}`, true); m = hitBox(0.38, 0.1, 0.3); break;
+        case 'shade': binsApi.shade(s.row, side, true); m = hitBox(0.12, 0.38, 0.34); break;
+        case 'bin': binsApi.open(s.row, -1, true); m = hitBox(0.4, 0.24, 0.8); break;
+        case 'belt': m = lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW); return m;
+        case 'device': m = own('laptop', { x: p.x, y: p.y - 0.1, z: p.z }, SEAT_YAW); return m;
+        default: m = own('aisle-bag', { x: p.x, y: 0, z: p.z }, side < 0 ? Math.PI / 2 : -Math.PI / 2); return m;
+      }
+      m.position.set(p.x, p.y, p.z);
+      return m;
+    },
+    /** Put back what a fixed fault changed. */
+    faultUndo(f) {
+      const s = seatAt(f.seat);
+      if (!s) return;
+      if (f.kind === 'seatback') seats.recline(f.seat, false);
+      if (f.kind === 'tray') seats.tray(`${s.row > 1 ? s.row - 1 : s.row}${s.letter}`, false);
+      if (f.kind === 'shade') binsApi.shade(s.row, Math.sign(s.x), false);
+      if (f.kind === 'bin') binsApi.open(s.row, -1, false);
+    },
+    /** The battery fire: the device on the lap, its flame, the containment bag, the passenger beside it. */
+    fireMeshes(p, neighbour) {
+      const device = own('fire-device', { x: p.x, y: p.y - 0.015, z: p.z }, SEAT_YAW);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0.85 }));
+      flame.position.y = 0.17;
+      const bag = lib.mesh('containment-bag', { centred: true });
+      bag.position.y = 0.1;
+      device.add(flame, bag);
+      const at = sitAt(neighbour) ?? { x: SEAT_X.B, z: p.z };
+      const pax = own(paxLook(neighbour ?? 'fire'), { x: at.x, y: 0, z: at.z }, SEAT_YAW);
+      return { device, flame, bag, pax };
+    },
+    /** The device's colour for a fire state (the model keeps its own colours: this tints them). */
+    fireTint: (state) => (state === 'out' ? '#b07a62' : state === 'cooled' ? '#a9c6de' : '#ffffff'),
+
+    // ---- people (people.js asks these)
+    people: createPeopleDraw(lib, root),
+  };
+
+  return {
+    look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
+    demoBoard: null, latch, lavHandle, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+  };
+}
+
+/** Passengers: one instanced mesh per look, and single meshes for the ones you can reach. */
+function createPeopleDraw(lib, root) {
+  const CAP = { 'passenger-child-seated': 4, 'passenger-standing-a': 4, 'passenger-standing-b': 4 };
+  const looks = [...PAX_LOOKS, 'passenger-child-seated', ...STAND_LOOKS];
+  const ims = new Map(looks.map((id) => [id, lib.instanced(id, CAP[id] ?? 40)]));
+  for (const im of ims.values()) { im.count = 0; im.visible = false; root.add(im); }
+  let n = new Map();
+  const m4 = new THREE.Matrix4();
+  return {
+    begin() { n = new Map(); },
+    add(look, fig) {
+      const im = ims.get(look), i = n.get(look) ?? 0;
+      if (!im || i >= im.instanceMatrix.count) return;
+      im.setMatrixAt(i, matrixAt(fig.x, 0, fig.z, SEAT_YAW, 0, 1, m4));
+      n.set(look, i + 1);
+    },
+    end() { for (const [id, im] of ims) { im.count = n.get(id) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; } },
+    /** A passenger you can reach: their own mesh (it glows on its own). */
+    bodyMesh(look, fig) { return lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW); },
+    /** The boarding pass a passenger holds up (read: paler green). */
+    passMesh(p, fig, read) {
+      const m = lib.mesh('boarding-pass', { own: true });
+      m.position.set(p.x, p.y, p.z);
+      m.rotation.y = fig.standing ? SEAT_YAW : (fig.x < 0 ? Math.PI / 2 : -Math.PI / 2);
+      if (read) m.material.color.set('#bfe3c8');
+      return m;
+    },
+    /** An open belt on a lap. */
+    beltMesh(p) { return lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW); },
+    /** The call light over a ringing seat. */
+    callLight(fig) {
+      const m = lib.mesh('call-light');
+      const c = m.userData.named['call-light'];
+      if (c) c.material.color.set(PALETTE.amber);
+      m.position.set(fig.x, BINS.y0, fig.z);
+      return m;
+    },
+    /** The oversized bag (centred: placed by its middle) and its tag. */
+    bagMesh() {
+      const mesh = lib.mesh('big-bag', { own: true, centred: true });
+      const tag = lib.mesh('bag-tag');
+      tag.position.copy(v3(lib.sockets('big-bag').tag)).sub(mesh.userData.centre);
+      mesh.add(tag);
+      return { mesh, tag };
+    },
+  };
+}

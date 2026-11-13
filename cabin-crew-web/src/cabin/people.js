@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { PAX, sitAt, standAt, passAt, beltAt, bagAt, BAG } from './layout.js';
 import { PALETTE, text } from './build.js';
+import { paxLook } from './build-models.js';
 import { t, drinkName } from '../i18n.js';
 
 const CAP = 40; // 30 passengers, plus room to spare
@@ -40,6 +41,8 @@ export function figuresOf(flight) {
 }
 
 export function createPeople(cabin) {
+  // the model look draws people with the passenger models (build-models.js); the greybox with a box and a ball
+  const draw = cabin.models?.people ?? null;
   const bodyGeo = new THREE.BoxGeometry(PAX.w, 1, PAX.d); // unit height, scaled per figure
   const headGeo = new THREE.SphereGeometry(PAX.headR, 12, 8);
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial(), CAP);
@@ -48,7 +51,9 @@ export function createPeople(cabin) {
   for (let i = 0; i < CAP; i++) { bodies.setColorAt(i, white); heads.setColorAt(i, white); }
   bodies.frustumCulled = heads.frustumCulled = false;
   bodies.count = heads.count = 0;
-  cabin.root.add(bodies, heads);
+  if (!draw) cabin.root.add(bodies, heads);
+  let children = new Set(); // exit row passengers known to be children (model look: the child figure)
+  const lookOf = (key, fig) => paxLook(key, { standing: fig.standing, child: children.has(key) });
 
   const lightMat = new THREE.MeshBasicMaterial({ color: AMBER, toneMapped: false });
   const lightGeo = new THREE.SphereGeometry(0.05, 10, 8);
@@ -86,6 +91,7 @@ export function createPeople(cabin) {
   const figColor = (key) => SHIRTS[hash(key) % SHIRTS.length];
 
   function bodyMesh(key, fig) {
+    if (draw) return draw.bodyMesh(lookOf(key, fig), fig);
     const h = fig.standing ? PAX.stand : PAX.sit;
     const m = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: figColor(key) }));
     m.position.set(fig.x, h.bodyY, fig.z);
@@ -135,8 +141,12 @@ export function createPeople(cabin) {
     for (const seat of seats) {
       if (lights.has(seat)) continue;
       const fig = [...figures.values()].find((f) => f.seat === seat) ?? sitAt(seat);
-      const m = new THREE.Mesh(lightGeo, lightMat);
-      m.position.set(fig.x, PAX.sit.headY + 0.22, fig.z);
+      let m;
+      if (draw) m = draw.callLight(fig); // a call light under the bin line, over their seat
+      else {
+        m = new THREE.Mesh(lightGeo, lightMat);
+        m.position.set(fig.x, PAX.sit.headY + 0.22, fig.z);
+      }
       cabin.root.add(m);
       lights.set(seat, m);
     }
@@ -148,13 +158,19 @@ export function createPeople(cabin) {
     if (!bag) {
       const p = bagAt(want.seat);
       if (!p) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(BAG.w, BAG.h, BAG.d), new THREE.MeshLambertMaterial({ color: '#7a4f2e' }));
-      mesh.position.set(p.x, p.y, p.z);
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), tagMat);
-      tag.position.set(0, BAG.h / 2 + 0.04, BAG.d / 2 - 0.02);
-      mesh.add(tag);
-      bag = { mesh, tag, interactive: false };
-      cabin.root.add(mesh);
+      if (draw) {
+        const made = draw.bagMesh(); // big-bag with its bag-tag on the handle
+        made.mesh.position.set(p.x, p.y, p.z);
+        bag = { mesh: made.mesh, tag: made.tag, interactive: false };
+      } else {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(BAG.w, BAG.h, BAG.d), new THREE.MeshLambertMaterial({ color: '#7a4f2e' }));
+        mesh.position.set(p.x, p.y, p.z);
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), tagMat);
+        tag.position.set(0, BAG.h / 2 + 0.04, BAG.d / 2 - 0.02);
+        mesh.add(tag);
+        bag = { mesh, tag, interactive: false };
+      }
+      cabin.root.add(bag.mesh);
     }
     const interactive = want.state === 'aisle' || want.state === 'tagged';
     if (interactive && !bag.interactive) cabin.addItem('bag', 'bag', null, bag.mesh);
@@ -173,6 +189,7 @@ export function createPeople(cabin) {
       const f = snap?.flight ?? null;
       const w = f?.world ?? null;
       figures = figuresOf(f);
+      children = new Set((w?.boarding?.exitRow ?? []).filter((e) => e.unfit === 'child').map((e) => e.seat));
       const runs = new Set((f?.runs ?? []).map((r) => r.id));
       const wantPax = new Map(); // pax:... -> { key, target }
       const wantLabels = new Map();
@@ -202,6 +219,7 @@ export function createPeople(cabin) {
           wantExtras.set(`pass:${side}:${X}`, {
             kind: 'pass', target: `${side}:${X}`, sig: String(read),
             make: () => {
+              if (draw) return draw.passMesh(p, fig, read);
               const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.012), new THREE.MeshLambertMaterial({ color: read ? '#bfe3c8' : '#f6f2e6' }));
               mesh.position.set(p.x, p.y, p.z);
               return mesh;
@@ -247,6 +265,7 @@ export function createPeople(cabin) {
         wantExtras.set(`belt:${u.seat}`, {
           kind: 'belt', target: u.seat, sig: 'open',
           make: () => {
+            if (draw) return draw.beltMesh(p);
             const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.3), new THREE.MeshLambertMaterial({ color: AMBER }));
             mesh.position.set(p.x, p.y, p.z);
             mesh.rotation.x = 0.9; // hanging down off the front of the seat
@@ -261,7 +280,7 @@ export function createPeople(cabin) {
       for (const [id, s] of wantPax) {
         const fig = figures.get(s.key);
         if (!fig) continue;
-        wantBodies.set(id, { kind: 'pax', target: s.target, key: s.key, sig: `${fig.x},${fig.z},${fig.standing}`, make: () => bodyMesh(s.key, fig) });
+        wantBodies.set(id, { kind: 'pax', target: s.target, key: s.key, sig: `${fig.x},${fig.z},${fig.standing},${draw ? lookOf(s.key, fig) : ""}`, make: () => bodyMesh(s.key, fig) });
       }
       syncSet(specials, wantBodies, 'pax');
       syncSet(extras, wantExtras, 'extra');
@@ -271,12 +290,14 @@ export function createPeople(cabin) {
       // everyone else: instanced
       const special = new Set([...specials.values()].map((x) => x.key));
       let i = 0, seated = 0, standing = 0;
+      draw?.begin();
       for (const [key, fig] of figures) {
         if (hideSeat && fig.seat === hideSeat) continue;
         const h = fig.standing ? PAX.stand : PAX.sit;
         if (fig.standing) standing++; else seated++;
         const hh = hash(key);
         if (i >= CAP) break;
+        if (draw) { if (!special.has(key)) draw.add(lookOf(key, fig), fig); i++; continue; } // a special body is its own mesh
         // a special body is its own mesh: the instance shrinks to nothing (its head stays)
         sc.set(1, special.has(key) ? 1e-4 : h.bodyH, special.has(key) ? 1e-4 : 1);
         bodies.setMatrixAt(i, m4.compose(v.set(fig.x, h.bodyY, fig.z), q.identity(), sc));
@@ -285,7 +306,8 @@ export function createPeople(cabin) {
         heads.setColorAt(i, c.set(SKIN[hh % SKIN.length]));
         i++;
       }
-      bodies.count = heads.count = i;
+      draw?.end();
+      bodies.count = heads.count = draw ? 0 : i;
       bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
       if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
       if (heads.instanceColor) heads.instanceColor.needsUpdate = true;

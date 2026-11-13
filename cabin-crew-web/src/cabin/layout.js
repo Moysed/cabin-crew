@@ -25,6 +25,38 @@ export function seatAt(seat) {
   return { row, letter, x: letter ? SEAT_X[letter] : null, z: rowZ(row) };
 }
 
+// ------------------------------------------------------------------ the models (cabin-crew-assets/manifest.json)
+// Sockets are points in a model's own frame (metres, +Y up, the model's front faces +Z). They are copied here so this
+// file stays the single source of where things are; build-models.js places each model at the origin named here.
+export const SOCKET = {
+  wall: { window: [0, 1.13, -0.126], shade: [0, 1.3, -0.1], bin: [0, 1.65, -0.066] }, // wall-module: inner face at z 0
+  bin: { door: [0, 0.4, 0.82] }, // bin-module (origin: lower back edge) -> bin-door hinge
+  doorFrame: { leaf: [-0.53, 0, 0] },
+  doorLeaf: { lamp: [0.53, 1.24, 0.11], lever: [0.86, 0.56, 0.1], handle: [0.53, 1, 0.15], window: [0.53, 1.5, 0.08] },
+  seatBase: { back: [0, 0.4, -0.19], sit: [0, 0.43, 0] },
+  seatBack: { tray: [0, 0.297, -0.113] },
+  seated: { lap: [0, 0.6, 0.12] }, // passenger-seated-*: origin = the seat's floor centre
+  standing: { hand: [0.165, 1.16, 0.25] },
+  rack: { slots: [[-0.12, 0.3], [0.12, 0.3], [0, 0.86], [0, 1.22]] }, // equipment-rack slot1..4: [x, shelf top]
+  jumpSeat: { sit: [0, 0.505, 0.02] },
+  cradle: { handset: [0, 0.205, 0.025] },
+  galley: { latch: [-0.19, 0.85, 0.29], bay: [-0.37, 0, 0.275], water: [-0.27, 1.19, -0.1], ice: [0.02, 1.04, 0.1] },
+  lavatory: { handle: [0.3, 1, 0.413] },
+  locker: { blanket: [-0.08, 0.025, 0], sickbag: [0.165, 0.025, 0] },
+  cart: { water: [0, 0.925, 0.2], juice: [0, 0.925, 0], coffee: [0, 0.925, -0.2], brake: [-0.07, 0.07, 0.385], cups: [-0.09, 1.035, 0.02] },
+  demoStand: { pegs: [[-0.16, 1.45], [0.16, 1.45], [-0.16, 1.15], [0.16, 1.15], [-0.16, 0.85], [0.16, 0.85]], z: 0.085 },
+};
+/** Model heights (manifest sizes), for the middle of a thing that stands on its base. */
+export const KIT_H = { extinguisher: 0.43, oxygen: 0.41, first_aid: 0.23, megaphone: 0.22, smoke_hood: 0.29, fire_bag: 0.34, aed: 0.27, torch: 0.2, life_vests: 0.25 };
+
+/** A point p (model frame) of a model turned by yaw about +Y and standing at o, in the cabin frame. */
+export function place(o, yaw, p) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: o.x + p[0] * c + p[2] * s, y: (o.y ?? 0) + p[1], z: o.z - p[0] * s + p[2] * c };
+}
+/** The yaw that turns a model's front (+Z) toward the aisle from a side wall (side -1 = the left wall). */
+export const wallYaw = (side) => -side * Math.PI / 2;
+
 export const STATIONS = ['L1', 'R1', 'L2', 'R2'];
 const SIDE = { L: -1, R: 1 }; // -1 = left (-X)
 
@@ -34,17 +66,32 @@ function station(id) {
   const end = id[1] === '1' ? -1 : 1; // -1 = front, +1 = rear
   const z = 4.2 * end;
   const wallZ = end < 0 ? CABIN.front : CABIN.rear;
+  // the door: door-frame in the side wall (cabin side toward the aisle), door-leaf on the frame's hinge socket.
+  // Both sides use the same model turned to face the aisle, so the L leaf hinges on its aft edge and the R leaf on its
+  // forward edge, and the lever sits toward the nose on L doors and toward the tail on R doors.
+  const yaw = wallYaw(side);
+  const frame = { x: side * CABIN.halfWidth, y: 0, z, yaw };
+  const leaf = { ...place(frame, yaw, SOCKET.doorFrame.leaf), yaw };
+  const onLeaf = (k) => place(leaf, yaw, SOCKET.doorLeaf[k]);
+  // the bulkhead things face the aisle: yaw 0 on the front bulkhead, PI on the rear one
+  const byaw = end < 0 ? 0 : Math.PI;
+  const js = { x: side * 1.3, y: 0, z: wallZ - end * 0.21, yaw: byaw }; // jump-seat: origin floor centre, back plate (z -0.21) on the bulkhead
+  const cardAt = { x: side * 1.62, y: 1.0, z: wallZ - end * 0.013, yaw: byaw }; // review-card: origin bottom centre
+  const cradle = { x: side * 0.85, y: 1.095, z: wallZ - end * 0.03, yaw: byaw }; // handset-cradle: back on the bulkhead
+  const rack = { x: side * (CABIN.halfWidth - 0.111), y: 0, z: end * 3.32, yaw }; // equipment-rack: back on the side wall
   return {
     id, side, end,
-    door: { x: side * 1.8, z, width: 0.9, height: 1.9 }, // the door panel sits in the side wall
-    lever: { x: side * 1.84, y: 0.9, z: z + 0.25 }, // arming lever
-    window: { x: side * 1.86, y: 1.5, z: z - 0.2 }, // round slide-armed indicator
-    handle: { x: side * 1.83, y: 1.15, z: z - 0.12 }, // the big lift handle
-    jumpseat: { x: side * 1.3, y: 0.5, z: wallZ - end * 0.22 }, // folds down from the bulkhead
-    card: { x: side * 1.3, y: 1.0, z: wallZ - end * 0.04 }, // silent review card above the jump seat
-    handset: { x: side * 0.85, y: 1.3, z: wallZ - end * 0.06 },
+    door: { x: side * 1.8, z, width: 0.9, height: 1.9, frame, leaf }, // the door panel sits in the side wall
+    lever: onLeaf('lever'), // arming lever pivot
+    window: onLeaf('window'), // round slide-armed indicator (the porthole)
+    handle: onLeaf('handle'), // the big lift handle
+    lamp: onLeaf('lamp'), // armed (red) / disarmed (green) lamp
+    jumpseat: { ...place(js, byaw, SOCKET.jumpSeat.sit), model: js }, // the seat pad
+    card: { ...place(cardAt, byaw, [0, 0.116, 0]), model: cardAt }, // silent review card beside the jump seat
+    handset: { ...place(cradle, byaw, SOCKET.cradle.handset), cradle },
     board: { x: side * 1.15, y: 1.78, z: wallZ - end * 0.03 }, // the 3D HUD board (MR)
-    rack: { x: side * 1.88, z: end * 3.42, width: 0.6, shelves: [0.55, 0.85, 1.15, 1.45] }, // on the side wall between the door and row 1 / row 8
+    // on the side wall between the door frame and row 1 / row 8; shelves: the shelf top under each kit item, in rack order
+    rack: { ...rack, width: 0.52, shelves: SOCKET.rack.slots.map(([, y]) => y) },
     stand: { x: side * 0.8, z: end * 3.95, yaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 }, // where the crew member stands, facing their door
   };
 }
@@ -60,22 +107,35 @@ export function itemAt(itemId) {
   const s = STATION[st];
   const i = KIT[st]?.indexOf(kind) ?? -1;
   if (!s || i < 0) return null;
-  return { x: s.rack.x - s.side * 0.08, y: s.rack.shelves[i] + 0.09, z: s.rack.z + s.end * 0.17 };
+  const [sx, sy] = SOCKET.rack.slots[i];
+  const base = place(s.rack, s.rack.yaw, [sx, sy, 0]); // where the model stands; x y z is its middle
+  return { x: base.x, y: base.y + KIT_H[kind] / 2, z: base.z, base: base.y, yaw: s.rack.yaw };
 }
 
+// The front galley: the galley model mirrored left to right, so its drinks cart bay is on the side where the cart parks
+// (CART_HOME, x +0.82). gal(p): a galley socket in the cabin frame.
+const GALLEY_AT = { x: 0, y: 0, z: CABIN.front + 0.275, mirror: true };
+const gal = ([x, y, z]) => ({ x: GALLEY_AT.x - x, y, z: GALLEY_AT.z + z });
 export const GALLEY = {
-  x0: -0.55, x1: 0.55, z0: CABIN.front, z1: -4.45, height: 1.05, latch: { x: 0, y: 0.85, z: -4.42 },
-  water: { x: -0.35, y: 1.16, z: -4.62 }, ice: { x: 0.35, y: 1.13, z: -4.62 }, // for the battery fire
+  x0: -0.565, x1: 0.565, z0: CABIN.front, z1: -4.44, height: 1.05, model: GALLEY_AT, upper: { x: 0, y: 1.35, z: CABIN.front },
+  latch: gal(SOCKET.galley.latch),
+  // for the battery fire: a water bottle standing in the sink, the ice bucket on the worktop (x y z: their middles)
+  water: { ...gal(SOCKET.galley.water), y: 1.045 + 0.111, base: 1.045 }, ice: { ...gal(SOCKET.galley.ice), y: 1.04 + 0.12, base: 1.04 },
 };
-export const LAV = { x0: -0.6, x1: 0.6, z0: 4.35, z1: CABIN.rear, height: 2.1, handle: { x: 0.3, y: 1.0, z: 4.32 } };
-export const BINS = { y0: 1.72, y1: 2.12, inner: 1.15 }; // overhead bins over each seat block, |x| from inner to the wall
+// The lavatory block against the rear bulkhead, its door toward the nose (the model turned round)
+const LAV_AT = { x: 0, y: 0, z: CABIN.rear - 0.33, yaw: Math.PI };
+export const LAV = { x0: -0.62, x1: 0.62, z0: 4.35, z1: CABIN.rear, height: 2.1, model: LAV_AT, handle: place(LAV_AT, Math.PI, SOCKET.lavatory.handle) };
+// Overhead bins over each seat block, |x| from inner to the wall: the bin-module on its wall-module socket
+export const BINS = { y0: 1.65, y1: 2.05, inner: 1.21 };
 
 // The demo stand at the head of the aisle: six props in the order they are shown, two per shelf.
 export const DEMO_ORDER = ['belt', 'exits', 'mask', 'vest', 'card', 'devices'];
 export const DEMO_STAND = { x: 0, z: -3.55 };
+/** The middle of a demo prop, hanging just under its peg on the demo-stand (two per shelf, left then right). */
 export const demoAt = (id) => {
   const i = DEMO_ORDER.indexOf(id);
-  return { x: DEMO_STAND.x + (i % 2 ? 0.16 : -0.16), y: 1.45 - Math.floor(i / 2) * 0.3, z: DEMO_STAND.z };
+  const [px, py] = SOCKET.demoStand.pegs[i];
+  return { x: DEMO_STAND.x + px, y: py - 0.1, z: DEMO_STAND.z + SOCKET.demoStand.z + 0.03 };
 };
 
 /** Where a cabin fault (from world.secure.faults) shows, by its kind. */
@@ -84,21 +144,30 @@ export function faultAt(fault) {
   if (!s) return null;
   const side = s.x == null ? -1 : Math.sign(s.x);
   switch (fault.kind) {
-    case 'seatback': return { x: s.x, y: 0.8, z: s.z + 0.34 };
-    case 'tray': return { x: s.x, y: 0.68, z: s.z - 0.32 };
-    case 'belt': return { x: s.x - 0.1, y: 0.5, z: s.z - 0.14 };
-    case 'bag': return { x: side * 0.12, y: 0.15, z: s.z };
-    case 'shade': return { x: side * (CABIN.halfWidth - 0.02), y: 1.3, z: s.z };
-    case 'bin': return { x: -(BINS.inner - 0.12), y: BINS.y0 - 0.1, z: s.z };
-    case 'device': return { x: s.x + 0.1, y: 0.52, z: s.z + 0.06 };
+    // the seat's own back, reclined about its hinge (seat-base socket back: aft of the seat, the seats face the nose)
+    case 'seatback': return { x: s.x, y: 0.75, z: s.z + 0.3 };
+    // the tray table in front of that seat, on the back of the seat ahead (row 1 has none ahead: its own tray, behind it)
+    case 'tray': { const row = s.row > 1 ? s.row - 1 : s.row; return { x: s.x, y: 0.7, z: rowZ(row) + 0.43, row }; }
+    case 'belt': return lapOf(s);
+    case 'bag': return { x: side * 0.12, y: 0.14, z: s.z };
+    // the window shade of that row, pulled down in the window reveal
+    case 'shade': return { x: side * (CABIN.halfWidth + 0.05), y: 1.13, z: s.z };
+    // the left bin of that row, its door swung up toward the aisle
+    case 'bin': return { x: -(BINS.inner - 0.18), y: 1.98, z: s.z };
+    case 'device': { const l = lapOf(s); return { ...l, y: l.y + 0.1 }; } // a laptop on the lap
     default: return { x: s.x ?? 0, y: 0.6, z: s.z };
   }
 }
 
-/** The burning device, at the fire's seat. */
+/** How far an open bin door is turned about its hinge (negative: up and toward the aisle). */
+export const BIN_OPEN = -1.2;
+/** A seated passenger's lap (passenger-seated socket lap, turned to face the nose). */
+function lapOf(s) { return { x: s.x, y: SOCKET.seated.lap[1], z: s.z - SOCKET.seated.lap[2] }; }
+
+/** The burning device, at the fire's seat: on the lap (its middle). */
 export function fireAt(fire) {
   const s = seatAt(fire?.seat);
-  return s ? { x: s.x, y: 0.5, z: s.z } : null;
+  return s ? { ...lapOf(s), y: SOCKET.seated.lap[1] + 0.015 } : null;
 }
 
 /** The passenger beside the fire (move_passengers): the neighbouring seat in the same block of three. */
@@ -122,7 +191,7 @@ export const PAX = {
 /** Where someone sits in a seat ("3C"). */
 export function sitAt(seat) {
   const s = seatAt(seat);
-  return s?.letter ? { x: s.x, z: s.z + 0.03, standing: false, seat } : null;
+  return s?.letter ? { x: s.x, z: s.z, standing: false, seat } : null; // the model's origin is the seat's floor centre
 }
 /** Where someone stands in the aisle beside a seat's row (the seat mix-up). */
 export function standAt(seat) {
@@ -131,12 +200,14 @@ export function standAt(seat) {
 }
 /** The boarding pass a passenger holds up, in front of them toward the aisle. */
 export function passAt(fig) {
-  return fig.standing ? { x: fig.x, y: 1.22, z: fig.z - 0.2 } : { x: fig.x - Math.sign(fig.x) * 0.22, y: 0.98, z: fig.z - 0.2 };
+  // standing (facing the nose): in the bent arm's hand (passenger-standing socket hand); seated: held up toward the aisle
+  const h = SOCKET.standing.hand;
+  return fig.standing ? { x: fig.x - h[0], y: h[1] + 0.04, z: fig.z - h[2] - 0.02 } : { x: fig.x - Math.sign(fig.x) * 0.22, y: 0.98, z: fig.z - 0.2 };
 }
-/** The open seatbelt (turbulence): hanging off the aisle side of the seat. */
+/** The open seatbelt (turbulence): the two loose ends on the passenger's lap. */
 export function beltAt(seat) {
   const s = seatAt(seat);
-  return s?.letter ? { x: s.x - Math.sign(s.x) * 0.2, y: 0.46, z: s.z - 0.12 } : null;
+  return s?.letter ? lapOf(s) : null;
 }
 
 // The exit row: a hatch outline on each wall and a label on the aisle floor
@@ -154,7 +225,7 @@ export const HANDOVER = { x: -1.72, y: 1.0, z: STATION.L1.door.z, staff: { x: -2
 import { CART_HOME } from '../../../cabin-crew-core/src/session.js';
 export const CART = { w: 0.32, l: 0.72, h: 0.98, home: CART_HOME }; // (the room owns where home is)
 export const CART_DRINKS = ['water', 'juice', 'coffee'];
-export const CART_BAY = { x: 0.32, y: 0.48, z: -4.445 };
+export const CART_BAY = { ...gal(SOCKET.galley.bay), y: 0.5 }; // the drinks cart bay door (the coral band)
 export const CART_REACH = 1.5; // serving: the cart within this of me
 /** Keep a cart centre inside the cabin and out of the galley and lavatory blocks. */
 export function clampCart(p) {
@@ -170,7 +241,14 @@ export function clampCart(p) {
 }
 
 // The rear galley locker: blankets and sick bags (call bells)
-export const LOCKER = { x: -0.84, y: 0.75, z: 4.83, w: 0.4, h: 0.4, d: 0.3, blanket: { x: -0.93, y: 0.98, z: 4.8 }, sickbag: { x: -0.73, y: 1.01, z: 4.8 } };
+// The rear-locker hangs on the lavatory's left side wall, its pigeonholes toward the L2 door (x y z: its middle; the
+// bulkhead between the lavatory and the L2 jump seat is too narrow for it)
+const LOCKER_AT = { x: -0.62 - 0.15, y: 0.45, z: 4.62, yaw: -Math.PI / 2 };
+const lockerAt = (k, h) => { const p = place(LOCKER_AT, LOCKER_AT.yaw, SOCKET.locker[k]); return { ...p, y: p.y + h / 2, base: p.y }; };
+export const LOCKER = {
+  x: -0.78, y: 0.75, z: 4.62, w: 0.32, h: 0.6, d: 0.5, model: LOCKER_AT,
+  blanket: lockerAt('blanket', 0.078), sickbag: lockerAt('sickbag', 0.191),
+};
 
 // The "fasten seatbelt" signs, hanging from the ceiling at both ends of the seat rows
 export const SIGNS = [{ z: -3.3, facing: 1 }, { z: 3.35, facing: -1 }];

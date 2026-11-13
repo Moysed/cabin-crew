@@ -172,6 +172,13 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       const on = new Set(hovered.values());
       const pulse = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(time * 4));
       for (const it of cabin.items.values()) {
+        if (it.mesh.userData.hit) { // an invisible hit shape (model look): it shows as a soft coloured shell while it glows
+          const m = it.mesh.material, a = on.has(it.id) ? 0.3 : glow.has(it.id) ? pulse * 0.55 : 0;
+          if (a) m.color.copy(on.has(it.id) ? HOVER : GLOW);
+          m.opacity = a;
+          m.visible = a > 0;
+          continue;
+        }
         const e = it.mesh.material.emissive;
         if (on.has(it.id)) e.copy(HOVER).multiplyScalar(0.55);
         else if (glow.has(it.id)) e.copy(GLOW).multiplyScalar(pulse);
