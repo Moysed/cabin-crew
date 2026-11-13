@@ -151,7 +151,8 @@ export function bagAt(seat) {
 export const HANDOVER = { x: -1.72, y: 1.0, z: STATION.L1.door.z, staff: { x: -2.35, z: STATION.L1.door.z } };
 
 // The drinks cart: parked beside the front galley; its bay plate is on the galley front
-export const CART = { w: 0.32, l: 0.72, h: 0.98, home: { x: 0.82, z: -4.56 } };
+import { CART_HOME } from '../../../cabin-crew-core/src/session.js';
+export const CART = { w: 0.32, l: 0.72, h: 0.98, home: CART_HOME }; // (the room owns where home is)
 export const CART_DRINKS = ['water', 'juice', 'coffee'];
 export const CART_BAY = { x: 0.32, y: 0.48, z: -4.445 };
 export const CART_REACH = 1.5; // serving: the cart within this of me

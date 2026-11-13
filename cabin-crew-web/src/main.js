@@ -270,6 +270,10 @@ renderer.setAnimationLoop((now) => {
     const me = interact.mePos(), dir = camera.getWorldDirection(new THREE.Vector3());
     const n = Math.hypot(dir.x, dir.z) || 1;
     interact.moveCart(me.x + (dir.x / n) * 0.8, me.z + (dir.z / n) * 0.8);
+  } else if (interact.cart.holder) { // someone else pushes it: it rides in front of them
+    const pid = client.state?.seats?.find((s) => s.station === interact.cart.holder)?.player;
+    const av = pid ? players?.remotes.get(pid)?.avatar.root : null;
+    if (av) interact.followCart(av.position.x - Math.sin(av.rotation.y) * 0.8, av.position.z - Math.cos(av.rotation.y) * 0.8);
   }
   view.placeCart(interact.cart);
   // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)

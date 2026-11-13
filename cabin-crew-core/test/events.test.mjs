@@ -129,6 +129,29 @@ test('a passenger-blind crew: the safety score survives, the passenger score doe
   assert.ok(res.scores.safety > 0.9, `safety ${res.scores.safety}`);
 });
 
+test('the drinks cart is one shared thing: one pusher at a time, parked where they leave it', () => {
+  const s = new CrewSession({ seed: 33 });
+  s.join('a', 'Ann');
+  s.join('b', 'Bo');
+  assert.equal(s.intent('a', { t: 'cart', do: 'take' }, 0).reason, 'not_now', 'no flight yet');
+  s.intent('a', { t: 'start' }, 1000);
+  assert.deepEqual(s.world.cart, { holder: null, x: 0.82, z: -4.56 });
+  assert.equal(s.intent('b', { t: 'cart', do: 'park', x: 0, z: 0 }, 1100).reason, 'not_yours');
+  assert.equal(s.intent('b', { t: 'cart', do: 'take' }, 1100).ok, true);
+  assert.equal(s.world.cart.holder, 'R1');
+  assert.equal(s.intent('a', { t: 'cart', do: 'take' }, 1200).reason, 'taken');
+  assert.equal(s.intent('b', { t: 'cart', do: 'park', x: 0.1, z: 99 }, 1300).ok, true);
+  assert.deepEqual(s.world.cart, { holder: null, x: 0.1, z: 4.7 }, 'kept inside the cabin');
+  assert.equal(s.intent('b', { t: 'cart', do: 'park', x: 'here', z: 0 }, 1400).reason, 'not_yours');
+  assert.equal(s.intent('a', { t: 'cart', do: 'take' }, 1500).ok, true);
+  assert.equal(s.intent('a', { t: 'cart', do: 'park', x: NaN, z: 0 }, 1600).reason, 'bad_target');
+  assert.equal(s.intent('a', { t: 'cart', do: 'fly' }, 1600).reason, 'bad_action');
+  assert.deepEqual(s.flush().events.filter((e) => e.type === 'cart').map((e) => [e.do, e.crew]), [['take', 'R1'], ['park', 'R1'], ['take', 'L1']]);
+  s.leave('a');
+  assert.deepEqual(s.world.cart, { holder: null, x: 0.1, z: 4.7 }, 'a pusher who leaves drops it where it was last parked');
+  assert.deepEqual(s.snapshot(2000).flight.world.cart, s.world.cart);
+});
+
 test('the room shows the trouble as it unfolds', () => {
   const s = new CrewSession({ seed: 31, dev: true });
   s.join('a', 'Ann');

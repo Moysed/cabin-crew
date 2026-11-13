@@ -1,8 +1,8 @@
 // What each hand (or the PC crosshair) is on, the "do this now" glow, and what a trigger does.
 // A trigger only ever asks the room ({ t:'act', id, target }); the room decides and the next snapshot shows it.
 // The handset opens the call panel instead. Holding things (the battery fire) is local in this pass and is
-// shown to the others with the SDK 'set' message (data.hold). The drinks cart I push is local too (its place is
-// not shared yet: each player sees their own cart).
+// shown to the others with the SDK 'set' message (data.hold). The drinks cart is shared: the room says who pushes it
+// (world.cart.holder) and where it was last parked; while someone pushes it, it is drawn in front of that player.
 import * as THREE from 'three';
 import { REACH, CART, CART_REACH, clampCart } from './cabin/layout.js';
 import { PALETTE } from './cabin/build.js';
@@ -18,7 +18,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   let snap = null, seat = null, glow = new Set();
   const hovered = new Map(); // source key -> item id
   let hold = null; // 'extinguisher' | 'water' | 'ice' | 'kit' | 'juice' | 'coffee' | 'blanket' | 'sickbag' | 'bag' | null
-  const cart = { pushing: false, x: CART.home.x, z: CART.home.z };
+  const cart = { pushing: false, holder: null, x: CART.home.x, z: CART.home.z }; // pushing: I am the one pushing it
   let stowedSeen = false;
   let calls = null; // { station } while the handset panel is open
   const callListeners = [];
@@ -35,7 +35,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   const GIVE = { water: 'serve_water', juice: 'serve_juice', coffee: 'serve_coffee', blanket: 'give_blanket', sickbag: 'give_sickbag' };
   const DRINKS = new Set(['water', 'juice', 'coffee']);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  function cartHome() { cart.pushing = false; cart.x = CART.home.x; cart.z = CART.home.z; }
+  function cartHome() { cart.pushing = false; cart.holder = null; cart.x = CART.home.x; cart.z = CART.home.z; }
 
   /** A passenger: what they need from me right now, from the world. */
   function paxIntent(target) {
@@ -117,6 +117,8 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     haveCart: () => cart.pushing || dist(cart, CART.home) < 1.2,
     /** While I push it, the cart goes where the page puts it (in front of me). */
     moveCart(x, z) { if (!cart.pushing) return; const p = clampCart({ x, z }); cart.x = p.x; cart.z = p.z; },
+    /** While another player pushes it, the page puts it in front of them. */
+    followCart(x, z) { if (cart.pushing || !cart.holder) return; const p = clampCart({ x, z }); cart.x = p.x; cart.z = p.z; },
     /** The room's answer to my own request: what I handed over is gone from my hands. */
     onReply(r) {
       const id = r?.intent?.id;
@@ -133,8 +135,14 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (s?.phase !== 'flight') { if (hold) setHold(null); if (calls) api.closeCalls(); cartHome(); }
       const w = s?.flight?.world;
       const stowed = !!w?.service?.stowed;
-      if (stowed && !stowedSeen) cartHome(); // stowed (by me or a helper): back in its bay
       stowedSeen = stowed;
+      // the cart: the room says who pushes it, and where it stands when nobody does
+      const sc = w?.cart;
+      if (sc) {
+        cart.holder = sc.holder;
+        cart.pushing = !!sc.holder && sc.holder === seat?.station;
+        if (!sc.holder) { cart.x = sc.x; cart.z = sc.z; }
+      }
       if (hold === 'bag' && w?.boarding?.bag?.state !== 'tagged') setHold(null); // gone, or left when the door shut
       if (calls) api.renderCalls();
     },
@@ -184,9 +192,11 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (what.local) { hud.toast(what.local, 'info'); return what; }
       if (what.calls) { api.openCalls(what.calls); return what; }
       if (what.cart) {
-        cart.pushing = !cart.pushing;
-        hud.toast(cart.pushing ? 'cartTaken' : 'cartParked', 'info');
-        return { ...what, pushing: cart.pushing };
+        if (cart.holder && !cart.pushing) { hud.toast('cartBusy', 'info'); return { ...what, busy: true }; }
+        const mine = cart.pushing; // (offline the room answers inside send(), so read this first)
+        client.send(mine ? { t: 'cart', do: 'park', x: cart.x, z: cart.z } : { t: 'cart', do: 'take' });
+        hud.toast(mine ? 'cartParked' : 'cartTaken', 'info');
+        return { ...what, pushing: !mine };
       }
       if (what.give) { const { give, ...intent } = what; send(intent); return what; } // the hands empty when the room says yes
       if (what.pick) { setHold(hold === what.pick ? null : what.pick); api.kitSent = false; return what; }

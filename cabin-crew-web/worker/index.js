@@ -12,7 +12,7 @@ export default {
 
 const TICK_MS = 250;
 const RATE = 20; // intents a second per player (a burst of RATE is allowed)
-const INTENTS = new Set(['seat', 'ready', 'start', 'act', 'again', 'skip']);
+const INTENTS = new Set(['seat', 'ready', 'start', 'act', 'cart', 'again', 'skip']);
 const short = (v) => v == null || (typeof v === 'string' && v.length <= 40);
 
 /** What is wrong with this intent's shape, if anything. (CrewSession checks the meaning.) */
@@ -20,6 +20,8 @@ function shapeError(msg) {
   if (msg.t === 'seat' && !(typeof msg.station === 'string' && msg.station.length <= 8)) return 'bad_station';
   if (msg.t === 'act' && !(typeof msg.id === 'string' && msg.id.length <= 40)) return 'bad_action';
   if (msg.t === 'act' && !short(msg.target)) return 'bad_target';
+  if (msg.t === 'cart' && msg.do !== 'take' && msg.do !== 'park') return 'bad_action';
+  if (msg.t === 'cart' && msg.do === 'park' && !(Number.isFinite(msg.x) && Number.isFinite(msg.z))) return 'bad_target';
   return null;
 }
 
@@ -121,6 +123,7 @@ export class GameRoom extends FortalRoom {
     const intent = { t: msg.t };
     if (msg.t === 'seat') intent.station = msg.station;
     if (msg.t === 'ready') intent.on = !!msg.on;
+    if (msg.t === 'cart') { intent.do = msg.do; intent.x = msg.x; intent.z = msg.z; }
     if (msg.t === 'act') { intent.id = msg.id; intent.target = msg.target ?? null; }
 
     const r = s.intent(me.id, intent, now);

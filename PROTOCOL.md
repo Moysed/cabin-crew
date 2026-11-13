@@ -36,11 +36,13 @@ Plain JSON messages. `n` is optional: a number the room echoes in its reply.
 | `{ t:'ready', on }` | lobby | Show ready or not |
 | `{ t:'start' }` | lobby | Start the flight. Needs a Purser (someone at `L1`). Empty stations get helper crew. |
 | `{ t:'act', id, target? }` | flight | "I did this": an action id from section 6, and what it was done to |
+| `{ t:'cart', do:'take' }` | flight | Start pushing the drinks cart. Refused (`taken`) while someone else pushes it |
+| `{ t:'cart', do:'park', x, z }` | flight | Leave the cart at that spot. Only the one pushing it (`not_yours`) |
 | `{ t:'again' }` | debrief | Back to the lobby, seats kept |
 | `{ t:'skip' }` | flight, dev rooms only | Jump to the next phase |
 
 The reply goes only to the sender: `{ t:'cc-re', n, ok, reason?, kind?, flags? }`.
-- `ok:false` reasons: `not_now`, `no_seat`, `taken`, `bad_station`, `bad_action`, `bad_target`, `no_purser`, `unknown`, `too_fast`.
+- `ok:false` reasons: `not_now`, `no_seat`, `taken`, `not_yours`, `bad_station`, `bad_action`, `bad_target`, `no_purser`, `unknown`, `too_fast`.
 - For `act`, `kind` is `step` (it counted; `flags` may hold `early`, `late`, `wrong_crew`, `same_crew`), `violation` (it was a mistake), `rejected` (too soon, try again later) or `repeat` (already done).
 - An `act` that no open procedure knows comes back `not_now`. That is how levers and handsets stay inert outside their moment.
 
@@ -78,6 +80,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
       service:    null | { orders:[{ seat, drink, served }], stowed, over },   // drink: 'water' | 'juice' | 'coffee'
       calls:      [{ run, seat, need, state }],           // need: null until answered, then 'water' | 'blanket' | 'sickbag'; state: 'ringing' | 'answered' | 'done'
       turbulence: null | { unbelted:[{ seat, fastened }], cartBraked },
+      cart:       { holder, x, z },   // holder: the station pushing it, or null. While held, draw it 0.8 m in front of that player (x and z are then the last parking spot). A holder who leaves drops it back there.
     },
   },
   result:  null | { grade, stars, scores:{ safety, teamwork, passengers }, criticals:[...] },
@@ -99,6 +102,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 | `joined` / `left` | `player`, `station` | lobby list |
 | `started` | `seed` | flight begins |
 | `phase` | `id`, `t` | new flight phase: chime, title card |
+| `cart` | `do` (`take` or `park`), `crew`, `player` | someone took or parked the drinks cart |
 | `open` / `close` | `run`, `id`, `complete` | a procedure starts or ends |
 | `did` | `kind`, `id`, `target`, `crew`, `player` (null = helper or ground), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |
 | `helper` | `crew`, `action`, `target` | a helper crew member starts walking to do a step (3 s before their `did`) |

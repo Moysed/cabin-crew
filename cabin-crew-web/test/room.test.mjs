@@ -167,3 +167,34 @@ test('too many requests at once: too_fast', async () => {
   assert.equal((await a.send({ t: 'ready', on: false })).ok, true, 'fine again after a second');
   await a.close();
 });
+
+test('the drinks cart: one pusher at a time, everyone sees who has it and where it is parked', async () => {
+  const room = `cart-${uid()}-s7`;
+  const a = await join(room, 'Ann');
+  const b = await join(room, 'Bo');
+  await a.wait(() => a.state.players.length === 2, 'both in the room');
+  assert.equal((await a.send({ t: 'cart', do: 'take' })).reason, 'not_now', 'no flight yet');
+  assert.equal((await a.send({ t: 'start' })).ok, true);
+  await b.wait(() => b.state.flight?.world?.cart, 'the cart in the state');
+  assert.deepEqual(b.state.flight.world.cart, { holder: null, x: 0.82, z: -4.56 });
+
+  assert.equal((await b.send({ t: 'cart', do: 'take' })).ok, true);
+  await a.wait(() => a.state.flight.world.cart.holder === 'R1', 'Ann sees Bo push the cart');
+  assert.equal((await a.send({ t: 'cart', do: 'take' })).reason, 'taken');
+  assert.equal((await a.send({ t: 'cart', do: 'park', x: 0, z: 0 })).reason, 'not_yours');
+  assert.equal((await b.send({ t: 'cart', do: 'park', x: 'here', z: 0 })).reason, 'bad_target');
+  assert.equal((await b.send({ t: 'cart', do: 'fly' })).reason, 'bad_action');
+  assert.equal((await b.send({ t: 'cart', do: 'park', x: 0.05, z: 1.5 })).ok, true);
+  await a.wait(() => a.state.flight.world.cart.holder === null, 'Ann sees it parked');
+  assert.deepEqual(a.state.flight.world.cart, { holder: null, x: 0.05, z: 1.5 });
+  assert.deepEqual(a.events.filter((e) => e.type === 'cart').map((e) => [e.do, e.crew]), [['take', 'R1'], ['park', 'R1']]);
+
+  // the one pushing it leaves: the cart is dropped back at its last parking spot
+  assert.equal((await b.send({ t: 'cart', do: 'take' })).ok, true);
+  await a.wait(() => a.state.flight.world.cart.holder === 'R1', 'Bo has it again');
+  await b.close();
+  await a.wait(() => a.state.flight.world.cart.holder === null, 'the cart is free after Bo left');
+  assert.deepEqual(a.state.flight.world.cart, { holder: null, x: 0.05, z: 1.5 });
+  assert.equal((await a.send({ t: 'cart', do: 'take' })).ok, true);
+  await a.close();
+});

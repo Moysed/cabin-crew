@@ -16,6 +16,11 @@ export const STATIONS = [
 const OPPOSITE = { L1: 'R1', R1: 'L1', L2: 'R2', R2: 'L2' };
 const GROUND = { id: 'ground', role: 'ground', station: null };
 
+// The drinks cart is one shared thing: the room knows who pushes it and where it was last parked.
+// While someone pushes it, every screen draws it in front of that player, so its place is not sent 20 times a second.
+export const CART_HOME = { x: 0.82, z: -4.56 };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
 // Greybox timing: the briefing is short until it has its own content.
 export const GREYBOX_PHASES = PHASES.map((p) => (p.id === 'briefing' ? { ...p, s: 15 } : p));
 
@@ -62,7 +67,9 @@ export class CrewSession {
 
   /** A player is gone. In a flight their station goes to a helper crew member. */
   leave(id) {
-    if (!this.players.delete(id)) return;
+    if (!this.players.has(id)) return;
+    if (this.world?.cart?.holder && this.world.cart.holder === this.seatOf(id)) this.world.cart.holder = null; // the cart is back where it was last parked
+    this.players.delete(id);
     for (const st of Object.keys(this.seats)) if (this.seats[st] === id) this.seats[st] = null;
     this.#touch({ type: 'left', player: id });
   }
@@ -123,6 +130,28 @@ export class CrewSession {
         this.#touch({ type: 'lobby' });
         return { ok: true };
       }
+      case 'cart': { // { t:'cart', do:'take' } or { t:'cart', do:'park', x, z }
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        const cart = this.world.cart;
+        if (msg.do === 'take') {
+          if (cart.holder && cart.holder !== station) return { ok: false, reason: 'taken' };
+          cart.holder = station;
+          this.#touch({ type: 'cart', do: 'take', crew: station, player: id });
+          return { ok: true };
+        }
+        if (msg.do === 'park') {
+          if (cart.holder !== station) return { ok: false, reason: 'not_yours' };
+          if (!Number.isFinite(msg.x) || !Number.isFinite(msg.z)) return { ok: false, reason: 'bad_target' };
+          cart.x = clamp(msg.x, -1.6, 1.6);
+          cart.z = clamp(msg.z, -4.7, 4.7);
+          cart.holder = null;
+          this.#touch({ type: 'cart', do: 'park', crew: station, player: id });
+          return { ok: true };
+        }
+        return { ok: false, reason: 'bad_action' };
+      }
       case 'skip': {
         if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };
         const next = this.phases[this.flight.phaseIndex + 1];
@@ -181,6 +210,7 @@ export class CrewSession {
       service: null,
       calls: [],
       turbulence: null,
+      cart: { holder: null, x: CART_HOME.x, z: CART_HOME.z },
     };
     this.#touch({ type: 'started', seed });
     this.#handle(this.flight.start(0));
@@ -282,7 +312,7 @@ export class CrewSession {
       if (w.service) {
         const order = id.startsWith('serve_') ? w.service.orders.find((o) => o.seat === target) : null;
         if (order) order.served = true;
-        if (id === 'stow_cart') w.service.stowed = true;
+        if (id === 'stow_cart') { w.service.stowed = true; w.cart.holder = null; w.cart.x = CART_HOME.x; w.cart.z = CART_HOME.z; }
       }
       const call = w.calls.find((c) => c.run === r.run);
       if (call) {
