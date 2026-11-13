@@ -1,0 +1,21 @@
+{
+  "name": "Cabin Crew Fire Extinguisher",
+  "description": "A small cabin fire extinguisher, held upright in one hand. 0.42 m tall. The nozzle points +Z.",
+  "tags": ["cabin-crew", "aircraft", "extinguisher", "held", "prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": { "roughness": 0.8, "metalness": 0 },
+  "grip": { "position": [0, 0.375, -0.035], "rotation": [-90, 0, 180] },
+  "parts": [
+    { "name": "body", "shape": "lathe", "profile": [[0, 0], [0.052, 0], [0.058, 0.015], [0.058, 0.25], [0.046, 0.295], [0.024, 0.315], [0.024, 0.33]], "segments": 10, "position": [0, 0, 0], "color": "#d9483b" },
+    { "name": "base ring", "shape": "cylinder", "radius": 0.06, "height": 0.02, "segments": 10, "position": [0, 0.012, 0], "color": "#2a2e36", "colorVariance": 0 },
+    { "name": "label", "shape": "cylinder", "radius": 0.0595, "height": 0.09, "segments": 10, "position": [0, 0.16, 0], "color": "#f4f1e8", "colorVariance": 0 },
+    { "name": "label mark", "shape": "box", "size": [0.05, 0.05, 0.01], "position": [0, 0.16, 0.058], "color": "#d9483b", "colorVariance": 0 },
+    { "name": "valve", "shape": "box", "size": [0.05, 0.045, 0.06], "position": [0, 0.35, 0], "color": "#3a3f47", "colorVariance": 0 },
+    { "name": "nozzle", "shape": "cone", "radius": 0.022, "height": 0.07, "segments": 8, "rotation": [-90, 0, 0], "position": [0, 0.35, 0.06], "color": "#2a2e36", "colorVariance": 0 },
+    { "name": "gauge", "shape": "cylinder", "radius": 0.018, "height": 0.012, "segments": 8, "rotation": [0, 0, 90], "position": [0.03, 0.35, 0], "color": "#4fb86a", "colorVariance": 0 },
+    { "name": "carry handle", "shape": "box", "size": [0.03, 0.016, 0.13], "position": [0, 0.375, -0.04], "color": "#2a2e36", "colorVariance": 0 },
+    { "name": "squeeze lever", "shape": "box", "size": [0.03, 0.014, 0.14], "position": [0, 0.41, -0.035], "rotation": [10, 0, 0], "color": "#c8ccd2", "colorVariance": 0 },
+    { "name": "safety pin", "shape": "torus", "radius": 0.02, "tube": 0.005, "segments": 8, "tubeSegments": 4, "rotation": [0, 90, 0], "position": [0.03, 0.392, 0.01], "color": "#f0b23a", "colorVariance": 0 }
+  ]
+}

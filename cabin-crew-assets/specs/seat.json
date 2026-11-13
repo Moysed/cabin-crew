@@ -1,0 +1,441 @@
+{
+  "name": "Cabin Crew Seat",
+  "description": "One economy seat for the Fortal Air cabin. Real size: 0.46 m wide, cushion at 0.42 m, back top at 1.1 m. Faces +Z.",
+  "tags": [
+    "cabin-crew",
+    "aircraft",
+    "seat",
+    "prop",
+    "kitbash"
+  ],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {
+    "roughness": 0.9,
+    "metalness": 0
+  },
+  "parts": [
+    {
+      "name": "leg",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.24,
+        0.34
+      ],
+      "position": [
+        0.17,
+        0.12,
+        -0.02
+      ],
+      "taper": [
+        1,
+        0.7
+      ],
+      "color": "#3a3f47",
+      "mirror": true
+    },
+    {
+      "name": "crossbar",
+      "shape": "box",
+      "size": [
+        0.38,
+        0.04,
+        0.05
+      ],
+      "position": [
+        0,
+        0.24,
+        -0.02
+      ],
+      "color": "#3a3f47"
+    },
+    {
+      "name": "pan",
+      "shape": "box",
+      "size": [
+        0.44,
+        0.06,
+        0.46
+      ],
+      "position": [
+        0,
+        0.29,
+        0
+      ],
+      "color": "#24405f"
+    },
+    {
+      "name": "cushion",
+      "shape": "box",
+      "size": [
+        0.42,
+        0.11,
+        0.42
+      ],
+      "position": [
+        0,
+        0.375,
+        -0.01
+      ],
+      "taper": 0.93,
+      "color": "#2f5586"
+    },
+    {
+      "name": "cushion front roll",
+      "shape": "cylinder",
+      "radius": 0.055,
+      "height": 0.4,
+      "segments": 8,
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "position": [
+        0,
+        0.365,
+        0.2
+      ],
+      "color": "#33598c"
+    },
+    {
+      "name": "back",
+      "shape": "box",
+      "size": [
+        0.42,
+        0.64,
+        0.1
+      ],
+      "position": [
+        0,
+        0.727,
+        -0.236
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "taper": [
+        0.94,
+        0.85
+      ],
+      "color": "#2f5586"
+    },
+    {
+      "name": "lumbar pad",
+      "shape": "box",
+      "size": [
+        0.26,
+        0.2,
+        0.04
+      ],
+      "position": [
+        0,
+        0.6,
+        -0.175
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "taper": [
+        0.9,
+        0.6
+      ],
+      "color": "#33598c"
+    },
+    {
+      "name": "back bolster",
+      "shape": "box",
+      "size": [
+        0.07,
+        0.5,
+        0.05
+      ],
+      "position": [
+        0.165,
+        0.69,
+        -0.2
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#33598c",
+      "mirror": true
+    },
+    {
+      "name": "headrest",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.22,
+        0.1
+      ],
+      "position": [
+        0,
+        0.994,
+        -0.248
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "taper": [
+        0.95,
+        0.9
+      ],
+      "color": "#2b4d7a"
+    },
+    {
+      "name": "headrest wing",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.15,
+        0.07
+      ],
+      "position": [
+        0.16,
+        0.985,
+        -0.215
+      ],
+      "rotation": [
+        -8,
+        -22,
+        0
+      ],
+      "color": "#33598c",
+      "mirror": true
+    },
+    {
+      "name": "headrest cover",
+      "shape": "box",
+      "size": [
+        0.31,
+        0.1,
+        0.106
+      ],
+      "position": [
+        0,
+        1.048,
+        -0.254
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#ece6d6"
+    },
+    {
+      "name": "cover stripe",
+      "shape": "box",
+      "size": [
+        0.312,
+        0.02,
+        0.108
+      ],
+      "position": [
+        0,
+        0.989,
+        -0.245
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#e8674a",
+      "colorVariance": 0
+    },
+    {
+      "name": "back shell",
+      "shape": "box",
+      "size": [
+        0.405,
+        0.64,
+        0.03
+      ],
+      "position": [
+        0,
+        0.719,
+        -0.29
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#b9bcc2",
+      "taper": [
+        0.94,
+        1
+      ]
+    },
+    {
+      "name": "tray table",
+      "shape": "box",
+      "size": [
+        0.34,
+        0.22,
+        0.022
+      ],
+      "position": [
+        0,
+        0.806,
+        -0.318
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#e2e4e7"
+    },
+    {
+      "name": "tray latch",
+      "shape": "box",
+      "size": [
+        0.06,
+        0.025,
+        0.025
+      ],
+      "position": [
+        0,
+        0.93,
+        -0.335
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#3a3f47",
+      "colorVariance": 0
+    },
+    {
+      "name": "seat pocket",
+      "shape": "box",
+      "size": [
+        0.36,
+        0.15,
+        0.035
+      ],
+      "position": [
+        0,
+        0.547,
+        -0.292
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "taper": [
+        1,
+        1.4
+      ],
+      "color": "#3a3f47"
+    },
+    {
+      "name": "safety card",
+      "shape": "box",
+      "size": [
+        0.16,
+        0.06,
+        0.01
+      ],
+      "position": [
+        0.06,
+        0.635,
+        -0.3
+      ],
+      "rotation": [
+        -8,
+        0,
+        0
+      ],
+      "color": "#f0b23a",
+      "colorVariance": 0
+    },
+    {
+      "name": "armrest post",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.2,
+        0.05
+      ],
+      "position": [
+        0.235,
+        0.45,
+        -0.17
+      ],
+      "color": "#3a3f47",
+      "mirror": true
+    },
+    {
+      "name": "armrest",
+      "shape": "box",
+      "size": [
+        0.055,
+        0.045,
+        0.38
+      ],
+      "position": [
+        0.235,
+        0.565,
+        -0.01
+      ],
+      "taper": [
+        1,
+        0.8
+      ],
+      "color": "#4a515b",
+      "mirror": true
+    },
+    {
+      "name": "belt strap",
+      "shape": "box",
+      "size": [
+        0.045,
+        0.012,
+        0.22
+      ],
+      "position": [
+        0.12,
+        0.437,
+        0.0
+      ],
+      "rotation": [
+        0,
+        12,
+        0
+      ],
+      "color": "#8b8f96",
+      "mirror": true
+    },
+    {
+      "name": "belt buckle",
+      "shape": "box",
+      "size": [
+        0.07,
+        0.022,
+        0.05
+      ],
+      "position": [
+        0,
+        0.442,
+        0.1
+      ],
+      "color": "#c8ccd2",
+      "colorVariance": 0
+    }
+  ]
+}
