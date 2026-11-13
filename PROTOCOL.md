@@ -58,10 +58,11 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
   players: [{ id, name, ready, station }],
   flight: null | {
     seed, t, startedAt, skipped, speed,   // flight seconds now = (client.now() - startedAt)/1000*speed + skipped
+    passengers: ['1A', '1C', ...],        // the 30 seats that are taken, the same for the whole flight
     phase: { id, title:{en,th}, endsAt }, // endsAt in flight seconds
     criticals,                            // count so far
     runs:  [{ key, id, title:{en,th}, closesAt, steps:[{ key, status, flags, by }] }],   // open procedures only
-    hints: [{ run, key, action, target, by, owner, not, group, taken, deadline, optional, text:{en,th} }],
+    hints: [{ run, key, action, target, by, owner, not, group, taken, score, deadline, optional, text:{en,th} }],
     world: {
       doors:     { L1:{ armed, open, slide }, ... },
       equipment: { 'L1:extinguisher':{ checked, defect, reported }, ... },   // defect: null | 'missing' | 'expired' | 'seal_broken', known once checked
@@ -69,6 +70,14 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
       seated:    { L1:true, ... },
       demo:      ['belt', ...],
       fire:      null | { at, seat, device, state },   // state: 'burning' | 'out' | 'cooled' | 'bagged' | 'left'
+      boarding: {
+        exitRow: [{ seat, briefed, unfit, moved, to }],   // unfit: null until asked, then null | 'child' | 'unwilling' | 'injured'
+        mixup:   null | { seat, checked:{ sit, stand }, wrong, to, resolved, upset, over },   // wrong: null until both passes are read, then 'sit:3C' or 'stand:3C'
+        bag:     null | { seat, state },                  // state: 'aisle' | 'tagged' | 'gone' | 'left'
+      },
+      service:    null | { orders:[{ seat, drink, served }], stowed, over },   // drink: 'water' | 'juice' | 'coffee'
+      calls:      [{ run, seat, need, state }],           // need: null until answered, then 'water' | 'blanket' | 'sickbag'; state: 'ringing' | 'answered' | 'done'
+      turbulence: null | { unbelted:[{ seat, fastened }], cartBraked },
     },
   },
   result:  null | { grade, stars, scores:{ safety, teamwork, passengers }, criticals:[...] },
@@ -126,6 +135,17 @@ Every interactable is "reach it, then press the trigger" in this greybox pass (r
 | `fetch_backup` | none | Carry the fire kit from the R1 rack to within 1.5 m of the fire | |
 | `move_passengers` | none | A passenger next to the fire | |
 | `monitor_device` | none | The containment bag after bagging | |
+| `brief_exit_row` | seat in the exit row (row 5) | That passenger | Asking is how you learn they are a child, unwilling or hurt (`unfit` appears in the state) |
+| `reseat_passenger` | an exit row seat, or `sit:<seat>` / `stand:<seat>` in a seat mix-up | That passenger | They go to the seat in `to`. Moving the wrong person is a mistake that must be possible |
+| `check_boarding_pass` | `sit:<seat>` or `stand:<seat>` | The pass each of the two passengers holds up | Who is wrong shows only after both are read |
+| `tag_bag` then `bag_to_door` | none | The oversized bag in the aisle near its owner's seat, then door L1 while carrying it | Left in the cabin (`state:'left'`) if the door shuts first |
+| `serve_water` `serve_juice` `serve_coffee` | seat | Hand the drink to that passenger, with the cart within reach | The order shows above the passenger. The wrong drink comes back `not_now` |
+| `stow_cart` | none | The cart bay in the front galley, with the cart | Only after every order |
+| `answer_call` | seat | The passenger whose call light is on | The need (`water`, `blanket`, `sickbag`) shows only after answering |
+| `give_blanket` `give_sickbag` | seat | Bring it from the galley locker to that passenger | Water uses `serve_water` |
+| `brake_cart` | none | The cart's brake pedal | During turbulence |
+| `fasten_belt` | seat | The passenger with the belt off | During turbulence |
+| `pa_seatbelts` | none | Purser PA, on the handset | During turbulence |
 | **Calls on the handset** | | A handset at every station. Pressing it opens a small panel listing the calls I can make now. | The list is my hints whose action is one of the below |
 | `pa_arm_doors` `pa_disarm_doors` | none | Purser PA | |
 | `report_door` | door id | "L1 armed and cross-checked" | |

@@ -8,6 +8,7 @@
 import { ProcedureRun } from './procedure.js';
 import {
   equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
+  exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight,
 } from './procedures/index.js';
 
 export const PHASES = [
@@ -101,7 +102,7 @@ export function makeWorld(seed, crew = DEFAULT_CREW) {
     defects.push({ item, kind: DEFECT_KINDS[Math.floor(rand() * DEFECT_KINDS.length)] });
   }
   const crewNames = Object.fromEntries(crew.map((c) => [c.id, c.name ?? c.id]));
-  return {
+  const world = {
     seed,
     doors,
     exitDoors: [doors[0]],
@@ -118,6 +119,48 @@ export function makeWorld(seed, crew = DEFAULT_CREW) {
       device: rand() < 0.5 ? 'power_bank' : 'phone',
     },
   };
+  return { ...world, ...makePassengers(rand, world.fire.at) };
+}
+
+export const EXIT_ROW = 5; // the overwing exits
+const PASSENGERS = 30; // of 48 seats
+
+// Who is on board, and the passenger trouble of this flight: boarding, service, call bells, turbulence.
+function makePassengers(rand, fireAt) {
+  const all = [];
+  for (let row = 1; row <= ROWS; row++) for (const s of SEATS) all.push(`${row}${s}`);
+  const shuffled = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const windows = [`${EXIT_ROW}A`, `${EXIT_ROW}F`]; // the two seats by the overwing exits are always taken
+  const taken = new Set([...windows, ...shuffled(all.filter((s) => !windows.includes(s))).slice(0, PASSENGERS - windows.length)]);
+  const passengers = all.filter((s) => taken.has(s));
+  const free = shuffled(all.filter((s) => !taken.has(s) && !s.startsWith(String(EXIT_ROW))));
+  const pool = shuffled(passengers.filter((s) => !s.startsWith(String(EXIT_ROW))));
+  const pick = (n) => pool.splice(0, n);
+  const any = (arr) => arr[Math.floor(rand() * arr.length)];
+
+  const exitSeats = passengers.filter((s) => s.startsWith(String(EXIT_ROW)));
+  const unfitSeat = any(exitSeats);
+  const mixSeat = pick(1)[0];
+  const wrong = rand() < 0.5 ? `sit:${mixSeat}` : `stand:${mixSeat}`;
+  const orders = pick(8).map((seat) => ({ seat, drink: any(Object.keys(DRINKS)) }));
+  const calls = pick(2).map((seat, i) => ({ seat, need: any(Object.keys(NEEDS)), at: 25 + i * 110 + Math.floor(rand() * 60) }));
+  return {
+    passengers,
+    exitRow: {
+      seats: exitSeats,
+      unfit: [{ seat: unfitSeat, kind: any(['child', 'unwilling', 'injured']), to: free[0] }],
+    },
+    mixup: { seat: mixSeat, wrong, to: free[1], at: 15 + Math.floor(rand() * 50) },
+    bag: { seat: pick(1)[0], at: 85 + Math.floor(rand() * 35) },
+    service: { orders },
+    calls,
+    // light turbulence comes in the half of the cruise the fire does not use
+    turbulence: { at: fireAt < 130 ? 195 + Math.floor(rand() * 40) : 25 + Math.floor(rand() * 30), unbelted: pick(3) },
+  };
 }
 
 // When each procedure opens: seconds into its phase. "lasts" closes it early; otherwise it runs to the phase end.
@@ -126,11 +169,43 @@ function makePlan(world, crew) {
   const secureCtx = (set) => ({
     faults: set.faults.map((f) => f.id), zones: Object.keys(ZONES), labels: set.labels, names: ZONES,
   });
+  const mix = world.mixup;
+  const parties = [`sit:${mix.seat}`, `stand:${mix.seat}`];
+  const drinkSeats = (drink) => world.service.orders.filter((o) => o.drink === drink).map((o) => o.seat);
   return [
     {
       key: 'equipment_check', phase: 'preflight', at: 0, def: equipmentCheck,
       ctx: { equipment: world.equipment, defects: world.defects.map((d) => d.item), ownerOf: world.ownerOf, names: world.equipmentNames },
     },
+    {
+      key: 'exit_row', phase: 'boarding', at: 5, def: exitRowBriefing,
+      ctx: {
+        exitRow: world.exitRow.seats,
+        unfit: world.exitRow.unfit.map((u) => u.seat),
+        fit: world.exitRow.seats.filter((s) => !world.exitRow.unfit.some((u) => u.seat === s)),
+      },
+    },
+    {
+      key: 'seat_mixup', phase: 'boarding', at: mix.at, lasts: 90, def: seatMixup,
+      ctx: {
+        parties,
+        wrong: [mix.wrong],
+        right: parties.filter((p) => p !== mix.wrong),
+        names: {
+          [parties[0]]: { en: `the passenger sitting in ${mix.seat}`, th: `ผู้โดยสารที่นั่งอยู่ที่ ${mix.seat}` },
+          [parties[1]]: { en: `the passenger standing at ${mix.seat}`, th: `ผู้โดยสารที่ยืนรออยู่ที่ ${mix.seat}` },
+        },
+      },
+    },
+    { key: 'giant_bag', phase: 'boarding', at: world.bag.at, def: giantBag, ctx: {} },
+    {
+      key: 'cart_service', phase: 'cruise', at: 10, lasts: 230, def: cartService,
+      ctx: { waterSeats: drinkSeats('water'), juiceSeats: drinkSeats('juice'), coffeeSeats: drinkSeats('coffee') },
+    },
+    ...world.calls.map((c, i) => ({
+      key: `call_${i + 1}`, phase: 'cruise', at: c.at, lasts: 100, def: callBell(c.need), ctx: { seats: [c.seat] },
+    })),
+    { key: 'turbulence', phase: 'cruise', at: world.turbulence.at, lasts: 50, def: turbulenceLight, ctx: { unbelted: world.turbulence.unbelted } },
     { key: 'arm_doors', phase: 'doors', at: 0, def: armDoors, ctx: { doors: world.doors } },
     { key: 'safety_demo', phase: 'doors', at: 30, def: safetyDemo, ctx: {} },
     { key: 'secure_takeoff', phase: 'doors', at: 55, def: cabinSecure, ctx: secureCtx(world.secureTakeoff) },
@@ -221,10 +296,17 @@ export class Flight {
     if (!this.started || this.ended) return { kind: 'none', events: [] };
     const a = { ...action, t: action.t ?? this.t };
     const events = [];
+    const open = this.entries.filter((e) => e.state === 'open');
+    // First: is it a mistake in ANY open procedure? Coffee is a service step, and a mistake in turbulence.
+    for (const e of open) {
+      const r = e.run.never(a);
+      if (!r) continue;
+      for (const v of e.run.violations) if (v.critical) this.#critical(v, e.key, events);
+      return { ...r, run: e.key, events };
+    }
     let repeat = null;
-    for (const e of this.entries) {
-      if (e.state !== 'open') continue;
-      const r = e.run.act(a);
+    for (const e of open) {
+      const r = e.run.step(a);
       if (r.kind === 'none') continue;
       if (r.kind === 'repeat') { repeat ??= { ...r, run: e.key, events }; continue; }
       for (const v of e.run.violations) if (v.critical) this.#critical(v, e.key, events);
@@ -234,10 +316,17 @@ export class Flight {
     return repeat ?? { kind: 'none', events };
   }
 
-  /** Steps that can be done right now, across every open procedure. */
+  /**
+   * Steps that can be done right now, across every open procedure.
+   * unwise: doing it now would be a mistake under another open procedure (helpers and bots leave those alone).
+   */
   hints() {
-    return this.entries.filter((e) => e.state === 'open')
-      .flatMap((e) => e.run.available().map((h) => ({ ...h, run: e.key })));
+    const open = this.entries.filter((e) => e.state === 'open');
+    return open.flatMap((e) => e.run.available().map((h) => ({
+      ...h,
+      run: e.key,
+      unwise: open.some((o) => o.run.wouldViolate({ id: h.action, target: h.target ?? undefined })),
+    })));
   }
 
   result() {

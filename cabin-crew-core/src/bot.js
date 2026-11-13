@@ -17,14 +17,15 @@ export function pickActor(hint, crew) {
 /** Do everything that can be done at this moment. Returns the number of actions taken. */
 export function doAvailable(flight, { skip = () => false } = {}) {
   let done = 0;
+  const tried = new Set(); // a step that did not go through is left for the next tick
   for (let guard = 0; guard < 500; guard++) {
-    const hint = flight.hints().find((h) => !skip(h));
+    const hint = flight.hints().find((h) => !h.unwise && !skip(h) && !tried.has(`${h.run}/${h.key}`));
     if (!hint) break;
+    tried.add(`${hint.run}/${hint.key}`);
     const actor = pickActor(hint, flight.crew);
-    if (!actor) break;
+    if (!actor) continue;
     const r = flight.act({ id: hint.action, target: hint.target ?? undefined, actor });
-    if (r.kind !== 'step') break;
-    done += 1;
+    if (r.kind === 'step') done += 1;
   }
   return done;
 }

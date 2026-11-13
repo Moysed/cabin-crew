@@ -7,3 +7,6 @@ export { cabinSecure, FAULT_KINDS } from './cabin-secure.js';
 export { seated } from './seated.js';
 export { batteryFire } from './battery-fire.js';
 export { disarmDoors } from './disarm-doors.js';
+export { exitRowBriefing, seatMixup, giantBag } from './boarding.js';
+export { cartService, callBell, DRINKS, NEEDS } from './service.js';
+export { turbulenceLight } from './turbulence.js';

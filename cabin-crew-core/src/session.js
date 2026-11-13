@@ -16,10 +16,8 @@ export const STATIONS = [
 const OPPOSITE = { L1: 'R1', R1: 'L1', L2: 'R2', R2: 'L2' };
 const GROUND = { id: 'ground', role: 'ground', station: null };
 
-// Greybox timing: briefing and boarding are short until they have their own content.
-export const GREYBOX_PHASES = PHASES.map((p) => (
-  p.id === 'briefing' ? { ...p, s: 15 } : p.id === 'boarding' ? { ...p, s: 20 } : p
-));
+// Greybox timing: the briefing is short until it has its own content.
+export const GREYBOX_PHASES = PHASES.map((p) => (p.id === 'briefing' ? { ...p, s: 15 } : p));
 
 const NPC = {
   actionTime: 3, // seconds a helper takes to do one thing
@@ -27,6 +25,7 @@ const NPC = {
   crossDelay: 10, // wait for the human opposite before cross-checking for them
   jobDelay: 6, // wait before taking one of the three fire jobs
   helpDelay: 8, // wait before helping with a step anyone can do
+  serviceDelay: 35, // passengers are the players' job: helpers step in late, so ignored passengers do notice
   groundDelay: 3, // the ground staff signal comes this long after the doors are ready
 };
 
@@ -174,6 +173,14 @@ export class CrewSession {
       seated: {},
       demo: [],
       fire: null,
+      boarding: {
+        exitRow: w.exitRow.seats.map((seat) => ({ seat, briefed: false, unfit: null, moved: false, to: null })),
+        mixup: null,
+        bag: null,
+      },
+      service: null,
+      calls: [],
+      turbulence: null,
     };
     this.#touch({ type: 'started', seed });
     this.#handle(this.flight.start(0));
@@ -201,8 +208,20 @@ export class CrewSession {
         if (e.run.startsWith('seated_')) this.world.seated = {};
         if (e.run === 'safety_demo') this.world.demo = [];
         if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
+        const fw = this.flight.world;
+        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: false, over: false };
+        if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
+        if (e.run === 'cart_service') this.world.service = { orders: fw.service.orders.map((o) => ({ ...o, served: false })), stowed: false, over: false };
+        if (e.run.startsWith('call_')) this.world.calls.push({ run: e.run, seat: fw.calls[Number(e.run.slice(5)) - 1].seat, need: null, state: 'ringing' });
+        if (e.run === 'turbulence') this.world.turbulence = { unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false };
       }
       if (e.type === 'close') {
+        const b = this.world.boarding;
+        if (e.run === 'seat_mixup' && b.mixup) b.mixup.over = true;
+        if (e.run === 'giant_bag' && b.bag && b.bag.state !== 'gone') b.bag.state = 'left'; // still in the cabin when the door shut
+        if (e.run === 'cart_service' && this.world.service) this.world.service.over = true;
+        if (e.run.startsWith('call_')) this.world.calls = this.world.calls.filter((c) => c.run !== e.run);
+        if (e.run === 'turbulence') this.world.turbulence = null;
         if (e.run.startsWith('secure_') && this.world.secure?.run === e.run) this.world.secure = null;
         if (e.run === 'battery_fire' && this.world.fire && this.world.fire.state !== 'bagged') this.world.fire.state = 'left';
       }
@@ -238,13 +257,52 @@ export class CrewSession {
       if (id === 'check_lav' && w.secure) w.secure.lav = true;
       if (id === 'sit_jumpseat') w.seated[target] = true;
       if (id.startsWith('demo_')) w.demo.push(id.slice(5));
+      const fw = this.flight.world;
+      const b = w.boarding;
+      const inExitRow = b.exitRow.find((x) => x.seat === target);
+      if (id === 'brief_exit_row' && inExitRow) {
+        inExitRow.briefed = true;
+        inExitRow.unfit = fw.exitRow.unfit.find((u) => u.seat === target)?.kind ?? null; // you only find out by asking
+      }
+      if (id === 'reseat_passenger' && inExitRow) {
+        inExitRow.moved = true;
+        inExitRow.to = fw.exitRow.unfit.find((u) => u.seat === target)?.to ?? null;
+      }
+      if (b.mixup) {
+        if (id === 'check_boarding_pass') {
+          b.mixup.checked[target.startsWith('sit:') ? 'sit' : 'stand'] = true;
+          if (b.mixup.checked.sit && b.mixup.checked.stand) b.mixup.wrong = fw.mixup.wrong; // both passes read: now we know
+        }
+        if (id === 'reseat_passenger' && target === fw.mixup.wrong) { b.mixup.resolved = true; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to; }
+      }
+      if (b.bag) {
+        if (id === 'tag_bag') b.bag.state = 'tagged';
+        if (id === 'bag_to_door') b.bag.state = 'gone';
+      }
+      if (w.service) {
+        const order = id.startsWith('serve_') ? w.service.orders.find((o) => o.seat === target) : null;
+        if (order) order.served = true;
+        if (id === 'stow_cart') w.service.stowed = true;
+      }
+      const call = w.calls.find((c) => c.run === r.run);
+      if (call) {
+        if (id === 'answer_call') { call.state = 'answered'; call.need = fw.calls[Number(call.run.slice(5)) - 1].need; }
+        else call.state = 'done';
+      }
+      if (w.turbulence) {
+        if (id === 'brake_cart') w.turbulence.cartBraked = true;
+        const p = id === 'fasten_belt' ? w.turbulence.unbelted.find((x) => x.seat === target) : null;
+        if (p) p.fastened = true;
+      }
       if (w.fire) {
         if (id === 'extinguish') w.fire.state = 'out';
         if (id === 'pour_water') w.fire.state = 'cooled';
         if (id === 'bag_device') w.fire.state = 'bagged';
       }
     }
-    if (r.kind === 'violation' && r.violation?.id === 'slide_fired' && w.doors[target]) {
+    if (r.kind === 'violation' && r.rule === 'moved_right' && w.boarding.mixup) w.boarding.mixup.upset = true;
+    if (r.kind === 'violation' && r.rule === 'moved_fit') { const p = w.boarding.exitRow.find((x) => x.seat === target); if (p) p.moved = true; }
+    if (r.kind === 'violation' && r.rule === 'slide_fired' && w.doors[target]) {
       w.doors[target].open = true;
       w.doors[target].slide = true;
     }
@@ -281,7 +339,7 @@ export class CrewSession {
     }
     const pick = npcs.find((st) => !h.taken.includes(st) && this.npc[st].todo == null);
     if (!pick) return null;
-    return [pick, h.group ? NPC.jobDelay : NPC.helpDelay];
+    return [pick, h.group ? NPC.jobDelay : h.score === 'passengers' ? NPC.serviceDelay : NPC.helpDelay];
   }
 
   #helpers(t) {
@@ -302,7 +360,7 @@ export class CrewSession {
     const claimed = new Set(Object.values(this.npc).map((n) => n.todo?.key).filter(Boolean));
     for (const h of this.flight.hints()) {
       const key = `${h.run}/${h.key}`;
-      if (claimed.has(key)) continue;
+      if (claimed.has(key) || h.unwise) continue; // (helpers do not serve coffee in turbulence)
       const waited = t - (this.seen.get(key) ?? t);
       if (h.by === 'ground') {
         if (waited >= NPC.groundDelay) this.#do(GROUND, h.action, h.target, null);
@@ -343,6 +401,7 @@ export class CrewSession {
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, station: this.seatOf(p.id) })),
       flight: f && this.phase !== 'lobby' ? {
         seed: f.seed,
+        passengers: f.world.passengers, // the seats that are taken, the same for the whole flight
         t: f.t,
         startedAt: this.startedAt,
         skipped: this.skipped,
@@ -358,7 +417,7 @@ export class CrewSession {
         })),
         hints: this.phase === 'flight' ? f.hints().map((h) => ({
           run: h.run, key: h.key, action: h.action, target: h.target, by: h.by, owner: h.owner, not: h.not,
-          group: h.group, taken: h.taken,
+          group: h.group, taken: h.taken, score: h.score,
           deadline: h.deadline, optional: h.optional, text: h.text,
         })) : [],
         world: structuredClone(this.world), // a copy: a screen must never hold the room's own object

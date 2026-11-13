@@ -11,7 +11,8 @@
 //   id        name of the step
 //   action    the action id that completes it (default: same as id)
 //   each      name of a list in ctx; the step is copied once per item (one per door, per fault)
-//   after     step ids that must be done first. Between two "each" steps it means the same target.
+//   after     step ids that must be done first. Between two "each" steps it means the same target;
+//             write "id*" to mean every copy of that step.
 //   early     what happens if done too soon: 'penalty' (default), 'reject', 'critical'
 //   within    seconds from the start, or { s, from: stepId } for seconds after another step
 //   late      'penalty' (default) or 'critical' (missing the deadline fails the flight)
@@ -23,8 +24,9 @@
 //   text, why { en, th }; "{target}" is replaced by the target name
 //
 // never: actions that are wrong during this procedure.
-//   { id, action, until: stepId, critical, penalty, text, why }
+//   { id, action, until: stepId, only: ctxKey, critical, penalty, score, text, why }
 //   With "until" the action becomes allowed once that step is done (same target if it has one).
+//   With "only" it is wrong only when done to one of the targets in that ctx list.
 
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
@@ -56,9 +58,10 @@ export class ProcedureRun {
   // The step instances another step refers to: the one with the same target if there is one.
   #refs(ids, target) {
     const out = [];
-    for (const id of list(ids)) {
-      const all = this.byDef.get(id) || [];
-      const same = target == null ? [] : all.filter((s) => s.target === target);
+    for (const ref of list(ids)) {
+      const every = ref.endsWith('*'); // "pass*": every copy, even when one has my target
+      const all = this.byDef.get(every ? ref.slice(0, -1) : ref) || [];
+      const same = every || target == null ? [] : all.filter((s) => s.target === target);
       out.push(...(same.length ? same : all));
     }
     return out;
@@ -110,31 +113,56 @@ export class ProcedureRun {
     return out;
   }
 
-  /** Feed one thing a crew member did. Returns what the engine made of it. */
-  act(a) {
-    if (this.closed) return { kind: 'none' };
-
+  // The never rule this action breaks right now, if any.
+  #broken(a) {
+    if (this.closed) return null;
     for (const rule of list(this.def.never)) {
       if (rule.action !== a.id) continue;
+      if (rule.only && !list(this.ctx[rule.only]).includes(a.target)) continue; // only wrong when done to these
       const gate = rule.until ? this.#refs(rule.until, a.target ?? null) : [];
-      const allowed = rule.until ? gate.length > 0 && gate.every((s) => s.status === 'done') : false;
-      if (allowed) continue;
-      const v = this.#violate({
-        key: `${rule.id}:${a.target ?? ''}`,
-        id: rule.id,
-        kind: 'never',
-        target: a.target ?? null,
-        by: a.actor?.id ?? null,
-        t: a.t,
-        critical: !!rule.critical,
-        penalty: rule.penalty ?? 0.15,
-        score: rule.score ?? 'safety',
-        text: rule.text,
-        why: rule.why,
-      });
-      return { kind: 'violation', violation: v, critical: !!rule.critical };
+      if (rule.until && gate.length > 0 && gate.every((s) => s.status === 'done')) continue;
+      return rule;
     }
+    return null;
+  }
 
+  /** Would this action be a mistake right now? Nothing is recorded. For helper crew and test bots. */
+  wouldViolate(a) {
+    return !!this.#broken(a);
+  }
+
+  /** Feed one thing a crew member did. Returns what the engine made of it. */
+  act(a) {
+    return this.never(a) ?? this.step(a);
+  }
+
+  /**
+   * Only the "never" rules: a violation, or null when this procedure has nothing against the action.
+   * A flight asks every open procedure this first, so a mistake in one procedure is not hidden by
+   * another procedure that happens to have a step with the same action.
+   */
+  never(a) {
+    const rule = this.#broken(a);
+    if (!rule) return null;
+    const v = this.#violate({
+      key: `${rule.id}:${a.target ?? ''}`,
+      id: rule.id,
+      kind: 'never',
+      target: a.target ?? null,
+      by: a.actor?.id ?? null,
+      t: a.t,
+      critical: !!rule.critical,
+      penalty: rule.penalty ?? 0.15,
+      score: rule.score ?? 'safety',
+      text: rule.text,
+      why: rule.why,
+    });
+    return { kind: 'violation', violation: v, critical: !!rule.critical, rule: rule.id };
+  }
+
+  /** Only the steps: the action completes a step, or it is not this procedure's business. */
+  step(a) {
+    if (this.closed) return { kind: 'none' };
     const match = this.steps.filter((s) => (s.def.action ?? s.def.id) === a.id
       && (s.target == null || s.target === a.target));
     if (!match.length) return { kind: 'none' };
@@ -240,6 +268,7 @@ export class ProcedureRun {
       not: typeof s.def.by === 'object' && s.def.by.notActorOf
         ? this.#refs(s.def.by.notActorOf, s.target).map((x) => x.by).filter(Boolean) : [],
       group: s.def.distinct ?? null,
+      score: s.def.score ?? 'safety',
       taken: s.def.distinct
         ? this.steps.filter((x) => x.status === 'done' && x.def.distinct === s.def.distinct).map((x) => x.by) : [],
       deadline: this.#deadline(s),

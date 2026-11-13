@@ -9,7 +9,7 @@ function humanActs(session, id, now, { skip = () => false } = {}) {
   if (!station || session.phase !== 'flight') return;
   const role = STATIONS.find((s) => s.station === station).role;
   for (let guard = 0; guard < 200; guard++) {
-    const mine = session.flight.hints().find((h) => !skip(h) && (
+    const mine = session.flight.hints().find((h) => !h.unwise && !skip(h) && (
       h.by === 'any' ? !h.taken.includes(station)
         : h.by === 'owner' ? h.owner === station
           : h.by === 'self' ? h.target === station

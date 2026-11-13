@@ -16,9 +16,9 @@ test('a crew that does everything right passes with three stars', () => {
   assert.equal(res.scores.teamwork, 1);
   assert.deepEqual(flight.debrief('en'), [], 'nothing to explain after a clean flight');
   const opened = log.filter((e) => e.type === 'open').map((e) => e.run);
-  assert.deepEqual(opened, [
-    'equipment_check', 'arm_doors', 'safety_demo', 'secure_takeoff', 'seated_takeoff',
-    'battery_fire', 'secure_landing', 'seated_landing', 'disarm_doors',
+  assert.deepEqual([...opened].sort(), [
+    'arm_doors', 'battery_fire', 'call_1', 'call_2', 'cart_service', 'disarm_doors', 'equipment_check', 'exit_row',
+    'giant_bag', 'safety_demo', 'seat_mixup', 'seated_landing', 'seated_takeoff', 'secure_landing', 'secure_takeoff', 'turbulence',
   ]);
   assert.ok(log.filter((e) => e.type === 'close').every((e) => e.complete));
 });
