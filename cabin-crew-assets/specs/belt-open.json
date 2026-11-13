@@ -1,0 +1,18 @@
+{
+  "name": "Cabin Crew Belt Open",
+  "description": "Two loose seat belt ends lying open on a lap: the tongue on the left, the buckle on the right with its flap up.",
+  "tags": ["cabin-crew","aircraft","belt","seat","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"belt rising","shape":"box","size":[0.105,0.014,0.046],"position":[-0.125,-0.045,0],"color":"#8b8f96","rotation":[0,0,61],"colorVariance":0},
+    {"name":"belt lying","shape":"box","size":[0.08,0.014,0.046],"position":[-0.065,0,0.005],"color":"#8b8f96","rotation":[0,-6,0],"colorVariance":0},
+    {"name":"belt rising","shape":"box","size":[0.105,0.014,0.046],"position":[0.125,-0.045,0],"color":"#8b8f96","rotation":[0,0,-61],"colorVariance":0},
+    {"name":"belt lying","shape":"box","size":[0.08,0.014,0.046],"position":[0.065,0,0.005],"color":"#8b8f96","rotation":[0,6,0],"colorVariance":0},
+    {"name":"tongue","shape":"box","size":[0.05,0.01,0.036],"position":[-0.015,0,0.008],"color":"#c8ccd2","colorVariance":0},
+    {"name":"buckle body","shape":"box","size":[0.07,0.026,0.056],"position":[0.03,0.008,0.006],"color":"#c8ccd2","colorVariance":0},
+    {"name":"buckle flap","shape":"box","size":[0.055,0.012,0.046],"position":[0.012,0.035,0.006],"color":"#c3c8ce","rotation":[0,0,-55],"colorVariance":0},
+    {"name":"buckle slot","shape":"box","size":[0.03,0.012,0.03],"position":[0.045,0.02,0.006],"color":"#3a3f47","colorVariance":0}
+  ]
+}

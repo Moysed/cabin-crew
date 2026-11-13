@@ -1,0 +1,16 @@
+{
+  "name": "Cabin Crew Door Frame",
+  "description": "The cabin door frame, sill and exit sign. 1.24 m wide, 2.23 m tall. The cabin side faces +Z.",
+  "tags": ["cabin-crew","aircraft","door","prop","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.9,"metalness":0},
+  "markers": [{"kind":"point","name":"leaf","position":[-0.53,0,0],"tags":["socket"]},{"kind":"point","name":"sign","position":[0,2.16,0.045],"tags":["socket"]}],
+  "parts": [
+    {"name":"frame left","shape":"box","size":[0.09,2.02,0.16],"position":[0.575,1.01,0],"color":"#b9b2a2","mirror":true},
+    {"name":"frame top","shape":"box","size":[1.24,0.09,0.16],"position":[0,2.02,0],"color":"#b9b2a2"},
+    {"name":"sill","shape":"box","size":[1.24,0.04,0.2],"position":[0,0.02,0.02],"color":"#8d939b"},
+    {"name":"exit sign","shape":"box","size":[0.4,0.15,0.05],"position":[0,2.16,0.02],"color":"#2f8f52","colorVariance":0},
+    {"name":"exit sign arrow","shape":"extrude","points":[[-0.13,-0.02],[0.03,-0.02],[0.03,-0.05],[0.13,0],[0.03,0.05],[0.03,0.02],[-0.13,0.02]],"depth":0.012,"position":[0,2.16,0.05],"color":"#f4f6f2","glow":1.2,"colorVariance":0}
+  ]
+}

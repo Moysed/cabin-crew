@@ -1,0 +1,17 @@
+{
+  "name": "Cabin Crew Fire Bag",
+  "description": "A red fire-resistant bag lying flat with its fold-over flap closed and a flame pictogram.",
+  "tags": ["cabin-crew","aircraft","fire","bag","emergency","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.3,0],"rotation":[0,90,90]},
+  "parts": [
+    {"name":"bag","shape":"box","size":[0.3,0.3,0.07],"position":[0,0.15,0],"color":"#d9483b","colorVariance":0.012},
+    {"name":"fold","shape":"cylinder","radius":0.038,"height":0.3,"segments":8,"position":[0,0.3,0],"color":"#b83b30","rotation":[0,0,90]},
+    {"name":"flap","shape":"box","size":[0.3,0.1,0.02],"position":[0,0.255,0.038],"color":"#b83b30"},
+    {"name":"flap strip","shape":"box","size":[0.18,0.024,0.014],"position":[0,0.22,0.05],"color":"#2a2e36"},
+    {"name":"flame","shape":"extrude","points":[[0,-0.07],[0.042,-0.056],[0.056,-0.021],[0.049,0.021],[0.0364,0.0476],[0.0308,0.084],[0.0126,0.042],[0,0.1064],[-0.0154,0.042],[-0.0308,0.07],[-0.0434,0.028],[-0.056,-0.0168],[-0.0448,-0.0532]],"depth":0.012,"position":[0,0.11,0.036],"color":"#f4f1e8","colorVariance":0},
+    {"name":"flame core","shape":"extrude","points":[[0,-0.0504],[0.028,-0.0364],[0.0336,0],[0.0182,0.028],[0.0084,0.0112],[0,0.0504],[-0.0112,0.0112],[-0.0224,0.0224],[-0.0308,-0.0112],[-0.0252,-0.0392]],"depth":0.012,"position":[0,0.102,0.042],"color":"#f0b23a","colorVariance":0}
+  ]
+}

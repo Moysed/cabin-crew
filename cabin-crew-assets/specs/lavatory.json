@@ -1,0 +1,32 @@
+{
+  "name": "Cabin Crew Lavatory",
+  "description": "The lavatory block seen from the cabin: bifold door with a handle at x 0.3, y 1.0, occupied/vacant slider above it (green = vacant), no-smoking pictogram.",
+  "tags": ["cabin-crew","aircraft","lavatory","station","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"handle","position":[0.3,1,0.413],"tags":["socket"]},{"kind":"point","name":"sign","position":[0.27,1.2,0.39],"tags":["socket"]},{"kind":"point","name":"door","position":[0.3,0,0.34],"tags":["socket"]}],
+  "parts": [
+    {"name":"block","shape":"box","size":[1.2,2,0.65],"position":[0,1,0],"color":"#dcd6c8"},
+    {"name":"cornice","shape":"box","size":[1.22,0.1,0.66],"position":[0,2.05,0],"color":"#b9b2a2"},
+    {"name":"kick strip","shape":"box","size":[1.2,0.08,0.03],"position":[0,0.04,0.315],"color":"#8d939b"},
+    {"name":"wall inset","shape":"box","size":[0.5,1.6,0.02],"position":[-0.3,1,0.325],"color":"#e9e4d8"},
+    {"name":"waste flap","shape":"box","size":[0.26,0.12,0.03],"position":[-0.3,0.92,0.337],"color":"#c8ccd2"},
+    {"name":"waste flap pull","shape":"box","size":[0.12,0.025,0.03],"position":[-0.3,0.95,0.355],"color":"#3a3f47"},
+    {"name":"door post","shape":"box","size":[0.04,1.95,0.045],"position":[0,0.975,0.33],"color":"#b9b2a2"},
+    {"name":"door post 2","shape":"box","size":[0.04,1.95,0.045],"position":[0.6,0.975,0.33],"color":"#b9b2a2"},
+    {"name":"door head","shape":"box","size":[0.64,0.05,0.045],"position":[0.3,1.95,0.33],"color":"#b9b2a2"},
+    {"name":"door leaf","shape":"box","size":[0.275,1.88,0.03],"position":[0.16,0.99,0.335],"color":"#ece6d6","rotation":[0,-4,0]},
+    {"name":"door leaf 2","shape":"box","size":[0.275,1.88,0.03],"position":[0.44,0.99,0.335],"color":"#ece6d6","rotation":[0,4,0]},
+    {"name":"fold hinge","shape":"cylinder","radius":0.016,"height":1.84,"segments":8,"position":[0.3,0.99,0.355],"color":"#c8ccd2"},
+    {"name":"handle plate","shape":"box","size":[0.13,0.22,0.02],"position":[0.3,1.02,0.365],"color":"#3a3f47"},
+    {"name":"handle","shape":"box","size":[0.11,0.045,0.045],"position":[0.3,1,0.39],"color":"#c8ccd2","colorVariance":0},
+    {"name":"slider frame","shape":"box","size":[0.13,0.055,0.025],"position":[0.3,1.2,0.37],"color":"#2a2e36"},
+    {"name":"slider vacant","shape":"box","size":[0.055,0.032,0.012],"position":[0.27,1.2,0.384],"color":"#4fb86a","material":"lav-sign","glow":0.8,"colorVariance":0},
+    {"name":"no smoking disc","shape":"cylinder","radius":0.075,"height":0.012,"segments":12,"position":[0.3,1.6,0.367],"color":"#f4f6f2","rotation":[90,0,0]},
+    {"name":"cigarette","shape":"box","size":[0.085,0.022,0.012],"position":[0.3,1.6,0.375],"color":"#8d939b","colorVariance":0},
+    {"name":"cigarette tip","shape":"box","size":[0.02,0.022,0.012],"position":[0.25,1.6,0.375],"color":"#e8674a","colorVariance":0},
+    {"name":"no smoking ring","shape":"torus","radius":0.066,"tube":0.011,"segments":12,"tubeSegments":4,"position":[0.3,1.6,0.375],"color":"#d9483b","colorVariance":0},
+    {"name":"no smoking bar","shape":"box","size":[0.13,0.018,0.012],"position":[0.3,1.6,0.383],"color":"#d9483b","rotation":[0,0,-45],"colorVariance":0}
+  ]
+}

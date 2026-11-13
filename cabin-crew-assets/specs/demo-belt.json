@@ -1,0 +1,18 @@
+{
+  "name": "Cabin Crew Demo Belt",
+  "description": "A short length of seat belt with a big lift-flap buckle, for the safety demo. Lies along X, flap up.",
+  "tags": ["cabin-crew","aircraft","demo","belt","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[-0.16,0,0],"rotation":[0,90,90]},
+  "markers": [{"kind":"point","name":"buckle","position":[0.03,0.02,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"strap","shape":"box","size":[0.17,0.02,0.055],"position":[-0.13,0,0],"color":"#8b8f96","colorVariance":0},
+    {"name":"strap 2","shape":"box","size":[0.17,0.02,0.055],"position":[0.13,0,0],"color":"#8b8f96","colorVariance":0},
+    {"name":"tongue","shape":"box","size":[0.06,0.02,0.045],"position":[-0.04,0,0],"color":"#c8ccd2","colorVariance":0},
+    {"name":"buckle","shape":"box","size":[0.11,0.04,0.08],"position":[0.03,0.006,0],"color":"#c8ccd2","colorVariance":0},
+    {"name":"lift flap","shape":"box","size":[0.085,0.02,0.066],"position":[0.03,0.032,0],"color":"#c3c8ce","rotation":[0,0,8],"colorVariance":0},
+    {"name":"flap grip","shape":"box","size":[0.022,0.022,0.068],"position":[0.066,0.042,0],"color":"#3a3f47","rotation":[0,0,8],"colorVariance":0}
+  ]
+}

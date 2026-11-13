@@ -1,0 +1,21 @@
+{
+  "name": "Cabin Crew Seatbelt Sign",
+  "description": "The hanging fasten-seatbelt sign: dark box, a lit belt-and-buckle pictogram on both faces, two hanger rods.",
+  "tags": ["cabin-crew","aircraft","sign","shell"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"hanger rod","shape":"cylinder","radius":0.011,"height":0.07,"segments":8,"position":[0.17,-0.035,0],"color":"#8d939b","mirror":true,"colorVariance":0},
+    {"name":"sign box","shape":"box","size":[0.5,0.16,0.05],"position":[0,-0.15,0],"color":"#2a2e36"},
+    {"name":"sign rim","shape":"box","size":[0.48,0.14,0.052],"position":[0,-0.15,0],"color":"#3a3f47"},
+    {"name":"belt strap left","shape":"box","size":[0.12,0.035,0.012],"position":[-0.1,-0.15,0.026],"color":"#f4f6f2","glow":1.3},
+    {"name":"belt strap right","shape":"box","size":[0.12,0.035,0.012],"position":[0.1,-0.15,0.026],"color":"#f4f6f2","glow":1.3},
+    {"name":"buckle","shape":"box","size":[0.075,0.07,0.014],"position":[0,-0.15,0.027],"color":"#f4f6f2","glow":1.3,"colorVariance":0},
+    {"name":"buckle slot","shape":"box","size":[0.042,0.024,0.012],"position":[0,-0.15,0.033],"color":"#2a2e36","colorVariance":0},
+    {"name":"belt strap left","shape":"box","size":[0.12,0.035,0.012],"position":[-0.1,-0.15,-0.026],"color":"#f4f6f2","glow":1.3},
+    {"name":"belt strap right","shape":"box","size":[0.12,0.035,0.012],"position":[0.1,-0.15,-0.026],"color":"#f4f6f2","glow":1.3},
+    {"name":"buckle","shape":"box","size":[0.075,0.07,0.014],"position":[0,-0.15,-0.027],"color":"#f4f6f2","glow":1.3,"colorVariance":0},
+    {"name":"buckle slot","shape":"box","size":[0.042,0.024,0.012],"position":[0,-0.15,-0.033],"color":"#2a2e36","colorVariance":0}
+  ]
+}

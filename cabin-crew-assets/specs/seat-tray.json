@@ -1,0 +1,12 @@
+{
+  "name": "Cabin Crew Seat Tray",
+  "description": "The tray table and its latch, drawn stowed against the seat back. Origin at its lower edge, the hinge.",
+  "tags": ["cabin-crew","aircraft","seat","tray","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.9,"metalness":0},
+  "parts": [
+    {"name":"tray table","shape":"box","size":[0.34,0.22,0.022],"position":[0,0.1089,-0.0153],"rotation":[-8,0,0],"color":"#e2e4e7"},
+    {"name":"tray latch","shape":"box","size":[0.06,0.025,0.025],"position":[0,0.2329,-0.0323],"rotation":[-8,0,0],"color":"#3a3f47","colorVariance":0}
+  ]
+}

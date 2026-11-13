@@ -1,0 +1,21 @@
+{
+  "name": "Cabin Crew Seat Back",
+  "description": "Economy seat back with headrest, cover, pocket and card, drawn upright as approved (leaning 8 deg). Origin at the recline hinge.",
+  "tags": ["cabin-crew","aircraft","seat","prop","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.9,"metalness":0},
+  "markers": [{"kind":"point","name":"tray","position":[0,0.2971,-0.1127],"tags":["socket"]}],
+  "parts": [
+    {"name":"back","shape":"box","size":[0.42,0.64,0.1],"position":[0,0.327,-0.046],"rotation":[-8,0,0],"taper":[0.94,0.85],"color":"#2f5586"},
+    {"name":"lumbar pad","shape":"box","size":[0.26,0.2,0.04],"position":[0,0.2,0.015],"rotation":[-8,0,0],"taper":[0.9,0.6],"color":"#33598c"},
+    {"name":"back bolster","shape":"box","size":[0.07,0.5,0.05],"position":[0.165,0.29,-0.01],"rotation":[-8,0,0],"color":"#33598c","mirror":true},
+    {"name":"headrest","shape":"box","size":[0.3,0.22,0.1],"position":[0,0.594,-0.058],"rotation":[-8,0,0],"taper":[0.95,0.9],"color":"#2b4d7a"},
+    {"name":"headrest wing","shape":"box","size":[0.04,0.15,0.07],"position":[0.16,0.585,-0.025],"rotation":[-8,-22,0],"color":"#33598c","mirror":true},
+    {"name":"headrest cover","shape":"box","size":[0.31,0.1,0.106],"position":[0,0.648,-0.064],"rotation":[-8,0,0],"color":"#ece6d6"},
+    {"name":"cover stripe","shape":"box","size":[0.312,0.02,0.108],"position":[0,0.589,-0.055],"rotation":[-8,0,0],"color":"#e8674a","colorVariance":0},
+    {"name":"back shell","shape":"box","size":[0.405,0.64,0.03],"position":[0,0.319,-0.1],"rotation":[-8,0,0],"color":"#b9bcc2","taper":[0.94,1]},
+    {"name":"seat pocket","shape":"box","size":[0.36,0.15,0.035],"position":[0,0.147,-0.102],"rotation":[-8,0,0],"taper":[1,1.4],"color":"#3a3f47"},
+    {"name":"safety card","shape":"box","size":[0.16,0.06,0.01],"position":[0.06,0.235,-0.11],"rotation":[-8,0,0],"color":"#f0b23a","colorVariance":0}
+  ]
+}

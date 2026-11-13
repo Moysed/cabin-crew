@@ -1,0 +1,16 @@
+{
+  "name": "Cabin Crew Handset Cradle",
+  "description": "The interphone wall plate with a hook and a small keypad.",
+  "tags": ["cabin-crew","aircraft","interphone","crew","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"handset","position":[0,0.205,0.025],"tags":["socket"]}],
+  "parts": [
+    {"name":"plate","shape":"box","size":[0.12,0.3,0.02],"position":[0,0.15,-0.02],"color":"#3a3f47"},
+    {"name":"bed","shape":"box","size":[0.08,0.19,0.012],"position":[0,0.205,-0.006],"color":"#2a2e36"},
+    {"name":"hook","shape":"box","size":[0.04,0.03,0.05],"position":[0,0.285,0],"color":"#8d939b","colorVariance":0},
+    {"name":"hook lip","shape":"box","size":[0.04,0.03,0.015],"position":[0,0.3,0.02],"color":"#8d939b","colorVariance":0},
+    {"name":"key","shape":"box","size":[0.024,0.018,0.012],"position":[-0.03,0.03,-0.006],"color":"#c8ccd2","repeat":{"count":[3,3,1],"step":[0.03,0.025,0]},"colorVariance":0}
+  ]
+}

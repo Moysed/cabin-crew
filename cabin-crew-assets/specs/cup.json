@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Cup",
+  "description": "One paper cup like the ones stacked on the cart, 9 cm tall. Origin at its base.",
+  "tags": ["cabin-crew","aircraft","cup","drink","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.045,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"fill","position":[0,0.07,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"cup","shape":"lathe","profile":[[0,0],[0.027,0],[0.036,0.09],[0.03,0.09],[0.022,0.016],[0,0.016]],"segments":10,"position":[0,0,0],"color":"#f4f1e8","colorVariance":0},
+    {"name":"cup band","shape":"cylinder","height":0.022,"segments":10,"position":[0,0.056,0],"color":"#2f5586","radiusTop":0.0356,"radiusBottom":0.0334,"colorVariance":0}
+  ]
+}

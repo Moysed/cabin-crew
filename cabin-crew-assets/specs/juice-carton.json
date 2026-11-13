@@ -1,0 +1,15 @@
+{
+  "name": "Cabin Crew Juice Carton",
+  "description": "An orange juice carton from the cart, 0.21 m tall. Origin at its base.",
+  "tags": ["cabin-crew","aircraft","carton","drink","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.09,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"pour","position":[0,0.21,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"juice carton","shape":"box","size":[0.075,0.17,0.075],"position":[0,0.085,0],"color":"#f29a3a","colorVariance":0},
+    {"name":"juice carton top","shape":"box","size":[0.075,0.04,0.075],"position":[0,0.19,0],"taper":[1,0.05],"color":"#f6b45e","colorVariance":0},
+    {"name":"juice label","shape":"box","size":[0.078,0.06,0.05],"position":[0,0.075,0],"color":"#fff3dc","colorVariance":0}
+  ]
+}

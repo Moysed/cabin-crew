@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Demo Exits",
+  "description": "An exit-green demo card with a white arrow on both faces.",
+  "tags": ["cabin-crew","aircraft","demo","card","exit","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[-0.13,0,0],"rotation":[-90,0,180]},
+  "parts": [
+    {"name":"card","shape":"box","size":[0.3,0.2,0.012],"position":[0,0,0],"color":"#2f8f52","colorVariance":0},
+    {"name":"arrow","shape":"extrude","points":[[-0.11,-0.025],[0.02,-0.025],[0.02,-0.06],[0.11,0],[0.02,0.06],[0.02,0.025],[-0.11,0.025]],"depth":0.012,"position":[0,0,0.006],"color":"#f4f6f2","colorVariance":0},
+    {"name":"arrow back","shape":"extrude","points":[[-0.11,-0.025],[0.02,-0.025],[0.02,-0.06],[0.11,0],[0.02,0.06],[0.02,0.025],[-0.11,0.025]],"depth":0.012,"position":[0,0,-0.006],"color":"#f4f6f2","rotation":[0,180,0],"colorVariance":0}
+  ]
+}

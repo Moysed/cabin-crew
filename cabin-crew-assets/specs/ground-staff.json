@@ -1,0 +1,33 @@
+{
+  "name": "Cabin Crew Ground Staff",
+  "description": "Ground staff at the door: amber hi-vis vest with two grey reflective bands, ear defenders, left arm raised in a thumbs-up.",
+  "tags": ["cabin-crew","aircraft","person","crew","standing","npc"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"head","position":[0,1.62,-0.01],"tags":["socket"]}],
+  "parts": [
+    {"name":"shoe","shape":"box","size":[0.11,0.08,0.25],"position":[0.09,0.04,0.035],"color":"#2a2e36","mirror":true,"taper":[0.92,0.8]},
+    {"name":"leg","shape":"cylinder","height":0.8235,"segments":8,"position":[0.09,0.4838,0],"color":"#3a4558","mirror":true,"radiusTop":0.08,"radiusBottom":0.06},
+    {"name":"hips","shape":"box","size":[0.32,0.175,0.22],"position":[0,0.9007,0],"color":"#3a4558"},
+    {"name":"torso","shape":"box","size":[0.31,0.4735,0.22],"position":[0,1.2147,0],"color":"#4c5a6e","taper":[1.14,0.94]},
+    {"name":"neck","shape":"cylinder","radius":0.052,"height":0.08,"segments":8,"position":[0,1.4772,-0.005],"color":"#d9a577","colorVariance":0},
+    {"name":"arm","shape":"tube","points":[[-0.2,1.4206,0],[-0.215,1.1324,0],[-0.205,0.8956,0.025]],"radius":[0.058,0.052,0.046],"segments":8,"cap":0,"color":"#4c5a6e","colorVariance":0},
+    {"name":"hand","shape":"box","size":[0.075,0.1,0.085],"position":[-0.205,0.8338,0.03],"color":"#d9a577","colorVariance":0},
+    {"name":"head","shape":"lathe","profile":[[0,0],[0.055,0],[0.098,0.042],[0.116,0.1],[0.114,0.16],[0.096,0.212],[0.058,0.243],[0,0.252]],"segments":8,"position":[0,1.4926,-0.01],"color":"#d9a577","rotation":[0,22.5,0]},
+    {"name":"eye","shape":"box","size":[0.03,0.042,0.02],"position":[0.045,1.6046,0.099],"color":"#2a2e36","mirror":true,"colorVariance":0},
+    {"name":"ear","shape":"box","size":[0.03,0.06,0.045],"position":[0.116,1.6076,-0.02],"color":"#d9a577","mirror":true,"colorVariance":0},
+    {"name":"hair cap","shape":"lathe","profile":[[0.121,0.165],[0.126,0.2],[0.108,0.236],[0.066,0.264],[0,0.274]],"segments":8,"position":[0,1.4926,-0.01],"color":"#3b2a20","rotation":[0,22.5,0]},
+    {"name":"hair nape","shape":"box","size":[0.2,0.12,0.07],"position":[0,1.6426,-0.095],"color":"#3b2a20"},
+    {"name":"sideburn","shape":"box","size":[0.03,0.07,0.07],"position":[0.112,1.6426,-0.045],"color":"#3b2a20","mirror":true,"colorVariance":0},
+    {"name":"vest","shape":"box","size":[0.33,0.4118,0.24],"position":[0,1.2353,0],"color":"#f0b23a","taper":[1.12,0.94],"colorVariance":0},
+    {"name":"vest band","shape":"box","size":[0.344,0.04,0.25],"position":[0,1.1118,0],"color":"#c8ccd2","colorVariance":0},
+    {"name":"vest band 2","shape":"box","size":[0.355,0.04,0.25],"position":[0,1.2765,0],"color":"#c8ccd2","colorVariance":0},
+    {"name":"vest shoulder","shape":"box","size":[0.07,0.03,0.2],"position":[0.11,1.4463,0],"color":"#f0b23a","mirror":true,"colorVariance":0},
+    {"name":"arm raised","shape":"tube","points":[[0.2,1.4206,0],[0.35,1.4,0.03],[0.36,1.6059,0.06]],"radius":[0.058,0.052,0.046],"segments":8,"cap":0,"color":"#4c5a6e","colorVariance":0},
+    {"name":"fist","shape":"box","size":[0.085,0.09,0.09],"position":[0.36,1.6471,0.065],"color":"#d9a577","colorVariance":0},
+    {"name":"thumb","shape":"box","size":[0.03,0.06,0.035],"position":[0.335,1.714,0.07],"color":"#d9a577","colorVariance":0},
+    {"name":"ear cup","shape":"cylinder","radius":0.05,"height":0.045,"segments":8,"position":[0.128,1.6076,-0.01],"color":"#3a3f47","mirror":true,"rotation":[0,0,90],"colorVariance":0},
+    {"name":"ear band","shape":"torus","radius":0.135,"tube":0.014,"segments":8,"tubeSegments":3,"position":[0,1.6226,-0.01],"color":"#3a3f47","arc":180}
+  ]
+}

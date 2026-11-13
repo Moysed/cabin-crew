@@ -1,0 +1,13 @@
+{
+  "name": "Cabin Crew Door Handle",
+  "description": "The big door handle bar with its red grip. Origin at the bar centre.",
+  "tags": ["cabin-crew","aircraft","door","handle","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.9,"metalness":0},
+  "markers": [{"kind":"point","name":"grab","position":[0,0,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"handle bar","shape":"cylinder","radius":0.032,"height":0.56,"segments":8,"rotation":[0,0,90],"position":[0,0,0],"color":"#c8ccd2"},
+    {"name":"handle grip","shape":"cylinder","radius":0.038,"height":0.26,"segments":8,"rotation":[0,0,90],"position":[0,0,0],"color":"#d9483b","colorVariance":0}
+  ]
+}

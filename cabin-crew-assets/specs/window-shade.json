@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Window Shade",
+  "description": "The pull-down window shade, drawn closed. Origin at its top edge; slide along -Y to close, +Y to open.",
+  "tags": ["cabin-crew","aircraft","window","shade","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"pull","position":[0,-0.32,0.03],"tags":["socket"]}],
+  "parts": [
+    {"name":"shade","shape":"box","size":[0.3,0.34,0.02],"position":[0,-0.17,0],"color":"#ece6d6"},
+    {"name":"shade pull","shape":"box","size":[0.12,0.03,0.03],"position":[0,-0.32,0.012],"color":"#b9b2a2"},
+    {"name":"shade rib","shape":"box","size":[0.3,0.02,0.025],"position":[0,-0.06,0.004],"color":"#ddd6c4","repeat":{"count":[1,2,1],"step":[0,-0.1,0]}}
+  ]
+}

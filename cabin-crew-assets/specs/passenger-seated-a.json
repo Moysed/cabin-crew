@@ -1,0 +1,26 @@
+{
+  "name": "Cabin Crew Passenger Seated A",
+  "description": "An adult passenger sitting in an economy seat, hands on the lap: short dark crop, sage top, slate trousers, light skin.",
+  "tags": ["cabin-crew","aircraft","person","passenger","seated","npc"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"lap","position":[0,0.6,0.12],"tags":["socket"]},{"kind":"point","name":"head","position":[0,1.16,-0.1],"tags":["socket"]},{"kind":"point","name":"handL","position":[0.085,0.63,0.19],"tags":["socket"]},{"kind":"point","name":"handR","position":[-0.085,0.63,0.19],"tags":["socket"]}],
+  "parts": [
+    {"name":"hips","shape":"box","size":[0.33,0.15,0.3],"position":[0,0.505,-0.07],"color":"#3f4a5a"},
+    {"name":"thigh","shape":"cylinder","height":0.4,"segments":8,"position":[0.09,0.51,0.1],"color":"#3f4a5a","mirror":true,"radiusTop":0.064,"radiusBottom":0.074,"rotation":[90,0,0]},
+    {"name":"shin","shape":"cylinder","height":0.44,"segments":8,"position":[0.09,0.3,0.29],"color":"#3f4a5a","mirror":true,"radiusTop":0.064,"radiusBottom":0.054,"rotation":[-6,0,0]},
+    {"name":"shoe","shape":"box","size":[0.11,0.075,0.2],"position":[0.09,0.04,0.34],"color":"#2a2e36","mirror":true,"taper":[0.92,0.8]},
+    {"name":"torso","shape":"box","size":[0.31,0.43,0.22],"position":[0,0.795,-0.1],"color":"#5b7f6e","rotation":[-8,0,0],"taper":[1.14,0.92]},
+    {"name":"collar","shape":"box","size":[0.15,0.04,0.14],"position":[0,1,-0.13],"color":"#5b7f6e","rotation":[-8,0,0]},
+    {"name":"neck","shape":"cylinder","radius":0.052,"height":0.1,"segments":8,"position":[0,1.03,-0.125],"color":"#f0c9a4","colorVariance":0},
+    {"name":"arm","shape":"tube","points":[[0.2,0.96,-0.14],[0.205,0.67,-0.075],[0.1,0.615,0.14]],"radius":[0.058,0.052,0.046],"segments":8,"cap":0,"color":"#5b7f6e","mirror":true,"colorVariance":0},
+    {"name":"hand","shape":"box","size":[0.08,0.05,0.1],"position":[0.085,0.605,0.19],"color":"#f0c9a4","mirror":true,"rotation":[0,12,0],"colorVariance":0},
+    {"name":"head","shape":"lathe","profile":[[0,0],[0.055,0],[0.098,0.042],[0.116,0.1],[0.114,0.16],[0.096,0.212],[0.058,0.243],[0,0.252]],"segments":8,"position":[0,1.035,-0.1],"color":"#f0c9a4","rotation":[0,22.5,0]},
+    {"name":"eye","shape":"box","size":[0.03,0.042,0.02],"position":[0.045,1.147,0.009],"color":"#2a2e36","mirror":true,"colorVariance":0},
+    {"name":"ear","shape":"box","size":[0.03,0.06,0.045],"position":[0.116,1.15,-0.11],"color":"#f0c9a4","mirror":true,"colorVariance":0},
+    {"name":"hair cap","shape":"lathe","profile":[[0.121,0.165],[0.126,0.2],[0.108,0.236],[0.066,0.264],[0,0.274]],"segments":8,"position":[0,1.035,-0.1],"color":"#3b2a20","rotation":[0,22.5,0]},
+    {"name":"hair nape","shape":"box","size":[0.2,0.12,0.07],"position":[0,1.185,-0.185],"color":"#3b2a20"},
+    {"name":"sideburn","shape":"box","size":[0.03,0.07,0.07],"position":[0.112,1.185,-0.135],"color":"#3b2a20","mirror":true,"colorVariance":0}
+  ]
+}

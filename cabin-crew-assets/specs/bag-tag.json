@@ -1,0 +1,15 @@
+{
+  "name": "Cabin Crew Bag Tag",
+  "description": "A looped amber paper bag tag with a bar code.",
+  "tags": ["cabin-crew","aircraft","tag","paper","luggage"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"loop","shape":"torus","radius":0.018,"tube":0.006,"segments":8,"tubeSegments":4,"position":[0,-0.02,0],"color":"#f0b23a","colorVariance":0,"scale":[1,1,0.7]},
+    {"name":"tag","shape":"box","size":[0.06,0.1,0.008],"position":[0,-0.09,0],"color":"#f0b23a","colorVariance":0},
+    {"name":"tag band","shape":"box","size":[0.06,0.016,0.01],"position":[0,-0.05,0],"color":"#2f5586","colorVariance":0},
+    {"name":"bar","shape":"box","size":[0.005,0.035,0.01],"position":[-0.02,-0.105,0],"color":"#2a2e36","repeat":{"count":6,"step":[0.008,0,0]},"colorVariance":0},
+    {"name":"code line","shape":"box","size":[0.04,0.008,0.01],"position":[0,-0.13,0],"color":"#2a2e36","colorVariance":0}
+  ]
+}

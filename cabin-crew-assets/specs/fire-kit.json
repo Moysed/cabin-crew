@@ -1,0 +1,27 @@
+{
+  "name": "Cabin Crew Fire Kit",
+  "description": "An open-top fire kit box: a second extinguisher (top showing), fire gloves and the folded containment bag, carry bar across.",
+  "tags": ["cabin-crew","aircraft","fire","kit","emergency","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.25,0],"rotation":[0,90,90]},
+  "markers": [{"kind":"point","name":"extinguisher","position":[-0.09,0.02,-0.035],"tags":["socket"]},{"kind":"point","name":"gloves","position":[0.06,0.17,0.02],"tags":["socket"]},{"kind":"point","name":"bag","position":[0.07,0.145,-0.02],"tags":["socket"]}],
+  "parts": [
+    {"name":"box bottom","shape":"box","size":[0.34,0.02,0.2],"position":[0,0.01,0],"color":"#4a515b"},
+    {"name":"box front","shape":"box","size":[0.34,0.14,0.02],"position":[0,0.07,0.09],"color":"#4a515b"},
+    {"name":"box back","shape":"box","size":[0.34,0.14,0.02],"position":[0,0.07,-0.09],"color":"#4a515b"},
+    {"name":"box side","shape":"box","size":[0.02,0.14,0.18],"position":[0.16,0.07,0],"color":"#4a515b","mirror":true},
+    {"name":"box band","shape":"box","size":[0.344,0.03,0.204],"position":[0,0.11,0],"color":"#d9483b","colorVariance":0},
+    {"name":"carry bar","shape":"tube","points":[[-0.16,0.14,0],[-0.128,0.25,0],[0.128,0.25,0],[0.16,0.14,0]],"radius":0.012,"segments":6,"cap":0,"color":"#c8ccd2","colorVariance":0},
+    {"name":"extinguisher","shape":"cylinder","radius":0.045,"height":0.16,"segments":10,"position":[-0.09,0.1,-0.035],"color":"#d9483b","colorVariance":0},
+    {"name":"extinguisher neck","shape":"lathe","profile":[[0.045,0],[0.034,0.022],[0.02,0.032],[0.02,0.04]],"segments":10,"position":[-0.09,0.18,-0.035],"color":"#d9483b","colorVariance":0},
+    {"name":"valve","shape":"box","size":[0.045,0.04,0.055],"position":[-0.09,0.235,-0.035],"color":"#3a3f47","colorVariance":0},
+    {"name":"extinguisher handle","shape":"box","size":[0.028,0.014,0.1],"position":[-0.09,0.258,-0.06],"color":"#2a2e36","colorVariance":0},
+    {"name":"glove","shape":"box","size":[0.07,0.035,0.12],"position":[0.03,0.155,0.03],"color":"#cdb98f","rotation":[0,20,8]},
+    {"name":"glove thumb","shape":"box","size":[0.03,0.03,0.04],"position":[0.07,0.16,0.06],"color":"#cdb98f","rotation":[0,20,8],"colorVariance":0},
+    {"name":"glove 2","shape":"box","size":[0.07,0.035,0.12],"position":[0.085,0.165,0],"color":"#cdb98f","rotation":[0,-12,-6]},
+    {"name":"glove 2 thumb","shape":"box","size":[0.03,0.03,0.04],"position":[0.12,0.17,0.035],"color":"#cdb98f","rotation":[0,-12,-6],"colorVariance":0},
+    {"name":"folded bag","shape":"box","size":[0.14,0.05,0.15],"position":[0.07,0.12,-0.02],"color":"#b83b30"}
+  ]
+}

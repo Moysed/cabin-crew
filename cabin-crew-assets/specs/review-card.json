@@ -1,0 +1,19 @@
+{
+  "name": "Cabin Crew Review Card",
+  "description": "A laminated silent-review card on a clip: amber header, printed lines.",
+  "tags": ["cabin-crew","aircraft","card","crew","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"clip","position":[0,0.205,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"card","shape":"box","size":[0.16,0.22,0.01],"position":[0,0.11,0],"color":"#f4f1e8"},
+    {"name":"header","shape":"box","size":[0.15,0.04,0.012],"position":[0,0.165,0.002],"color":"#f0b23a","colorVariance":0},
+    {"name":"line 1","shape":"box","size":[0.12,0.014,0.012],"position":[0,0.12,0.002],"color":"#3a3f47"},
+    {"name":"line 2","shape":"box","size":[0.1,0.014,0.012],"position":[-0.01,0.09,0.002],"color":"#3a3f47","colorVariance":0},
+    {"name":"line 3","shape":"box","size":[0.12,0.014,0.012],"position":[0,0.06,0.002],"color":"#3a3f47"},
+    {"name":"line 4","shape":"box","size":[0.07,0.014,0.012],"position":[-0.025,0.03,0.002],"color":"#3a3f47","colorVariance":0},
+    {"name":"clip","shape":"box","size":[0.07,0.04,0.026],"position":[0,0.205,0],"color":"#3a3f47","colorVariance":0},
+    {"name":"clip lever","shape":"box","size":[0.05,0.02,0.012],"position":[0,0.222,0.016],"color":"#8d939b","colorVariance":0}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Cabin Crew Call Light",
+  "description": "A small call-light dome that hangs under the bin. The game recolours the dome (material call-light).",
+  "tags": ["cabin-crew","aircraft","light","shell"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"mount ring","shape":"cylinder","radius":0.034,"height":0.01,"segments":8,"position":[0,-0.005,0],"color":"#c3c8ce","colorVariance":0},
+    {"name":"dome","shape":"lathe","profile":[[0,-0.034],[0.02,-0.029],[0.03,-0.017],[0.03,-0.008],[0,-0.008]],"segments":8,"position":[0,0,0],"color":"#e8eef3","material":"call-light","colorVariance":0}
+  ]
+}

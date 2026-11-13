@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Water Bottle",
+  "description": "A water bottle from the cart, 0.22 m tall. Origin at its base.",
+  "tags": ["cabin-crew","aircraft","bottle","drink","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.1,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"pour","position":[0,0.222,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"water bottle","shape":"lathe","profile":[[0,0],[0.036,0],[0.038,0.02],[0.038,0.13],[0.03,0.16],[0.015,0.185],[0.015,0.2]],"segments":8,"position":[0,0,0],"color":"#8fd0f0","colorVariance":0},
+    {"name":"water cap","shape":"cylinder","radius":0.018,"height":0.022,"segments":8,"position":[0,0.211,0],"color":"#2f6fb0","colorVariance":0}
+  ]
+}

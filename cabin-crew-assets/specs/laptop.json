@@ -1,0 +1,16 @@
+{
+  "name": "Cabin Crew Laptop",
+  "description": "An open laptop, screen lit pale blue. Hinge at the back, screen faces +Z.",
+  "tags": ["cabin-crew","aircraft","laptop","device","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.01,0],"rotation":[0,90,90]},
+  "parts": [
+    {"name":"base","shape":"box","size":[0.3,0.018,0.21],"position":[0,0.009,0],"color":"#c3c8ce"},
+    {"name":"keyboard","shape":"box","size":[0.26,0.012,0.1],"position":[0,0.016,-0.025],"color":"#3a3f47"},
+    {"name":"touchpad","shape":"box","size":[0.08,0.01,0.05],"position":[0,0.016,0.065],"color":"#8d939b","colorVariance":0},
+    {"name":"lid","shape":"box","size":[0.3,0.2,0.012],"position":[0,0.113,-0.1367],"color":"#c3c8ce","rotation":[-15,0,0]},
+    {"name":"screen","shape":"box","size":[0.27,0.17,0.006],"position":[0,0.1199,-0.1302],"color":"#9fd0f0","rotation":[-15,0,0],"glow":0.6,"colorVariance":0}
+  ]
+}

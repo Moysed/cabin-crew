@@ -1,0 +1,19 @@
+{
+  "name": "Cabin Crew Megaphone",
+  "description": "A handheld megaphone: coral body, white cone horn pointing +Z, pistol grip.",
+  "tags": ["cabin-crew","aircraft","megaphone","emergency","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.035,-0.072],"rotation":[-90,0,-90]},
+  "markers": [{"kind":"point","name":"mouth","position":[0,0.125,0.18],"tags":["socket"]}],
+  "parts": [
+    {"name":"horn","shape":"lathe","profile":[[0,0],[0.036,0],[0.042,0.05],[0.06,0.12],[0.086,0.18],[0.086,0.19],[0,0.19]],"segments":10,"position":[0,0.125,-0.02],"color":"#f2f1ec","rotation":[90,0,0]},
+    {"name":"horn mouth","shape":"cylinder","radius":0.064,"height":0.012,"segments":10,"position":[0,0.125,0.172],"color":"#3a3f47","rotation":[90,0,0]},
+    {"name":"horn rim","shape":"cylinder","radius":0.088,"height":0.02,"segments":10,"position":[0,0.125,0.16],"color":"#2f5586","rotation":[90,0,0],"colorVariance":0},
+    {"name":"body","shape":"cylinder","radius":0.048,"height":0.13,"segments":10,"position":[0,0.125,-0.085],"color":"#e8674a","rotation":[90,0,0],"colorVariance":0},
+    {"name":"back cap","shape":"cylinder","radius":0.052,"height":0.025,"segments":10,"position":[0,0.125,-0.155],"color":"#3a3f47","rotation":[90,0,0],"colorVariance":0},
+    {"name":"grip","shape":"box","size":[0.036,0.1,0.046],"position":[0,0.05,-0.07],"color":"#3a3f47","rotation":[14,0,0],"colorVariance":0},
+    {"name":"trigger","shape":"box","size":[0.016,0.035,0.022],"position":[0,0.065,-0.03],"color":"#c8ccd2","colorVariance":0}
+  ]
+}

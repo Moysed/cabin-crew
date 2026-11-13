@@ -1,0 +1,17 @@
+{
+  "name": "Cabin Crew AED",
+  "description": "An AED in an exit-green case with a heart-and-bolt pictogram and a carry handle.",
+  "tags": ["cabin-crew","aircraft","aed","medical","emergency","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.26,0],"rotation":[0,90,90]},
+  "parts": [
+    {"name":"case","shape":"box","size":[0.3,0.22,0.1],"position":[0,0.11,0],"color":"#2f8f52","taper":[0.97,0.94],"colorVariance":0.012},
+    {"name":"bumper","shape":"box","size":[0.306,0.03,0.106],"position":[0,0.015,0],"color":"#3a3f47"},
+    {"name":"heart","shape":"extrude","points":[[0,-0.0585],[0.0585,-0.0065],[0.065,0.026],[0.052,0.0494],[0.0286,0.0572],[0.0078,0.0468],[0,0.0364],[-0.0078,0.0468],[-0.0286,0.0572],[-0.052,0.0494],[-0.065,0.026],[-0.0585,-0.0065]],"depth":0.012,"position":[0,0.11,0.05],"color":"#f2f1ec","colorVariance":0},
+    {"name":"bolt","shape":"extrude","points":[[0.0104,0.0468],[-0.0234,0],[-0.0026,0],[-0.0156,-0.0468],[0.0234,0.0078],[0.0026,0.0078]],"depth":0.012,"position":[0,0.11,0.056],"color":"#2f8f52","colorVariance":0},
+    {"name":"status light","shape":"box","size":[0.02,0.02,0.012],"position":[0.11,0.19,0.05],"color":"#4fb86a","glow":1.2,"colorVariance":0},
+    {"name":"handle","shape":"tube","points":[[-0.06,0.215,0],[-0.048,0.26,0],[0.048,0.26,0],[0.06,0.215,0]],"radius":0.012,"segments":6,"cap":0,"color":"#3a3f47","colorVariance":0}
+  ]
+}

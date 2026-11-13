@@ -1,0 +1,16 @@
+{
+  "name": "Cabin Crew Galley Upper",
+  "description": "Overhead galley lockers: six compartment doors with latches under a navy header. Hangs with its bottom at 1.35 m.",
+  "tags": ["cabin-crew","aircraft","galley","station","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"carcass","shape":"box","size":[1.1,0.84,0.38],"position":[0,0.42,0.19],"color":"#c3c8ce"},
+    {"name":"header","shape":"box","size":[1.11,0.08,0.4],"position":[0,0.86,0.2],"color":"#2f5586"},
+    {"name":"header stripe","shape":"box","size":[1.112,0.02,0.402],"position":[0,0.81,0.2],"color":"#e8674a","colorVariance":0},
+    {"name":"locker door","shape":"box","size":[0.34,0.37,0.02],"position":[-0.36,0.2,0.385],"color":"#d6dade","repeat":{"count":[3,2,1],"step":[0.36,0.4,0]}},
+    {"name":"locker latch","shape":"box","size":[0.07,0.035,0.03],"position":[-0.36,0.34,0.398],"color":"#3a3f47","repeat":{"count":[3,2,1],"step":[0.36,0.4,0]},"colorVariance":0},
+    {"name":"bottom lip","shape":"box","size":[1.1,0.03,0.04],"position":[0,0.015,0.38],"color":"#8d939b"}
+  ]
+}

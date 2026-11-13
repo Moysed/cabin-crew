@@ -1,0 +1,20 @@
+{
+  "name": "Cabin Crew Seat Base",
+  "description": "Economy seat without its back: legs, pan, cushion, armrests, belt. 0.46 m wide, cushion top at 0.43 m. Faces +Z.",
+  "tags": ["cabin-crew","aircraft","seat","prop","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.9,"metalness":0},
+  "markers": [{"kind":"point","name":"back","position":[0,0.4,-0.19],"tags":["socket"]},{"kind":"point","name":"sit","position":[0,0.43,0],"tags":["socket"]},{"kind":"point","name":"belt","position":[0,0.453,0.1],"tags":["socket"]}],
+  "parts": [
+    {"name":"leg","shape":"box","size":[0.04,0.24,0.34],"position":[0.17,0.12,-0.02],"taper":[1,0.7],"color":"#3a3f47","mirror":true},
+    {"name":"crossbar","shape":"box","size":[0.38,0.04,0.05],"position":[0,0.24,-0.02],"color":"#3a3f47"},
+    {"name":"pan","shape":"box","size":[0.44,0.06,0.46],"position":[0,0.29,0],"color":"#24405f"},
+    {"name":"cushion","shape":"box","size":[0.42,0.11,0.42],"position":[0,0.375,-0.01],"taper":0.93,"color":"#2f5586"},
+    {"name":"cushion front roll","shape":"cylinder","radius":0.055,"height":0.4,"segments":8,"rotation":[0,0,90],"position":[0,0.365,0.2],"color":"#33598c"},
+    {"name":"armrest post","shape":"box","size":[0.04,0.2,0.05],"position":[0.235,0.45,-0.17],"color":"#3a3f47","mirror":true},
+    {"name":"armrest","shape":"box","size":[0.055,0.045,0.38],"position":[0.235,0.565,-0.01],"taper":[1,0.8],"color":"#4a515b","mirror":true},
+    {"name":"belt strap","shape":"box","size":[0.045,0.012,0.22],"position":[0.12,0.437,0],"rotation":[0,12,0],"color":"#8b8f96","mirror":true},
+    {"name":"belt buckle","shape":"box","size":[0.07,0.022,0.05],"position":[0,0.442,0.1],"color":"#c8ccd2","colorVariance":0}
+  ]
+}

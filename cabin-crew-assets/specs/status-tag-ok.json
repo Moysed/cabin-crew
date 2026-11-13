@@ -1,0 +1,13 @@
+{
+  "name": "Cabin Crew Status Tag OK",
+  "description": "A green tag with a white tick, hangs on a checked item.",
+  "tags": ["cabin-crew","aircraft","tag","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"tag","shape":"box","size":[0.1,0.06,0.01],"position":[0,-0.04,0],"color":"#4fb86a","colorVariance":0},
+    {"name":"loop","shape":"torus","radius":0.01,"tube":0.004,"segments":8,"tubeSegments":4,"position":[0,-0.005,0],"color":"#8d939b","rotation":[0,90,0],"colorVariance":0},
+    {"name":"tick","shape":"extrude","points":[[-0.03,0],[-0.018,0.012],[-0.006,0],[0.022,0.028],[0.034,0.016],[-0.006,-0.024]],"depth":0.012,"position":[0,-0.042,0.006],"color":"#f4f6f2","colorVariance":0}
+  ]
+}

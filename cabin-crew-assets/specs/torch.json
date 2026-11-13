@@ -1,0 +1,18 @@
+{
+  "name": "Cabin Crew Torch",
+  "description": "A chunky hand torch standing on its tail, amber lens up.",
+  "tags": ["cabin-crew","aircraft","torch","flashlight","emergency","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.08,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"beam","position":[0,0.2,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"tail cap","shape":"cylinder","radius":0.021,"height":0.02,"segments":8,"position":[0,0.01,0],"color":"#8d939b","colorVariance":0},
+    {"name":"body","shape":"cylinder","radius":0.02,"height":0.13,"segments":8,"position":[0,0.085,0],"color":"#2a2e36"},
+    {"name":"grip ring","shape":"cylinder","radius":0.022,"height":0.02,"segments":8,"position":[0,0.055,0],"color":"#3a3f47","repeat":{"count":[1,2,1],"step":[0,0.04,0]},"colorVariance":0},
+    {"name":"switch","shape":"box","size":[0.016,0.026,0.012],"position":[0,0.125,0.021],"color":"#c8ccd2","colorVariance":0},
+    {"name":"head","shape":"lathe","profile":[[0.02,0],[0.026,0.04],[0.026,0.05],[0.02,0.05]],"segments":8,"position":[0,0.148,0],"color":"#2a2e36","colorVariance":0},
+    {"name":"lens","shape":"cylinder","radius":0.022,"height":0.008,"segments":8,"position":[0,0.198,0],"color":"#f0b23a","glow":1,"colorVariance":0}
+  ]
+}

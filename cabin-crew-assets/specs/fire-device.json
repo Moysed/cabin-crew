@@ -1,0 +1,17 @@
+{
+  "name": "Cabin Crew Fire Device",
+  "description": "A power bank lying flat, scorched and glowing at one corner. 0.14 x 0.02 x 0.07.",
+  "tags": ["cabin-crew","aircraft","device","fire","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[-0.02,0.01,0],"rotation":[0,90,90]},
+  "markers": [{"kind":"point","name":"hot","position":[0.06,0.02,0.025],"tags":["socket"]}],
+  "parts": [
+    {"name":"body","shape":"box","size":[0.14,0.02,0.07],"position":[0,0.01,0],"color":"#4a515b","segments":[6,1,3],"paint":[{"color":"#2a2e36","sphere":{"center":[0.07,0.02,0.035],"radius":0.045}}]},
+    {"name":"blister","shape":"box","size":[0.05,0.008,0.04],"position":[0.048,0.02,0.016],"color":"#2a2e36","rotation":[0,12,0],"colorVariance":0},
+    {"name":"ember","shape":"box","size":[0.026,0.008,0.022],"position":[0.058,0.025,0.022],"color":"#d9483b","glow":1.6,"colorVariance":0},
+    {"name":"crack","shape":"box","size":[0.03,0.006,0.008],"position":[0.036,0.025,0.008],"color":"#f0b23a","glow":1.4,"rotation":[0,30,0],"colorVariance":0},
+    {"name":"port","shape":"box","size":[0.012,0.008,0.03],"position":[-0.068,0.01,0],"color":"#2a2e36","colorVariance":0}
+  ]
+}

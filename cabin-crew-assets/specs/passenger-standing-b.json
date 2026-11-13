@@ -1,0 +1,27 @@
+{
+  "name": "Cabin Crew Passenger Standing B",
+  "description": "An adult passenger standing in the aisle, left arm bent forward, hand empty: dusty rose top, blonde bob.",
+  "tags": ["cabin-crew","aircraft","person","passenger","standing","npc"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"hand","position":[0.165,1.16,0.25],"tags":["socket"]},{"kind":"point","name":"head","position":[0,1.58,-0.01],"tags":["socket"]}],
+  "parts": [
+    {"name":"shoe","shape":"box","size":[0.11,0.08,0.25],"position":[0.09,0.04,0.035],"color":"#2a2e36","mirror":true,"taper":[0.92,0.8]},
+    {"name":"leg","shape":"cylinder","height":0.8,"segments":8,"position":[0.09,0.47,0],"color":"#4a4f57","mirror":true,"radiusTop":0.08,"radiusBottom":0.06},
+    {"name":"hips","shape":"box","size":[0.32,0.17,0.22],"position":[0,0.875,0],"color":"#4a4f57"},
+    {"name":"torso","shape":"box","size":[0.31,0.46,0.22],"position":[0,1.18,0],"color":"#9a6f6a","taper":[1.14,0.94]},
+    {"name":"collar","shape":"box","size":[0.15,0.04,0.14],"position":[0,1.41,0],"color":"#9a6f6a"},
+    {"name":"neck","shape":"cylinder","radius":0.052,"height":0.08,"segments":8,"position":[0,1.435,-0.005],"color":"#f0c9a4","colorVariance":0},
+    {"name":"arm","shape":"tube","points":[[-0.2,1.38,0],[-0.215,1.1,0],[-0.205,0.87,0.025]],"radius":[0.058,0.052,0.046],"segments":8,"cap":0,"color":"#9a6f6a","colorVariance":0},
+    {"name":"hand","shape":"box","size":[0.075,0.1,0.085],"position":[-0.205,0.81,0.03],"color":"#f0c9a4","colorVariance":0},
+    {"name":"head","shape":"lathe","profile":[[0,0],[0.055,0],[0.098,0.042],[0.116,0.1],[0.114,0.16],[0.096,0.212],[0.058,0.243],[0,0.252]],"segments":8,"position":[0,1.45,-0.01],"color":"#f0c9a4","rotation":[0,22.5,0]},
+    {"name":"eye","shape":"box","size":[0.03,0.042,0.02],"position":[0.045,1.562,0.099],"color":"#2a2e36","mirror":true,"colorVariance":0},
+    {"name":"ear","shape":"box","size":[0.03,0.06,0.045],"position":[0.116,1.565,-0.02],"color":"#f0c9a4","mirror":true,"colorVariance":0},
+    {"name":"hair cap","shape":"lathe","profile":[[0.121,0.165],[0.126,0.2],[0.108,0.236],[0.066,0.264],[0,0.274]],"segments":8,"position":[0,1.45,-0.01],"color":"#cfa863","rotation":[0,22.5,0]},
+    {"name":"hair back","shape":"box","size":[0.25,0.21,0.1],"position":[0,1.57,-0.08],"color":"#cfa863","taper":[1.02,1]},
+    {"name":"hair side","shape":"box","size":[0.04,0.17,0.17],"position":[0.118,1.57,-0.02],"color":"#cfa863","mirror":true,"taper":[1,0.85]},
+    {"name":"arm bent","shape":"tube","points":[[0.2,1.38,0],[0.215,1.1,-0.01],[0.17,1.15,0.2]],"radius":[0.058,0.052,0.046],"segments":8,"cap":0,"color":"#9a6f6a","colorVariance":0},
+    {"name":"hand bent","shape":"box","size":[0.075,0.085,0.1],"position":[0.165,1.16,0.25],"color":"#f0c9a4","rotation":[0,-10,0],"colorVariance":0}
+  ]
+}

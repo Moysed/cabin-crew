@@ -1,0 +1,24 @@
+{
+  "name": "Cabin Crew Ice Bucket",
+  "description": "A steel ice bucket with ice cubes and tongs. 0.18 m across.",
+  "tags": ["cabin-crew","aircraft","galley","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0.095,0.125,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"scoop","position":[0,0.16,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"bucket","shape":"lathe","profile":[[0,0],[0.062,0],[0.066,0.012],[0.082,0.15],[0.074,0.15],[0,0.14]],"segments":10,"position":[0,0,0],"color":"#c8ccd2"},
+    {"name":"rim","shape":"torus","radius":0.082,"tube":0.009,"segments":10,"tubeSegments":4,"position":[0,0.15,0],"color":"#c3c8ce","rotation":[90,0,0]},
+    {"name":"ear","shape":"box","size":[0.03,0.03,0.05],"position":[0.087,0.125,0],"color":"#8d939b","mirror":true,"colorVariance":0},
+    {"name":"ice 1","shape":"box","size":[0.036,0.034,0.036],"position":[0.03,0.155,0.02],"color":"#d6ecfa","rotation":[10,20,6.6667],"colorVariance":0},
+    {"name":"ice 2","shape":"box","size":[0.036,0.034,0.036],"position":[-0.025,0.16,0.03],"color":"#d6ecfa","rotation":[-7.5,-15,-5],"colorVariance":0},
+    {"name":"ice 3","shape":"box","size":[0.036,0.034,0.036],"position":[0,0.158,-0.035],"color":"#d6ecfa","rotation":[17.5,35,11.6667],"colorVariance":0},
+    {"name":"ice 4","shape":"box","size":[0.036,0.034,0.036],"position":[-0.04,0.152,-0.02],"color":"#d6ecfa","rotation":[5,10,3.3333],"colorVariance":0},
+    {"name":"ice 5","shape":"box","size":[0.036,0.034,0.036],"position":[0.04,0.15,-0.035],"color":"#d6ecfa","rotation":[-15,-30,-10],"colorVariance":0},
+    {"name":"ice 6","shape":"box","size":[0.036,0.034,0.036],"position":[0,0.178,0],"color":"#d6ecfa","rotation":[22.5,45,15],"colorVariance":0},
+    {"name":"tong arm","shape":"box","size":[0.022,0.12,0.014],"position":[0.04,0.175,0.012],"color":"#c3c8ce","rotation":[0,0,-28]},
+    {"name":"tong arm 2","shape":"box","size":[0.022,0.12,0.014],"position":[0.052,0.17,-0.012],"color":"#c3c8ce","rotation":[0,0,-36]},
+    {"name":"tong hinge","shape":"box","size":[0.03,0.026,0.042],"position":[0.075,0.222,0],"color":"#3a3f47","rotation":[0,0,-32],"colorVariance":0}
+  ]
+}

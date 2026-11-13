@@ -1,0 +1,18 @@
+{
+  "name": "Cabin Crew Handset",
+  "description": "The interphone handset, ear piece up, cups facing +Z.",
+  "tags": ["cabin-crew","aircraft","interphone","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0,-0.01],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"ear","position":[0,0.083,0.03],"tags":["socket"]},{"kind":"point","name":"mouth","position":[0,-0.083,0.03],"tags":["socket"]}],
+  "parts": [
+    {"name":"handle","shape":"box","size":[0.04,0.15,0.03],"position":[0,0,-0.01],"color":"#3a3f47"},
+    {"name":"ear piece","shape":"box","size":[0.06,0.055,0.04],"position":[0,0.083,0.005],"color":"#3a3f47","taper":[1,0.85],"colorVariance":0},
+    {"name":"mouth piece","shape":"box","size":[0.06,0.055,0.04],"position":[0,-0.083,0.005],"color":"#3a3f47","taper":[1,0.85],"rotation":[180,0,0],"colorVariance":0},
+    {"name":"ear grille","shape":"box","size":[0.036,0.03,0.012],"position":[0,0.083,0.024],"color":"#2a2e36","colorVariance":0},
+    {"name":"mouth grille","shape":"box","size":[0.036,0.03,0.012],"position":[0,-0.083,0.024],"color":"#2a2e36","colorVariance":0},
+    {"name":"talk button","shape":"box","size":[0.025,0.035,0.012],"position":[0,0,0.008],"color":"#c8ccd2","colorVariance":0}
+  ]
+}
