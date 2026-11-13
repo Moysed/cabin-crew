@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addOutline } from './toon.js';
+import { PAX_POSE, addPaxAttributes, paxify } from './pax-life.js';
 
 /**
  * Materials shared by every model. shell: walls, floor and ceiling (see-through in MR, so not shared with the rest).
@@ -96,7 +97,10 @@ export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
     const m = manifest.models[id];
     if (!m) throw new Error(`${id} is not in the manifest`);
     const gltf = await loader.loadAsync(base + m.file);
-    baked.set(id, bake(gltf.scene));
+    const b = bake(gltf.scene);
+    // a passenger: the shader breathes, blinks and turns their head (pax-life.js)
+    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip });
+    baked.set(id, b);
   }));
   return createLib(baked, manifest);
 }
@@ -108,7 +112,24 @@ export function matrixAt(x, y, z, yaw = 0, pitch = 0, scale = 1, out = new THREE
   return out.compose(_v.set(x, y, z), _q, _s.set(scale, scale, scale));
 }
 
+/** The passenger copies of the shared materials (and of the outlines, which must move the same way). */
+function makePaxMaterials() {
+  if (MAT.pax?.userData.from === MAT.base) return;
+  MAT.pax = paxify(MAT.base);
+  MAT.pax.userData.from = MAT.base;
+  if (MAT.outline) {
+    const st = MAT.outline.userData.styles;
+    const styles = { plain: paxify(st.plain), glow: paxify(st.glow), hover: paxify(st.hover) };
+    for (const m of Object.values(styles)) m.userData.styles = styles;
+    MAT.paxOutline = styles.plain;
+  } else MAT.paxOutline = null;
+}
+/** The outline that goes with a material (none for the shell or a material of its own kind). */
+const outlineFor = (mat) => (mat.userData.pax ? MAT.paxOutline : mat === MAT.base || mat.userData.ownOf === MAT.base ? MAT.outline : null);
+
 export function createLib(baked, manifest) {
+  makePaxMaterials();
+  const isPax = (id) => !!baked.get(id)?.base?.userData.pax;
   const info = (id) => manifest.models[id];
   const geo = (id, part = 'base') => baked.get(id)?.[part] ?? null;
   const centres = new Map(); // id -> Vector3 (bounding-box middle in the model frame)
@@ -137,12 +158,15 @@ export function createLib(baked, manifest) {
       const b = baked.get(id);
       if (!b) throw new Error(`model ${id} not loaded`);
       const g = (part, gg) => (cen ? geoC(id, part, gg) : gg);
-      const mesh = new THREE.Mesh(b.base ? g('base', b.base) : new THREE.BufferGeometry(), own ? MAT.base.clone() : MAT.base);
+      const pax = isPax(id);
+      const mat = pax ? (own ? paxify(MAT.base, { shareColor: false }) : MAT.pax) : own ? MAT.base.clone() : MAT.base;
+      if (own) mat.userData.ownOf = MAT.base;
+      const mesh = new THREE.Mesh(b.base ? g('base', b.base) : new THREE.BufferGeometry(), mat);
       mesh.name = id;
       mesh.userData.model = id;
       if (cen) mesh.userData.centre = centre(id).clone();
       if (b.glow) { const gm = new THREE.Mesh(g('glow', b.glow), glowMat); gm.name = `${id}:glow`; mesh.add(gm); mesh.userData.glow = gm; }
-      addOutline(mesh, MAT.outline);
+      addOutline(mesh, outlineFor(mat));
       mesh.userData.named = {};
       for (const [name, n] of Object.entries(b.named)) {
         const nm = new THREE.Mesh(g(name, n.geo), new THREE.MeshBasicMaterial({ color: n.color, toneMapped: false }));
@@ -167,12 +191,12 @@ export function createLib(baked, manifest) {
     instanced(id, count, { part = 'base', material } = {}) {
       const g = geo(id, part);
       if (!g) return null;
-      const im = new THREE.InstancedMesh(g, material ?? (part === 'glow' ? MAT.glow : MAT.base), count);
+      const im = new THREE.InstancedMesh(g, material ?? (part === 'glow' ? MAT.glow : isPax(id) ? MAT.pax : MAT.base), count);
       im.name = `${id}:${part}*${count}`;
       im.frustumCulled = false; // instances move (doors, shades): no stale bounds
       const zero = new THREE.Matrix4().makeScale(0, 0, 0);
       for (let i = 0; i < count; i++) im.setMatrixAt(i, zero);
-      if (im.material === MAT.base) addOutline(im, MAT.outline);
+      if (part === 'base') addOutline(im, outlineFor(im.material));
       return im;
     },
 
@@ -188,7 +212,7 @@ export function createLib(baked, manifest) {
           if (!b) throw new Error(`model ${id} not loaded`);
           const flip = matrix.determinant() < 0;
           // (a model's outline normals are not turned by applyMatrix4: the merged mesh gets its own in build())
-          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); c.deleteAttribute('olNormal'); return flip ? flipWinding(c) : c; };
+          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); for (const a of ['olNormal', 'paxW', 'paxP']) c.deleteAttribute(a); return flip ? flipWinding(c) : c; };
           if (b.base) base.push(tf(b.base));
           if (b.glow) glow.push(tf(b.glow));
           const out = {};

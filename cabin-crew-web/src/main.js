@@ -9,6 +9,7 @@ import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
 import { loadModels, MAT } from './cabin/models.js';
 import { applyToon } from './cabin/toon.js';
+import { updatePaxLife } from './cabin/pax-life.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { STATION, fireAt } from './cabin/layout.js';
@@ -297,6 +298,7 @@ const NAME = {
 
 // ------------------------------------------------------------------ frame loop
 const timer = new THREE.Timer();
+const eyesAt = new THREE.Vector3();
 let hudT = 0;
 renderer.setAnimationLoop((now) => {
   timer.update(now);
@@ -324,6 +326,7 @@ renderer.setAnimationLoop((now) => {
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
   view.update(dt, time);
+  updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt); // passengers breathe, blink, look at me
 
   const aimed = interact.hoveredBy('pc');
   const it = aimed && cabin.items.get(aimed);
