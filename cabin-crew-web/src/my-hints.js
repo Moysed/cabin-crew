@@ -14,6 +14,9 @@ export function mySeat(snap, myId) {
 /** The "mine" rule of PROTOCOL.md section 4. */
 export function isMine(h, seat) {
   if (!seat) return false;
+  // quiet: the Captain has only told the Purser it is coming. The rest of the crew see nothing on their own
+  // screens until it begins. They can still do the step, when the Purser tells them out loud.
+  if (h.quiet && seat.role !== 'purser') return false;
   const st = seat.station;
   if (h.by === 'any') return !(h.taken ?? []).includes(st);
   if (h.by === 'owner') return h.owner === st;

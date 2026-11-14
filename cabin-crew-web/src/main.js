@@ -246,6 +246,11 @@ client.on('events', (events) => {
   const me = interact.seat?.station;
   for (const e of events) {
     if (e.type === 'phase') hud.phaseCard(L(PHASES.find((p) => p.id === e.id)?.title) || e.id);
+    if (e.type === 'warn' && e.run === 'turbulence' && interact.seat?.role === 'purser') { // the Captain calls the Purser, and nobody else
+      const msg = `${t('captainCalls')}: ${t('captain_turbulence_soon').replace('{n}', Math.round(e.opensAt - e.t))}`;
+      hud.toast(msg, 'warn');
+      mrHud.toast(msg, 'warn');
+    }
     if (e.type === 'open') {
       const run = client.state?.flight?.runs?.find((r) => r.key === e.run);
       if (run) hud.toast(L(run.title), 'info');

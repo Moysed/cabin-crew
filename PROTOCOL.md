@@ -65,7 +65,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
     phase: { id, title:{en,th}, endsAt }, // endsAt in flight seconds
     criticals,                            // count so far
     runs:  [{ key, id, title:{en,th}, closesAt, steps:[{ key, status, flags, by }] }],   // open procedures only
-    hints: [{ run, key, action, target, by, owner, not, group, taken, score, deadline, optional, text:{en,th} }],
+    hints: [{ run, key, action, target, by, owner, not, group, taken, score, quiet, deadline, optional, text:{en,th} }],
     world: {
       doors:     { L1:{ armed, open, slide }, ... },
       equipment: { 'L1:extinguisher':{ checked, defect, reported }, ... },   // defect: null | 'missing' | 'expired' | 'seal_broken', known once checked
@@ -80,7 +80,8 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
       },
       service:    null | { orders:[{ seat, drink, served }], stowed, over },   // drink: 'water' | 'juice' | 'coffee'
       calls:      [{ run, seat, need, state }],           // need: null until answered, then 'water' | 'blanket' | 'sickbag'; state: 'ringing' | 'answered' | 'done'
-      turbulence: null | { unbelted:[{ seat, fastened }], cartBraked },
+      turbulence: null | { soon, unbelted:[{ seat, fastened }], cartBraked },   // soon: the Captain has warned of it and it has not begun. Nothing shakes, the signs are dark, but belts can be fastened and the cart braked
+      captain:    null | { id, at, until },               // what the Captain told the Purser on the interphone, while it matters. id: 'turbulence_soon'; until: the flight second it begins. Show it to the Purser only
       cart:       { holder, x, z },   // holder: the station pushing it, or null. While held, draw it 0.8 m in front of that player (x and z are then the last parking spot). A holder who leaves drops it back there.
     },
   },
@@ -90,6 +91,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
     crew: [{ station, player, name, did, late, slips, cared,   // one per real player: steps done, done late, mistakes, passengers looked after
              award:{ id, title:{en,th}, line:{en,th} }, also:[{en,th}] }],   // one award each, and up to two more they earned
     helpers,                              // steps the helper crew did
+    warning: undefined | { lead, total, ahead },   // the Captain's warning: seconds ahead, the steps it was about, and how many were done before it began
     peak: null | { runs:[{ key, id, title:{en,th} }], total, ok },   // more than one player: what was open while the fire burned, and how many of its steps were done in time
   },
   debrief: null | [{ key, t, procedure:{en,th}, what:{en,th}, status, why:{en,th}, critical, by }],   // by: the station that made the slip, or null (a step nobody did)
@@ -97,10 +99,12 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 ```
 
 - **Crew size.** The flight is laid out when it starts, from the seed and the number of real players (`load`). One player: the fire, the turbulence and the call bells come one at a time, as before. Two: one more call bell rings while the fire burns. Three: two more call bells, and the turbulence comes during the fire. Four: three more call bells, and the turbulence comes sooner. The table is `PEAK` in `cabin-crew-core/src/flight.js`. A player who joins or leaves after the start changes nothing.
+- **The Captain's warning.** 30 s before turbulence the Captain calls the Purser (`warn` event, `world.captain`, quiet hints). The turbulence steps can be done from then on and their clocks only start when it begins, so a crew that hears about it is ready before the first bump. Turbulence now lasts its full 50 s even when every step is done. If nothing was done ahead, the debrief gets a row (`turbulence/warning`).
 - **Awards** are picked in `cabin-crew-core/src/awards.js` from a tally the room keeps per station. Every real player gets one, no two players the same one unless nothing else fits.
 
 - **`hints`** are the steps that can be done right now. They drive the checklist on screen, which objects glow, and what the handset offers. A hint is **mine** when:
   `by` is `'any'` and my station is not in `taken`; or `by` is `'owner'` and `owner` is my station; or `by` is `'self'` and `target` is my station; or `by` is `{ notActorOf }` and my station is not in `not`; or `by` equals my role.
+- A **quiet** hint belongs to something that has not begun: the Captain has warned the Purser, and nobody else. It is mine only if I am the Purser. Every other screen must show nothing of it (no checklist line, no glow, no count), but the room accepts the step from anyone: the Purser tells the crew out loud, and whoever hears can do it. Helper crew wait for it to begin.
 - Crew ids are station names (`L1`, `R1`, `L2`, `R2`).
 - `world` is what the cabin looks like. Draw from it every time; never keep your own copy of whether a door is armed.
 
@@ -114,6 +118,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 | `started` | `seed` | flight begins |
 | `phase` | `id`, `t` | new flight phase: chime, title card |
 | `cart` | `do` (`take` or `park`), `crew`, `player` | someone took or parked the drinks cart |
+| `warn` | `run`, `id`, `t`, `opensAt` | the Captain calls the Purser: this procedure opens at `opensAt` (30 s ahead for turbulence). Tell the Purser only |
 | `open` / `close` | `run`, `id`, `complete` | a procedure starts or ends |
 | `did` | `kind`, `id`, `target`, `crew`, `player` (null = helper or ground), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |
 | `helper` | `crew`, `action`, `target` | a helper crew member starts walking to do a step (3 s before their `did`) |

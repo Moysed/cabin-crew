@@ -41,7 +41,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     // the words follow the moment and what I know of this passenger (the room only needs to know which of the four)
     const paxSeat = calls?.talk, tw = world()?.talk;
     const phase = snap?.flight?.phase?.id;
-    const bumpy = !!world()?.turbulence;
+    const bumpy = !!world()?.turbulence && !world().turbulence.soon;
     const known = (tw?.known ?? []).find((k) => k.seat === paxSeat && !k.solved);
     const words = {
       greet: bumpy ? 'q_greet_bumpy' : phase === 'boarding' || phase === 'doors' ? 'q_greet_boarding' : phase === 'landing' ? 'q_greet_landing' : 'q_greet',

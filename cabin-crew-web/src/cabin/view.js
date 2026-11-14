@@ -191,7 +191,9 @@ export function createView(cabin) {
       // passengers (the one beside the fire is drawn by syncFire until they are moved)
       people.apply(snap, { hideSeat: world?.fire && cabin.items.has('fire:passenger') ? fireNeighbour(world.fire.seat) : null });
       // turbulence: the signs, the cart brake
-      const turb = world?.turbulence ?? null;
+      // (soon: the Captain has warned the Purser and nothing shakes yet. The signs stay dark and the brake pedal
+      // gives nothing away, but a brake someone already put on shows.)
+      const now = world?.turbulence ?? null, turb = now && !now.soon ? now : null;
       if (cabin.models) cabin.models.setSigns(!!turb);
       else for (const sg of cabin.signs) {
         sg.plane.draw(turb ? 'on' : 'off', (ctx, px) => {
@@ -200,7 +202,7 @@ export function createView(cabin) {
           text(ctx, t('seatbelt'), sg.plane.canvas.width / 2, sg.plane.canvas.height / 2, { size: px(0.065), color: turb ? '#241c0b' : '#9aa1a8', max: px(0.58) });
         });
       }
-      cabin.cart.brake.material.color.set(turb ? (turb.cartBraked ? PALETTE.red : PALETTE.amber) : '#3a434c');
+      cabin.cart.brake.material.color.set(now?.cartBraked ? PALETTE.red : turb ? PALETTE.amber : '#3a434c');
     },
 
     /** Put the cart where interact.js says it is (local: the one I push). */
@@ -217,7 +219,7 @@ export function createView(cabin) {
     markUpset(target) { people.markUpset(target); },
     people: () => people.info(),
     speakers: () => people.speakers(),
-    get turbulence() { return !!world?.turbulence; },
+    get turbulence() { return !!world?.turbulence && !world.turbulence.soon; },
 
     /** Every frame: ease the moving parts toward what the world says. */
     update(dt, time) {
@@ -237,7 +239,7 @@ export function createView(cabin) {
       }
       if (moved) { cabin.root.updateMatrixWorld(true); refreshPositions(cabin.items); }
       people.update(dt, time);
-      if (world?.turbulence) { // a gentle sway of the hanging signs (MR never moves the camera: these do it)
+      if (world?.turbulence && !world.turbulence.soon) { // a gentle sway of the hanging signs (MR never moves the camera: these do it)
         for (const [i, sg] of cabin.signs.entries()) sg.pivot.rotation.x = Math.sin(time * 1.9 + i) * 0.12 + Math.sin(time * 4.7) * 0.04;
       } else for (const sg of cabin.signs) sg.pivot.rotation.x = 0;
       if (fire?.flame.visible) {

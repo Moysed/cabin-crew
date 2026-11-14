@@ -43,7 +43,13 @@ export function createMrHud({ scene, client }) {
       const f = s.flight, now = flightNow(s, client.now());
       out.push({ text: `${L(f.phase?.title)}  ${f.phase ? clock(f.phase.endsAt - now) : ''}`, color: AMBER, size: 34 });
       out.push({ text: me ? `${t('mySeat')} ${me.station}` : t('noSeat'), size: 22, color: DIM });
-      const mine = myHints(s, me).slice(0, 4);
+      // the Captain on the interphone: on the Purser's boards only. The Purser tells the crew out loud.
+      const cap = me?.role === 'purser' ? f.world?.captain : null;
+      if (cap) {
+        out.push({ text: cut(`${t('captainCalls')}: ${t(`captain_${cap.id}`).replace('{n}', Math.max(0, Math.ceil(cap.until - now)))}`, 60), size: 24, color: AMBER });
+        out.push({ text: cut(t('captainTell'), 70), size: 18, color: DIM });
+      }
+      const mine = myHints(s, me).slice(0, cap ? 3 : 4);
       if (!mine.length) out.push({ text: t('nothing'), size: 22, color: DIM });
       for (const h of mine) {
         const left = h.deadline != null ? h.deadline - now : null;

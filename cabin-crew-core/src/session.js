@@ -168,7 +168,8 @@ export class CrewSession {
         const item = typeof msg.item === 'string' && msg.item.length <= 16 ? msg.item : null;
         // the child of the exit row, once the crew know (the screens draw a child from then on)
         const kid = this.world.boarding.exitRow.some((e) => e.seat === msg.seat && e.unfit === 'child');
-        const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: !!this.world.turbulence, item, kid });
+        const bumpy = !!this.world.turbulence && !this.world.turbulence.soon;
+        const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: bumpy, item, kid });
         const t = this.flight.t;
         const tw = this.world.talk;
         tw.bubbles = tw.bubbles.filter((b) => b.seat !== msg.seat);
@@ -243,7 +244,8 @@ export class CrewSession {
       },
       service: null,
       calls: [],
-      turbulence: null,
+      turbulence: null, // { soon, unbelted, cartBraked }: soon = the Captain has warned of it and it has not begun
+      captain: null, // what the Captain last told the Purser on the interphone, while it matters: { id, at, until }
       cart: { holder: null, x: CART_HOME.x, z: CART_HOME.z },
       talk: { bubbles: [], known: [], told: [] }, // answers over heads, the problems crew have found, who has begun their story (talk.js)
     };
@@ -273,6 +275,11 @@ export class CrewSession {
         if (e.id === 'doors') for (const d of Object.values(this.world.doors)) d.open = false; // the gate agent shuts the door
         if (e.id === 'debrief') return this.#finish();
       }
+      if (e.type === 'warn' && e.run === 'turbulence') {
+        const fw = this.flight.world;
+        this.world.turbulence = { soon: true, unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false };
+        this.world.captain = { id: 'turbulence_soon', at: e.t, until: e.opensAt };
+      }
       if (e.type === 'open') {
         const set = e.run === 'secure_takeoff' ? this.flight.world.secureTakeoff : e.run === 'secure_landing' ? this.flight.world.secureLanding : null;
         if (set) this.world.secure = { run: e.run, galley: false, lav: false, faults: set.faults.map((f) => ({ ...f, fixed: false })) };
@@ -284,7 +291,11 @@ export class CrewSession {
         if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
         if (e.run === 'cart_service') this.world.service = { orders: fw.service.orders.map((o) => ({ ...o, served: false })), stowed: false, over: false };
         if (e.run.startsWith('call_')) this.world.calls.push({ run: e.run, seat: fw.calls[Number(e.run.slice(5)) - 1].seat, need: null, state: 'ringing' });
-        if (e.run === 'turbulence') this.world.turbulence = { unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false };
+        if (e.run === 'turbulence') {
+          // what the crew got ready after the Captain's warning stays as it is
+          this.world.turbulence = { unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false, ...this.world.turbulence, soon: false };
+          this.world.captain = null;
+        }
       }
       if (e.type === 'close') {
         const b = this.world.boarding;
@@ -292,7 +303,7 @@ export class CrewSession {
         if (e.run === 'giant_bag' && b.bag && b.bag.state !== 'gone') b.bag.state = 'left'; // still in the cabin when the door shut
         if (e.run === 'cart_service' && this.world.service) this.world.service.over = true;
         if (e.run.startsWith('call_')) this.world.calls = this.world.calls.filter((c) => c.run !== e.run);
-        if (e.run === 'turbulence') this.world.turbulence = null;
+        if (e.run === 'turbulence') { this.world.turbulence = null; this.world.captain = null; }
         if (e.run.startsWith('secure_') && this.world.secure?.run === e.run) this.world.secure = null;
         if (e.run === 'battery_fire' && this.world.fire && this.world.fire.state !== 'bagged') this.world.fire.state = 'left';
       }
@@ -310,6 +321,15 @@ export class CrewSession {
       this.result.scores.passengers = p == null ? care.care : 0.75 * p + 0.25 * care.care;
       this.result.scores.care = care.care;
       this.rows.push(...care.rows);
+    }
+    // the Captain's warning: did it reach the crew? (only the Purser was told)
+    const warn = this.flight.warning();
+    if (warn) {
+      const real = STATIONS.map((s) => s.station).filter((st) => this.tally[st].player != null);
+      this.tally.L1.relayed = warn.by.filter((st) => st !== 'L1' && real.includes(st)).length;
+      this.tally.L1.kept = real.length > 1 && warn.ahead === 0 ? 1 : 0;
+      this.result.warning = { lead: warn.lead, total: warn.total, ahead: warn.ahead };
+      if (warn.ahead === 0) this.rows.push(warn.row);
     }
     // who did what, one award each, and how the team did when everything came at once
     const report = crewReport(STATIONS.map((s) => ({ station: s.station, ...this.tally[s.station] })));
@@ -453,7 +473,8 @@ export class CrewSession {
     const hints = this.flight.hints();
     const live = new Set(hints.map((h) => `${h.run}/${h.key}`));
     for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
-    for (const h of hints) if (!this.seen.has(`${h.run}/${h.key}`)) this.seen.set(`${h.run}/${h.key}`, t);
+    // (a step the Captain only warned the Purser about: the helpers have not heard, their wait starts when it begins)
+    for (const h of hints) if (!h.quiet && !this.seen.has(`${h.run}/${h.key}`)) this.seen.set(`${h.run}/${h.key}`, t);
 
     // helpers finish what they started
     for (const [station, n] of Object.entries(this.npc)) {
@@ -467,7 +488,7 @@ export class CrewSession {
     const claimed = new Set(Object.values(this.npc).map((n) => n.todo?.key).filter(Boolean));
     for (const h of this.flight.hints()) {
       const key = `${h.run}/${h.key}`;
-      if (claimed.has(key) || h.unwise) continue; // (helpers do not serve coffee in turbulence)
+      if (claimed.has(key) || h.unwise || h.quiet) continue; // (helpers do not serve coffee in turbulence)
       const waited = t - (this.seen.get(key) ?? t);
       if (h.by === 'ground') {
         if (waited >= NPC.groundDelay) this.#do(GROUND, h.action, h.target, null);
@@ -525,7 +546,7 @@ export class CrewSession {
         })),
         hints: this.phase === 'flight' ? f.hints().map((h) => ({
           run: h.run, key: h.key, action: h.action, target: h.target, by: h.by, owner: h.owner, not: h.not,
-          group: h.group, taken: h.taken, score: h.score,
+          group: h.group, taken: h.taken, score: h.score, quiet: !!h.quiet,
           deadline: h.deadline, optional: h.optional, text: h.text,
         })) : [],
         world: structuredClone(this.world), // a copy: a screen must never hold the room's own object

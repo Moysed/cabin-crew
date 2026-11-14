@@ -60,17 +60,23 @@ export function createHud({ client, onCall, onCloseCalls }) {
     const f = s.flight, me = mySeat(s, client.id);
     const now = flightNow(s, client.now());
     const mine = myHints(s, me);
-    const others = (f.hints?.length ?? 0) - mine.length;
+    const purser = me?.role === 'purser';
+    // (steps the Captain has only warned the Purser about are not counted on anyone else's screen)
+    const others = (f.hints ?? []).filter((h) => purser || !h.quiet).length - mine.length;
     const items = mine.map((h) => {
       const left = h.deadline != null ? h.deadline - now : null;
       const when = left == null ? (h.optional ? `<span class="dim">${t('optional')}</span>` : '')
         : left < 0 ? `<span class="bad">${t('late')}</span>` : `<span class="${left < 10 ? 'warnc' : 'dim'}">${secs(left)}</span>`;
-      return `<li><span>${esc(L(h.text))}</span>${when}</li>`;
+      return `<li class="${h.quiet ? 'quiet' : ''}"><span>${h.quiet ? `<i class="tag">${t('quietTag')}</i>` : ''}${esc(L(h.text))}</span>${when}</li>`;
     }).join('');
+    // the Captain on the interphone: only the Purser hears it, and has to tell the crew out loud
+    const cap = purser ? f.world?.captain : null;
+    const call = cap ? `<div class="captain" data-captain="${esc(cap.id)}"><b>${t('captainCalls')}</b><div>${t(`captain_${cap.id}`).replace('{n}', Math.max(0, Math.ceil(cap.until - now)))}</div><div class="tell">${t('captainTell')}</div></div>` : '';
     els.flight.innerHTML = `
       <div class="phase"><b>${esc(L(f.phase?.title))}</b><span class="time" id="phase-left">${f.phase ? clock(f.phase.endsAt - now) : ''}</span></div>
       <div class="me">${me ? `${t('mySeat')} <b>${me.station}</b> ${esc(L(s.seats.find((x) => x.station === me.station)?.name))}` : t('noSeat')}
         ${f.criticals ? ` <span class="bad">${f.criticals} ${t('criticals')}</span>` : ''}</div>
+      ${call}
       <h2>${t('todo')}</h2>
       ${items ? `<ul class="todo">${items}</ul>` : `<p class="dim">${t('nothing')}</p>`}
       ${others > 0 ? `<p class="dim small">${others} ${t('others')}</p>` : ''}`;
@@ -129,6 +135,7 @@ export function createHud({ client, onCall, onCloseCalls }) {
       <div class="scores">${score('safety')}${score('teamwork')}${score('passengers')}</div>
       ${cards ? `<h2>${t('crewTitle')}</h2><ul class="crew">${cards}</ul>` : ''}
       ${r.helpers ? `<p class="dim small helpers">${t('helpersDid').replace('{n}', r.helpers)}</p>` : ''}
+      ${r.warning ? `<p class="dim small warning">${t('warningLine').replace('{a}', r.warning.ahead).replace('{n}', r.warning.total)}</p>` : ''}
       ${peak}
       <h2>${t('rows')}</h2>
       ${rows.length ? `<ol class="rows">${list}</ol>` : `<p>${t('clean')}</p>`}

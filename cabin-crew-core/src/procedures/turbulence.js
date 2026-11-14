@@ -1,5 +1,19 @@
 // Light turbulence in cruise: the seatbelt sign comes on. Service goes on with care, hot drinks stop.
 // ctx: unbelted (seats whose passengers have their belts off)
+//
+// The flight deck sees it coming and calls the Purser a little before (flight.js: warn). From that moment
+// the steps below can be done, so a crew that hears about it has the cart braked and the belts on before
+// the first bump. Only the Purser gets the call: the rest of the crew know when the Purser tells them.
+export const TURBULENCE_WARNING = {
+  what: {
+    en: 'The Captain warned of turbulence {n} s ahead, and nothing was ready when it began',
+    th: 'กัปตันเตือนล่วงหน้า {n} วินาที แต่ตอนเครื่องเริ่มสั่นยังไม่มีอะไรพร้อมเลย',
+  },
+  why: {
+    en: 'The flight deck warns the cabin so that carts are braked and belts are on before the first bump. A warning that stays with one crew member protects nobody.',
+    th: 'นักบินเตือนล่วงหน้าเพื่อให้เบรกรถเข็นและรัดเข็มขัดเสร็จก่อนเครื่องสั่นครั้งแรก คำเตือนที่รู้อยู่คนเดียวไม่ได้ช่วยใคร',
+  },
+};
 export const turbulenceLight = {
   id: 'turbulence_light',
   title: { en: 'Light turbulence', th: 'หลุมอากาศเบา' },

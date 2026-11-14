@@ -8,8 +8,11 @@
 import { ProcedureRun } from './procedure.js';
 import {
   equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
-  exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight,
+  exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight, TURBULENCE_WARNING,
 } from './procedures/index.js';
+
+// The Captain calls the Purser this long before turbulence (flight seconds). See the "warn" entry in makePlan.
+export const TURBULENCE_WARN = 30;
 
 export const PHASES = [
   { id: 'briefing', s: 60, title: { en: 'Briefing', th: 'บรีฟ' } },
@@ -194,6 +197,8 @@ function makePassengers(rand, fireAt, load = 1) {
 }
 
 // When each procedure opens: seconds into its phase. "lasts" closes it early; otherwise it runs to the phase end.
+// warn: the crew are told this many seconds before it opens, and may do its steps from then on (their clocks
+//       still count from the opening). hold: it stays open for its whole time even when every step is done.
 function makePlan(world, crew) {
   const crewIds = crew.map((c) => c.id);
   const secureCtx = (set) => ({
@@ -235,7 +240,10 @@ function makePlan(world, crew) {
     ...world.calls.map((c, i) => ({
       key: `call_${i + 1}`, phase: 'cruise', at: c.at, lasts: 100, def: callBell(c.need), ctx: { seats: [c.seat] },
     })),
-    { key: 'turbulence', phase: 'cruise', at: world.turbulence.at, lasts: 50, def: turbulenceLight, ctx: { unbelted: world.turbulence.unbelted } },
+    {
+      key: 'turbulence', phase: 'cruise', at: world.turbulence.at, lasts: 50, warn: TURBULENCE_WARN, hold: true,
+      def: turbulenceLight, ctx: { unbelted: world.turbulence.unbelted },
+    },
     { key: 'arm_doors', phase: 'doors', at: 0, def: armDoors, ctx: { doors: world.doors } },
     { key: 'safety_demo', phase: 'doors', at: 30, def: safetyDemo, ctx: {} },
     { key: 'secure_takeoff', phase: 'doors', at: 55, def: cabinSecure, ctx: secureCtx(world.secureTakeoff) },
@@ -274,7 +282,8 @@ export class Flight {
       const phase = this.phases.find((p) => p.id === e.phase);
       const opensAt = this.phaseStart[e.phase] + e.at;
       const phaseEnd = this.phaseStart[e.phase] + phase.s;
-      return { ...e, opensAt, closesAt: e.lasts ? Math.min(opensAt + e.lasts, phaseEnd) : phaseEnd, run: null, state: 'waiting' };
+      const warnAt = e.warn ? Math.max(this.phaseStart[e.phase], opensAt - e.warn) : null; // (never before its own phase)
+      return { ...e, opensAt, warnAt, closesAt: e.lasts ? Math.min(opensAt + e.lasts, phaseEnd) : phaseEnd, run: null, state: 'waiting' };
     });
     return this.tick(t);
   }
@@ -306,8 +315,15 @@ export class Flight {
       out.push({ type: 'phase', id: this.phase.id, t: this.phaseStart[this.phase.id] });
     }
     for (const e of this.entries) {
-      if (e.state === 'waiting' && t >= e.opensAt) {
+      // warned: the crew know it is coming. Its steps can be done, nothing is late yet, its "never" rules sleep.
+      if (e.state === 'waiting' && e.warnAt != null && t >= e.warnAt && t < e.opensAt) {
         e.run = new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx });
+        e.state = 'warned';
+        e.warned = true;
+        out.push({ type: 'warn', run: e.key, id: e.def.id, t: e.warnAt, opensAt: e.opensAt });
+      }
+      if ((e.state === 'waiting' || e.state === 'warned') && t >= e.opensAt) {
+        e.run ??= new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx });
         e.state = 'open';
         out.push({ type: 'open', run: e.key, id: e.def.id, t: e.opensAt });
       }
@@ -336,13 +352,13 @@ export class Flight {
       return { ...r, run: e.key, events };
     }
     let repeat = null;
-    for (const e of open) {
+    for (const e of [...open, ...this.entries.filter((x) => x.state === 'warned')]) {
       const r = e.run.step(a);
       if (r.kind === 'none') continue;
       if (r.kind === 'repeat') { repeat ??= { ...r, run: e.key, events }; continue; }
       for (const v of e.run.violations) if (v.critical) this.#critical(v, e.key, events);
-      if (e.run.complete && r.kind === 'step') this.#close(e, a.t, events);
-      return { ...r, run: e.key, events };
+      if (e.run.complete && r.kind === 'step' && e.state === 'open' && !e.hold) this.#close(e, a.t, events);
+      return { ...r, run: e.key, events, ...(e.state === 'warned' ? { ahead: true } : {}) };
     }
     return repeat ?? { kind: 'none', events };
   }
@@ -350,13 +366,16 @@ export class Flight {
   /**
    * Steps that can be done right now, across every open procedure.
    * unwise: doing it now would be a mistake under another open procedure (helpers and bots leave those alone).
+   * quiet: it has not begun yet, only the Purser has been told (a warned procedure). Helper crew wait for it to begin.
    */
   hints() {
     const open = this.entries.filter((e) => e.state === 'open');
-    return open.flatMap((e) => e.run.available().map((h) => ({
+    const live = this.entries.filter((e) => e.state === 'open' || e.state === 'warned');
+    return live.flatMap((e) => e.run.available().map((h) => ({
       ...h,
       run: e.key,
       unwise: open.some((o) => o.run.wouldViolate({ id: h.action, target: h.target ?? undefined })),
+      ...(e.state === 'warned' ? { quiet: true } : {}),
     })));
   }
 
@@ -398,6 +417,24 @@ export class Flight {
       }
     }
     return { runs: [fire, ...runs].map((e) => ({ key: e.key, id: e.def.id, title: e.def.title })), total, ok };
+  }
+
+  /**
+   * The Captain's warning, for the debrief: how much of what it was about was done before it began, and by whom.
+   * null when no warning was given (the clock was skipped past it).
+   */
+  warning() {
+    const e = this.entries.find((x) => x.warned);
+    if (!e?.run) return null;
+    const steps = e.run.report().steps.filter((s) => s.status !== 'open');
+    const ahead = steps.filter((s) => s.status !== 'missed' && s.t != null && s.t < e.opensAt);
+    const lead = e.opensAt - e.warnAt;
+    const fill = (words) => Object.fromEntries(Object.entries(words).map(([l, w]) => [l, w.replaceAll('{n}', String(lead))]));
+    return {
+      run: e.key, lead, total: steps.length, ahead: ahead.length, by: ahead.map((s) => s.by),
+      // the row for a debrief when the warning went nowhere
+      row: { key: `${e.key}/warning`, t: e.opensAt, procedure: e.def.title, what: fill(TURBULENCE_WARNING.what), status: 'missed', why: TURBULENCE_WARNING.why, critical: false, by: null },
+    };
   }
 
   /**

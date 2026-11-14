@@ -22,6 +22,7 @@ export const blankTally = () => ({
   acts: {}, rules: {}, // action id -> times done, broken rule id -> times
   talks: 0, found: 0, solved: 0, // passengers spoken to, hidden problems found, and solved
   helper: 0, // steps a helper crew member did from this station
+  relayed: 0, kept: 0, // the Purser and the Captain's warning: things other players had ready before it began, or 1 when nobody had anything ready
 });
 
 // In order: the first award a player qualifies for (and nobody qualifies for more) is theirs.
@@ -43,12 +44,18 @@ export const AWARDS = [
   { id: 'mover', n: (c) => (c.rules.moved_right ?? 0) + (c.rules.moved_fit ?? 0), min: 1,
     title: S('Seat Shuffler', 'นักย้ายที่นั่ง'),
     line: S('Passengers moved who were sitting in the right place: {n}', 'ย้ายผู้โดยสารที่นั่งถูกที่อยู่แล้ว {n} คน') },
+  { id: 'secret', n: (c) => c.kept, min: 1,
+    title: S('Secret Keeper', 'เก็บความลับเก่ง'),
+    line: S('The Captain warned of turbulence. The crew never heard.', 'กัปตันโทรมาเตือนเรื่องหลุมอากาศ แต่เรื่องไปไม่ถึงทีม') },
   { id: 'sightseer', n: (c) => (c.did + c.talks <= 2 ? 1 : 0), min: 1, show: (c) => c.did + c.talks, only: true,
     title: S('Passenger No. 31', 'ผู้โดยสารคนที่ 31'),
     line: S('Things done all flight: {n}', 'ทั้งเที่ยวบินทำไป {n} อย่าง') },
   { id: 'firefighter', n: (c) => c.acts.extinguish ?? 0, min: 1,
     title: S('Firefighter', 'นักดับเพลิง'),
     line: S('Knocked down the battery fire', 'ดับไฟแบตเตอรี่ด้วยมือตัวเอง') },
+  { id: 'crier', n: (c) => c.relayed, min: 2,
+    title: S('Town Crier', 'โทรโข่งประจำลำ'),
+    line: S('Passed on the Captain\'s warning. Things the crew had ready before the first bump: {n}', 'ส่งต่อคำเตือนของกัปตัน ทีมเตรียมเสร็จ {n} อย่างก่อนเครื่องสั่น') },
   { id: 'heart', n: (c) => c.solved, min: 2,
     title: S('Passengers\' Favourite', 'ขวัญใจผู้โดยสาร'),
     line: S('Passengers helped before they had to ask: {n}', 'ช่วยผู้โดยสาร {n} คนก่อนที่เขาจะต้องกดเรียก') },

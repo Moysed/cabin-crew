@@ -1,5 +1,6 @@
 // Four players in one online room: a real browser tab and three more players on plain WebSockets.
 //   node test/tools/cdp.mjs "http://localhost:5175/?room=x10-team<digits>-s7&lang=th&name=Ann" test/browser/online-team.cdp.mjs
+// The Captain warns the Purser (the tab) of turbulence: only that screen shows it, and two others act on it early.
 // With four real players the cruise piles up: the fire, turbulence and call bells are open at once.
 // The three socket players split the fire jobs, then the debrief must show a card and an award for each
 // of the four, with the tab's own card marked.
@@ -69,8 +70,31 @@ export default async function (page) {
     for (let i = 0; i < 5 && await ev('game.state.flight.phase.id') !== 'cruise'; i++) { await purser({ t: 'skip' }); await page.wait(200); }
     await waitFor('game.state.flight.phase.id === "cruise"', 5000, 'the cruise');
 
+    // ---------------------------------------------------------------- the Captain's warning: the Purser's screen only
+    check(tabSeat === 'L1', `this part needs the tab to be the Purser (it joined first), it is at ${tabSeat}`);
+    await waitFor('game.state.flight.world.captain?.id === "turbulence_soon"', 40000, 'the Captain calls the Purser');
+    // (the room runs ten times faster: the warning lasts three real seconds, so the crew act first and the checks come after)
+    const soon = await json('({ w: game.state.flight.world.turbulence, banner: document.querySelector("#flight .captain")?.textContent ?? null, quiet: game.state.flight.hints.filter(h => h.quiet).map(h => h.action), tags: document.querySelectorAll("#flight .todo li.quiet").length })');
+    const belt = await bo.ask({ t: 'act', id: 'fasten_belt', target: soon.w.unbelted[0].seat });
+    const brake = await di.ask({ t: 'act', id: 'brake_cart' });
+    await page.shot('team-0-captain');
+    check(soon.w.soon === true, 'turbulence is on its way, not here');
+    check(soon.banner && /\d/.test(soon.banner), `the Purser sees the Captain's call with a countdown: ${soon.banner}`);
+    check(soon.quiet.length === 5 && soon.tags === 5, `the five steps are on the Purser's list, marked as get-ready: ${JSON.stringify([soon.quiet, soon.tags])}`);
+    check(bo.state.flight.world.captain && bo.state.flight.hints.some((h) => h.quiet), 'the same snapshot goes to everyone');
+    // the page's own rule for "is this step on my screen", asked for a crew member at R1 and for the Purser
+    const quiet = bo.state.flight.hints.filter((h) => h.quiet);
+    const hidden = await ev(`import("/src/my-hints.js").then(m => { const hs = ${JSON.stringify(quiet)}; return hs.every(h => !m.isMine(h, { station: "R1", role: "fa" }) && m.isMine(h, { station: "L1", role: "purser" })); })`);
+    check(quiet.length > 0 && hidden === true, 'a quiet step is on nobody\'s screen but the Purser\'s');
+    check(belt.kind === 'step' && !belt.flags.length, `Bo, told by the Purser, fastens a belt before it begins: ${JSON.stringify(belt)}`);
+    check(brake.kind === 'step' && !brake.flags.length, `Di brakes the cart before it begins: ${JSON.stringify(brake)}`);
+    page.log(`captain ok: "${soon.banner.replace(/\s+/g, ' ').trim()}"`);
+
     // ---------------------------------------------------------------- the pile-up: fire, turbulence and call bells at once
-    await waitFor('game.state.flight.world.fire?.state === "burning" && game.state.flight.world.turbulence && game.state.flight.world.calls.length >= 2', 40000, 'the fire, the turbulence and two call bells at the same moment');
+    await waitFor('game.state.flight.world.fire?.state === "burning" && game.state.flight.world.turbulence?.soon === false && game.state.flight.world.calls.length >= 2', 40000, 'the fire, the turbulence and two call bells at the same moment');
+    const kept = await json('game.state.flight.world.turbulence');
+    check(kept.cartBraked && kept.unbelted[0].fastened, `what was made ready before the turbulence is still ready when it begins: ${JSON.stringify(kept)}`);
+    check(await ev('document.querySelector("#flight .captain") === null'), 'the Captain\'s call is gone once it has begun');
     const open = await json('game.state.flight.runs.map(r => r.key)');
     page.log(`pile-up ok: open at once: ${open.join(' ')}`);
     await page.shot('team-1-pileup');
@@ -103,6 +127,8 @@ export default async function (page) {
     check(r.peak && r.peak.runs.length >= 4 && r.peak.ok < r.peak.total, `the pile-up is in the result, and it was not all done: ${JSON.stringify(r.peak && [r.peak.ok, r.peak.total])}`);
     const dom = await json('({ cards: document.querySelectorAll("#debrief .crew li").length, me: [...document.querySelectorAll("#debrief .crew li.me .who b")].map(b => b.textContent), peak: !!document.querySelector("#debrief .peak"), awards: [...document.querySelectorAll("#debrief .crew li")].map(li => li.dataset.award) })');
     check(dom.cards === 4 && dom.peak, `the screen shows four cards and the pile-up: ${JSON.stringify(dom)}`);
+    check(r.warning?.ahead === 2 && r.warning.total === 5, `the warning: two things were ready before it began: ${JSON.stringify(r.warning)}`);
+    check(await ev('!!document.querySelector("#debrief .warning")'), 'the debrief says how the warning went');
     check(dom.me.length === 1 && dom.me[0] === tabSeat, `my own card is marked: ${JSON.stringify(dom.me)}`);
     check(others.every((o) => o.state.result?.crew?.length === 4), 'every player got the same debrief');
     page.log(`debrief ok: ${r.crew.map((c) => `${c.name}=${c.award.id}`).join(' ')}`);
