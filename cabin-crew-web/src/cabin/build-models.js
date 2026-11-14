@@ -14,6 +14,7 @@ import {
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox } from './models.js';
 import { t } from '../i18n.js';
+import { castIndex } from '../../../cabin-crew-core/src/talk.js';
 
 const KIT_MODEL = {
   extinguisher: 'extinguisher', oxygen: 'oxygen-bottle', first_aid: 'first-aid-kit', megaphone: 'megaphone',
@@ -27,6 +28,7 @@ export const HOLD_MODEL = {
 const DRINK_MODEL = { water: 'water-bottle', juice: 'juice-carton', coffee: 'coffee-pot' };
 // the demo props are made life size; on the stand each is shrunk to fit its spot (0.22 x 0.26 m)
 const DEMO_SCALE = { belt: 0.5, exits: 0.75, mask: 0.6, vest: 0.46, card: 0.8, devices: 1 };
+// the order is the cast of talk.js (who speaks with which voice): keep the two in step
 export const PAX_LOOKS = ['passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-seated-e', 'passenger-seated-f'];
 const STAND_LOOKS = ['passenger-standing-a', 'passenger-standing-b'];
 const SEAT_YAW = Math.PI; // the models face +Z, the seats face the nose (-Z)
@@ -34,7 +36,7 @@ const RECLINE = -0.35, TRAY_DOWN = -1.4;
 const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** A passenger's look, fixed by their seat (or figure key) for the whole flight. */
 export const paxLook = (key, { standing = false, child = false } = {}) =>
-  standing ? STAND_LOOKS[hash(key) % 2] : child ? 'passenger-child-seated' : PAX_LOOKS[hash(key) % PAX_LOOKS.length];
+  standing ? STAND_LOOKS[hash(key) % 2] : child ? 'passenger-child-seated' : PAX_LOOKS[castIndex(key) % PAX_LOOKS.length];
 
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 const T = (p) => new THREE.Matrix4().makeTranslation(p[0], p[1], p[2]);

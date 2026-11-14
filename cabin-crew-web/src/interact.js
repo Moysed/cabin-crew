@@ -37,8 +37,19 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   const GIVABLE = new Set(['blanket', 'water', 'sickbag', 'juice', 'coffee']);
   function talkList() {
     const out = [];
-    if (GIVABLE.has(hold)) out.push({ q: 'give', label: `${t('q_give')} ${t(`hold_${hold}`)}`, text: '', ready: true });
-    for (const q of ['greet', 'need', 'trip', 'reassure']) out.push({ q, label: t(`q_${q}`), text: '', ready: true });
+    if (GIVABLE.has(hold)) out.push({ q: 'give', label: t(`q_give_${hold}`), text: '', ready: true });
+    // the words follow the moment and what I know of this passenger (the room only needs to know which of the four)
+    const paxSeat = calls?.talk, tw = world()?.talk;
+    const phase = snap?.flight?.phase?.id;
+    const bumpy = !!world()?.turbulence;
+    const known = (tw?.known ?? []).find((k) => k.seat === paxSeat && !k.solved);
+    const words = {
+      greet: bumpy ? 'q_greet_bumpy' : phase === 'boarding' || phase === 'doors' ? 'q_greet_boarding' : phase === 'landing' ? 'q_greet_landing' : 'q_greet',
+      need: known && known.item !== 'reassure' ? 'q_need_known' : 'q_need',
+      trip: (tw?.told ?? []).includes(paxSeat) ? 'q_trip_more' : 'q_trip',
+      reassure: known?.item === 'reassure' ? `q_reassure_${known.kind}` : bumpy ? 'q_reassure_bumpy' : 'q_reassure',
+    };
+    for (const q of ['greet', 'need', 'trip', 'reassure']) out.push({ q, label: t(words[q]), text: '', ready: true });
     return out;
   }
 

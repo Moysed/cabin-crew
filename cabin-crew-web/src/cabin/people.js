@@ -64,7 +64,6 @@ export function createPeople(cabin) {
   const specials = new Map(); // item id -> { key, mesh }
   const talks = new Map(); // talk:<seat> -> { mesh, sig }: every other seated passenger, to talk to (talk.js)
   const bubbles = new Map(); // seat -> { sprite, sig, since }: a passenger's answer over their head
-  const SPEAK_MS = 2600; // how long they move their mouth for an answer
   const labels = new Map(); // figure key -> { sprite, words }
   const lights = new Map(); // seat -> mesh
   const extras = new Map(); // item id (pass:, belt:, bag) -> { mesh, sig }
@@ -101,11 +100,18 @@ export function createPeople(cabin) {
     ctx.font = `600 ${size}px system-ui, "Segoe UI", sans-serif`;
     const lines = [];
     let line = '';
-    // Thai has no spaces between words: break on spaces when there are any, else by characters
-    const parts = /s/.test(words) ? words.split(/(s+)/) : [...words];
-    for (const p of parts) {
-      const next = line + p;
-      if (ctx.measureText(next).width > W - pad * 2 && line.trim()) { lines.push(line.trim()); line = p.trimStart(); } else line = next;
+    // Break at the spaces first: in Thai a space ends a phrase, so a line then holds whole phrases.
+    // A phrase too long for a line is broken between its words (Thai has no spaces there: the browser knows where they end).
+    const fits = (s) => ctx.measureText(s).width <= W - pad * 2;
+    const seg = /[\u0e00-\u0e7f]/.test(words) && typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+    const put = (p) => {
+      if (fits(line + p) || !line.trim()) { line += p; return; }
+      lines.push(line.trim());
+      line = p.trimStart();
+    };
+    for (const phrase of words.split(/(?=\s)/)) {
+      if (fits(line + phrase) || (fits(phrase.trim()) && line.trim())) { put(phrase); continue; }
+      for (const word of seg ? [...seg.segment(phrase)].map((x) => x.segment) : [phrase]) put(word);
     }
     if (line.trim()) lines.push(line.trim());
     cv.height = pad * 2 + lines.length * lh + 22;
@@ -122,10 +128,11 @@ export function createPeople(cabin) {
     lines.forEach((l, i) => ctx.fillText(l, W / 2, pad + lh * (i + 0.5)));
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false }));
+    // drawn over everything: a long answer is tall, and by the window it would go up behind the overhead bin
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, toneMapped: false }));
     const wm = 0.62;
     sprite.scale.set(wm, (wm * cv.height) / W, 1);
-    sprite.renderOrder = 3;
+    sprite.renderOrder = 20;
     return sprite;
   }
 
@@ -143,7 +150,8 @@ export function createPeople(cabin) {
       const sprite = bubbleSprite(words);
       sprite.position.set(fig.x, (fig.standing ? PAX.stand : PAX.sit).labelY + 0.12 + sprite.scale.y / 2, fig.z);
       cabin.root.add(sprite);
-      bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig });
+      // a short answer is said quickly, a long one takes a while (the mouth moves that long)
+      bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig, ms: Math.min(4200, Math.max(900, 500 + [...words].length * 75)) });
     }
   }
 
@@ -407,7 +415,7 @@ export function createPeople(cabin) {
     /** Passengers answering a crew member right now (their mouths move, they look at you): [{ x, z }]. */
     speakers() {
       const now = performance.now(), out = [];
-      for (const b of bubbles.values()) if (now - b.since < SPEAK_MS) out.push(b.fig);
+      for (const b of bubbles.values()) if (now - b.since < b.ms) out.push(b.fig);
       return out;
     },
 

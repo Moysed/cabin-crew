@@ -8,7 +8,8 @@
 import { Flight, PHASES } from './flight.js';
 import { createTalk, QUESTIONS } from './talk.js';
 
-const BUBBLE_S = 7; // how long a passenger's answer stays over their head (flight seconds)
+// how long a passenger's answer stays over their head (flight seconds): long enough to read it
+const bubbleFor = (line) => Math.min(11, Math.max(5, 4 + Math.max(line.en.length, line.th.length * 1.3) / 9));
 
 export const STATIONS = [
   { station: 'L1', role: 'purser', name: { en: 'Purser', th: 'Purser' } },
@@ -164,12 +165,15 @@ export class CrewSession {
         if (!QUESTIONS.includes(msg.q)) return { ok: false, reason: 'bad_action' };
         this.#clock(now);
         const item = typeof msg.item === 'string' && msg.item.length <= 16 ? msg.item : null;
-        const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: !!this.world.turbulence, item });
+        // the child of the exit row, once the crew know (the screens draw a child from then on)
+        const kid = this.world.boarding.exitRow.some((e) => e.seat === msg.seat && e.unfit === 'child');
+        const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: !!this.world.turbulence, item, kid });
         const t = this.flight.t;
         const tw = this.world.talk;
         tw.bubbles = tw.bubbles.filter((b) => b.seat !== msg.seat);
-        tw.bubbles.push({ seat: msg.seat, q: msg.q, line: r.line, until: t + BUBBLE_S, crew: station });
+        tw.bubbles.push({ seat: msg.seat, q: msg.q, line: r.line, until: t + bubbleFor(r.line), crew: station });
         tw.known = this.talk.known();
+        tw.told = this.talk.told();
         this.#touch({ type: 'talk', seat: msg.seat, q: msg.q, crew: station, player: id, found: r.found ?? null, solved: r.solved ?? null, t });
         return { ok: true, kind: r.kind, line: r.line };
       }
@@ -232,7 +236,7 @@ export class CrewSession {
       calls: [],
       turbulence: null,
       cart: { holder: null, x: CART_HOME.x, z: CART_HOME.z },
-      talk: { bubbles: [], known: [] }, // answers over heads, and the problems crew have found (talk.js)
+      talk: { bubbles: [], known: [], told: [] }, // answers over heads, the problems crew have found, who has begun their story (talk.js)
     };
     // passengers already in some other trouble get no hidden problem as well
     const busy = [...w.exitRow.seats, w.mixup.seat, w.bag.seat, ...w.service.orders.map((o) => o.seat), ...w.calls.map((c) => c.seat),

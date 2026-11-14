@@ -43,6 +43,16 @@ export default async function (page) {
   page.log(`${seat0} says:`, await ev(`game.passengers().bubbles["${seat0}"]`));
   await page.wait(700);
   await page.shot('talk-2-answer');
+  // their story has begun: my next question asks them to go on, and they say something new
+  const first1 = await ev(`game.passengers().bubbles["${seat0}"]`);
+  await ev(`game.clickOn("${first}")`);
+  const menu2 = await json('game.calls()');
+  check(menu2.find((x) => x.q === 'trip').label !== menu.find((x) => x.q === 'trip').label, 'the trip question changes once they have begun');
+  await ev('game.call({ q: "trip" })');
+  await page.waitFor(`game.passengers().bubbles["${seat0}"] !== ${JSON.stringify(first1)}`, 2000);
+  page.log(`${seat0} goes on:`, await ev(`game.passengers().bubbles["${seat0}"]`));
+  await page.wait(500);
+  await page.shot('talk-3-goes-on');
 
   // ask around until someone admits a problem
   let found = null;

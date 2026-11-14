@@ -42,11 +42,25 @@ const WORDS = {
   close: { en: 'Close', th: 'ปิด' },
   talk: { en: 'Talk to', th: 'คุยกับ' },
   talkTo: { en: 'Talk to the passenger in', th: 'คุยกับผู้โดยสารที่นั่ง' },
-  q_greet: { en: 'Hello. How are you today?', th: 'สวัสดี วันนี้เป็นยังไงบ้าง' },
-  q_need: { en: 'Can I get you anything?', th: 'รับอะไรเพิ่มไหม' },
-  q_trip: { en: 'Where are you heading today?', th: 'วันนี้เดินทางไปไหน' },
-  q_reassure: { en: "Don't worry. Everything is normal.", th: 'ไม่ต้องกังวล ทุกอย่างปกติดี' },
-  q_give: { en: 'Here you are:', th: 'นี่ครับ/ค่ะ' },
+  // what I say to a passenger ({k} {q}: my own polite words, see CREW_VOICE). The words follow the moment:
+  // boarding, the bumps, the landing, and what I already know about this passenger.
+  q_greet: { en: "Hello! How's your flight so far?", th: 'สวัสดี{k} เดินทางเป็นยังไงบ้าง{q}' },
+  q_greet_boarding: { en: 'Hello, welcome aboard! All settled in?', th: 'สวัสดี{k} ยินดีต้อนรับ{k} นั่งเรียบร้อยดีไหม{q}' },
+  q_greet_landing: { en: "We'll be landing soon. How are you doing?", th: 'อีกสักครู่เครื่องจะลงแล้ว{k} เป็นยังไงบ้าง{q}' },
+  q_greet_bumpy: { en: 'A few bumps right now. Are you all right?', th: 'ช่วงนี้เครื่องสั่นนิดหน่อยนะ{q} โอเคไหม{q}' },
+  q_need: { en: 'Can I get you anything?', th: 'รับอะไรเพิ่มไหม{q}' },
+  q_need_known: { en: "It's on its way. Anything else you need?", th: 'รอสักครู่นะ{q} รับอะไรเพิ่มอีกไหม{q}' },
+  q_trip: { en: 'Travelling for work or for fun today?', th: 'วันนี้ไปเที่ยวหรือไปทำงาน{q}' },
+  q_trip_more: { en: 'That sounds great. Tell me more!', th: 'ฟังดูดีจัง{k} แล้วยังไงต่อ{q}' },
+  q_reassure: { en: "Nothing to worry about. Everything's normal.", th: 'ไม่ต้องกังวลนะ{q} ทุกอย่างปกติดี{k}' },
+  q_reassure_bumpy: { en: "It's just some bumpy air. Keep your seatbelt fastened for me.", th: 'แค่อากาศแปรปรวนนิดหน่อย{k} คาดเข็มขัดไว้นะ{q}' },
+  q_reassure_nervous: { en: "Those noises are normal: it's the wheels and the wings working. I'm right here if you need me.", th: 'เสียงพวกนี้ปกติ{k} เป็นเสียงล้อกับปีกทำงาน มีอะไรเรียกได้ตลอดนะ{q}' },
+  q_reassure_connection: { en: "I'll let the ground staff know. Someone will point you the way when we land.", th: 'เดี๋ยวแจ้งพนักงานภาคพื้นให้นะ{q} ลงเครื่องแล้วจะมีคนบอกทางให้{k}' },
+  q_give_water: { en: "Here's your water.", th: 'น้ำเปล่าได้แล้ว{k}' },
+  q_give_juice: { en: "Here's your juice.", th: 'น้ำผลไม้ได้แล้ว{k}' },
+  q_give_coffee: { en: "Here's your coffee.", th: 'กาแฟได้แล้ว{k}' },
+  q_give_blanket: { en: "Here's a blanket for you.", th: 'ผ้าห่มได้แล้ว{k}' },
+  q_give_sickbag: { en: "Here's a sick bag, just in case.", th: 'ถุงอาเจียน{k} เผื่อไว้ใกล้มือนะ{q}' },
   care: { en: 'Looking after passengers', th: 'การดูแลผู้โดยสาร' },
   debrief: { en: 'Debrief', th: 'สรุปหลังบิน' },
   pass: { en: 'Flight passed', th: 'ผ่าน' },
@@ -208,7 +222,10 @@ const CALL = {
   pa_seatbelts: { en: 'PA: fasten seatbelts', th: 'PA: รัดเข็มขัดนิรภัย' },
 };
 
-export const t = (key) => L(WORDS[key]) || key;
+// My own polite words in Thai, in the lines I say to passengers. The crew in this game are drawn as women, so the
+// default is the women's set; ?crew=m gives the men's.
+const CREW_VOICE = new URLSearchParams(location.search).get('crew') === 'm' ? { k: 'ครับ', q: 'ครับ' } : { k: 'ค่ะ', q: 'คะ' };
+export const t = (key) => (L(WORDS[key]) || key).replace(/\{([kq])\}/g, (_, x) => CREW_VOICE[x]);
 export const demoName = (id) => L(DEMO[id]) || id;
 export const kitName = (kind) => L(KIT[kind]) || kind;
 export const defectName = (kind) => L(DEFECT[kind]) || kind;

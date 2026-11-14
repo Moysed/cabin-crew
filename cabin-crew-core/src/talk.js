@@ -1,10 +1,18 @@
 // Talking to passengers: any passenger, any time in the flight, from a short menu of questions.
-// Every passenger has a mood and a reason to travel, fixed by the flight's seed. A few of them also have a small
-// problem they keep to themselves until a crew member asks (cold, thirsty, feeling sick, scared of flying, a tight
-// connection): found by asking, solved by the right thing (a blanket, water, a sick bag, a calm word).
+// Every passenger is somebody: a voice that fits how they look (a man, a woman, an older man, a child), a mood and
+// a reason to travel, all fixed by the flight's seed. A few of them also have a small problem they keep to
+// themselves until a crew member asks (cold, thirsty, feeling sick, scared of flying, a tight connection):
+// found by asking, solved by the right thing (a blanket, water, a sick bag, a calm word).
 // Real practice: crew walk the cabin and check in on passengers; small needs found early stop complaints,
 // and a passenger who feels unwell or panics is far easier to help early.
-// Thai text: no commas (line breaks or spaces).
+//
+// How the lines are written (so they sound like people):
+// - several ways to say each thing, and each passenger keeps their own, so a row of people does not repeat itself;
+// - people remember: asked the same thing twice they say something else, their story goes on, and someone still
+//   waiting for a blanket asks where it is;
+// - people answer what was said: tell a cold passenger not to worry and they say they are not worried, just cold;
+// - the time matters: boarding, the bumps and the landing each have their own small talk.
+// Thai: no commas (line breaks or spaces). {k} {q} {i} are the speaker's own words (see VOICE).
 
 /** What a crew member can say. give: hand over what you hold (item). */
 export const QUESTIONS = ['greet', 'need', 'trip', 'reassure', 'give'];
@@ -19,65 +27,376 @@ export const CONCERNS = {
 };
 const CONCERN_COUNT = 4;
 
-const MOODS = ['friendly', 'chatty', 'quiet', 'grumpy'];
-const TRIPS = ['home', 'beach', 'work', 'grandkids', 'wedding', 'first', 'concert'];
+// moods, as many of each as a cabin of 20 would have: mostly pleasant people, a few grumps
+const MOODS = { friendly: 7, chatty: 5, quiet: 5, grumpy: 3 };
+
+/**
+ * Who sits where. The six seated passenger models, in the order the screen draws them (passenger-seated-a to f):
+ * voice picks the Thai words a speaker uses for themselves, age picks what they might be travelling for.
+ */
+export const CAST = [
+  { voice: 'm', age: 'young' }, // a: a young man in a hoodie
+  { voice: 'f', age: 'adult' }, // b: a woman with a bob and a book
+  { voice: 'f', age: 'adult' }, // c: a woman with a bun
+  { voice: 'm', age: 'adult' }, // d: a man with curly hair
+  { voice: 'elder', age: 'elder' }, // e: an older man with glasses
+  { voice: 'f', age: 'young' }, // f: a young woman with headphones
+];
+const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** Which of the cast a seat's passenger is (the screen draws that model, the lines use that voice). */
+export const castIndex = (seat) => hash(seat) % CAST.length;
+
+// The speaker's own words in Thai: {k} ends a sentence politely, {q} ends a question, {i} is "I" (women mostly leave it out).
+const VOICE = {
+  m: { k: 'ครับ', q: 'ครับ', i: 'ผม' },
+  f: { k: 'ค่ะ', q: 'คะ', i: '' },
+  elder: { k: 'ครับ', q: 'ครับ', i: 'ลุง' },
+  kid: { k: 'ค่ะ', q: 'คะ', i: 'หนู' },
+};
+
+const TRIPS = {
+  young: ['beach', 'concert', 'first', 'study', 'friends', 'interview'],
+  adult: ['home', 'work', 'wedding', 'reunion', 'move', 'food', 'run', 'anniversary'],
+  elder: ['grandkids', 'oldFriends', 'daughter', 'niece', 'hometown'],
+  kid: ['grandma', 'sea'],
+};
 
 const S = (en, th) => ({ en, th });
+
+// Every line is a list: ways to say the same thing. Each passenger keeps one for the flight.
 const LINES = {
   greet: {
-    friendly: S("Hi! I'm good, thanks.", 'สวัสดี สบายดี ขอบคุณนะ'),
-    chatty: S('Great! First time flying with you. Love the scarf.', 'ดีมากเลย บินกับสายการบินนี้ครั้งแรก ผ้าพันคอสวยนะ'),
-    quiet: S('Fine. Thanks.', 'ก็ดี ขอบคุณ'),
-    grumpy: S("It'd be better if this seat leaned back further.", 'จะดีกว่านี้ถ้าเบาะเอนได้มากกว่านี้'),
+    friendly: [
+      S('Hi! All good here, thanks.', 'สวัสดี{k} สบายดี ขอบคุณนะ{q}'),
+      S('Hello! Yes, nice and comfy.', 'สวัสดี{k} นั่งสบายดีเลย{k}'),
+      S('Oh, hi! Doing fine, thank you.', 'อ้อ สวัสดี{k} โอเคดี ขอบคุณ{k}'),
+      S('Good, thank you! Smooth flight so far.', 'ดี{k} ขอบคุณ{k} บินนิ่งดีนะ{q}'),
+      S("Hi there! Can't complain.", 'สวัสดี{k} ไม่มีอะไรให้บ่นเลย{k}'),
+    ],
+    chatty: [
+      S('Great! First time on this airline. Love the uniform, by the way.', 'ดีมากเลย{k} เพิ่งเคยบินสายนี้ครั้งแรก ชุดลูกเรือสวยดีนะ{q}'),
+      S('Really good! I even slept a bit, and I never sleep on planes.', 'ดีเลย{k} เมื่อกี้หลับไปแป๊บนึงด้วย ปกติบนเครื่องไม่เคยหลับได้เลยนะ{q}'),
+      S('Lovely, thanks! Do you fly this route a lot?', 'ดีเลย{k} บินเส้นนี้บ่อยไหม{q}'),
+      S("Great! I'm halfway through a film and it's better than I expected.", 'ดี{k} กำลังดูหนังเพลินเลย เรื่องนี้สนุกกว่าที่คิดอีก'),
+      S('Lovely! Have you done this job long? I always wanted to try it.', 'ดีมาก{k} ทำงานนี้มานานหรือยัง{q} เคยอยากเป็นลูกเรือเหมือนกัน'),
+    ],
+    quiet: [
+      S('Fine, thanks.', 'ก็ดี{k}'),
+      S('Mm. Okay.', 'อืม โอเค{k}'),
+      S('Good. Thanks.', 'ดี{k} ขอบคุณ{k}'),
+      S('Okay.', 'โอเค{k}'),
+      S('All right, thanks.', 'เรื่อยๆ {k}'),
+    ],
+    grumpy: [
+      S("It'd be better if the seat went back a bit more.", 'ก็งั้นๆ แหละ{k} เบาะเอนได้นิดเดียวเอง'),
+      S("Legroom's tight. But I'll live.", 'ที่วางขาแคบไปหน่อย{k} แต่ก็ทนได้'),
+      S('Could be worse, I suppose.', 'ก็พอไหว{k} ไม่ถึงกับแย่'),
+      S("I've been on better flights.", 'เคยบินสบายกว่านี้{k}'),
+      S('Tired. Airports wear me out.', 'เหนื่อย{k} แค่ผ่านสนามบินมาก็หมดแรงแล้ว'),
+    ],
+  },
+  greetBoarding: { // while people are still getting on
+    friendly: [
+      S('Hi! Just settling in.', 'สวัสดี{k} กำลังจัดของอยู่เลย{k}'),
+      S('Hello! Found my seat, all good.', 'สวัสดี{k} หาที่นั่งเจอแล้ว{k} เรียบร้อยดี'),
+    ],
+    chatty: [
+      S('Hi! I nearly missed it, the queue at security was mad.', 'สวัสดี{k} เกือบมาไม่ทันแน่ะ คิวตรวจกระเป๋ายาวมากเลย{k}'),
+      S('Hello! Are we leaving on time, do you think?', 'สวัสดี{k} เครื่องจะออกตรงเวลาไหม{q}'),
+    ],
+    quiet: [
+      S('Hi.', 'สวัสดี{k}'),
+      S('Hello.', 'หวัดดี{k}'),
+    ],
+    grumpy: [
+      S('That queue took forever.', 'ต่อคิวขึ้นเครื่องนานมากเลย{k}'),
+      S('Are the bins always this full?', 'ช่องเก็บของเต็มแบบนี้ทุกเที่ยวเลยเหรอ{q}'),
+    ],
+  },
+  greetLanding: {
+    friendly: [S('Good, thanks! Nearly there, right?', 'ดี{k} ใกล้ถึงแล้วใช่ไหม{q}')],
+    chatty: [S('Great flight! That went so fast.', 'บินสบายมากเลย{k} แป๊บเดียวถึงแล้ว')],
+    quiet: [S('Fine. Almost there.', 'ก็ดี{k} ใกล้ถึงแล้ว')],
+    grumpy: [S('Landing at last. My back is done.', 'ถึงสักที{k} ปวดหลังไปหมดแล้ว')],
+  },
+  greetBumpy: { // in turbulence
+    friendly: [S('Whoa, bit bumpy! Is this normal?', 'โอ๊ะ สั่นเหมือนกันนะ{q} ปกติใช่ไหม{q}')],
+    chatty: [S('Ooh, that was a big one! My drink nearly flew.', 'โห เมื่อกี้สั่นแรงเลย{k} น้ำเกือบหกแน่ะ')],
+    quiet: [S('...Bumpy.', '...สั่นนะ{q}')],
+    grumpy: [S("Can't the pilot find some smoother air?", 'กัปตันหาทางที่มันนิ่งกว่านี้ไม่ได้เหรอ{q}')],
+  },
+  greetAgain: { // greeted twice in a row
+    friendly: [S('Still good, thanks! Ha.', 'ยังสบายดีเหมือนเดิม{k} ฮ่าๆ')],
+    chatty: [S("Even better, with you stopping by again!", 'ดีขึ้นอีก{k} มีคนแวะมาถามบ่อยๆ แบบนี้')],
+    quiet: [S('Same as before.', 'เหมือนเดิม{k}')],
+    grumpy: [S('You just asked me that.', 'เมื่อกี้ก็เพิ่งถามไปนะ{q}')],
   },
   hint: { // a greeting from someone with a problem: they let it slip
-    cold: S("Okay... it's a bit chilly in here though.", 'ก็โอเค แต่หนาวนิดหน่อยนะ'),
-    thirsty: S('Fine, just a very dry throat.', 'ก็ดี แค่คอแห้งมากเลย'),
-    unwell: S('Not great. My stomach feels a bit off.', 'ไม่ค่อยดี รู้สึกคลื่นไส้นิดหน่อย'),
-    nervous: S("Honestly? I'm really scared of flying.", 'บอกตรงๆ กลัวเครื่องบินมากเลย'),
-    connection: S('Stressed. My connection is really tight.', 'เครียดอยู่ ต่อเครื่องเวลากระชั้นมาก'),
+    cold: [
+      S("I'm okay... it's a bit chilly in here though.", 'ก็โอเค{k}... แต่แอร์เย็นไปหน่อยนะ{q}'),
+      S('Fine, just... is it cold in here, or is it me?', 'ก็ดี{k} แต่ว่า... ตรงนี้หนาวไหม{q} หรือเป็นอยู่คนเดียว'),
+    ],
+    thirsty: [
+      S('Fine, just a really dry throat.', 'ก็ดี{k} แค่คอแห้งมากเลย'),
+      S("Okay. The air's so dry up here, isn't it?", 'โอเค{k} แต่อากาศบนเครื่องแห้งจัง คอแห้งไปหมดเลย'),
+    ],
+    unwell: [
+      S("Not great, honestly. My stomach's a bit off.", 'ไม่ค่อยดีเท่าไหร่{k} รู้สึกพะอืดพะอมนิดหน่อย'),
+      S('Mm... a little queasy, to be honest.', 'อืม... เวียนหัวนิดหน่อย{k} เหมือนจะคลื่นไส้'),
+    ],
+    nervous: [
+      S("Honestly? I'm terrified of flying.", 'บอกตรงๆ นะ{q} กลัวเครื่องบินมากเลย'),
+      S("Um... I really don't like flying. My hands are freezing.", 'เอ่อ... ไม่ชอบขึ้นเครื่องบินเลย{k} มือเย็นไปหมดแล้ว'),
+    ],
+    connection: [
+      S('A bit stressed. My connection is really tight.', 'เครียดนิดหน่อย{k} ต้องต่อเครื่องแล้วเวลากระชั้นมาก'),
+      S("Okay, but I keep checking the time. I've got another flight to catch.", 'ก็โอเค{k} แต่นั่งดูนาฬิกาตลอดเลย ต้องไปต่ออีกไฟลต์'),
+    ],
   },
-  ask: { // "is there anything I can get you?" from someone with a problem
-    cold: S('Could I have a blanket, please?', 'ขอผ้าห่มผืนหนึ่งได้ไหม'),
-    thirsty: S('Some water would be lovely.', 'ขอน้ำเปล่าแก้วหนึ่งได้ไหม'),
-    unwell: S('I might need a sick bag...', 'อาจต้องใช้ถุงอาเจียนนะ'),
-    nervous: S('Can you tell me those noises are normal?', 'บอกหน่อยได้ไหมว่าเสียงพวกนี้ปกติ'),
-    connection: S('Will I make my connecting flight?', 'จะทันต่อเครื่องไหม'),
+  hintAgain: {
+    cold: [S('Still freezing, honestly.', 'ยังหนาวอยู่เลย{k}')],
+    thirsty: [S('Still parched.', 'ยังคอแห้งอยู่เลย{k}')],
+    unwell: [S('Still feeling a bit sick...', 'ยังพะอืดพะอมอยู่เลย{k}...')],
+    nervous: [S('Still scared. Sorry.', 'ยังกลัวอยู่เลย{k} ขอโทษนะ{q}')],
+    connection: [S('Still worried about that connection.', 'ยังห่วงเรื่องต่อเครื่องอยู่เลย{k}')],
+  },
+  ask: { // "can I get you anything?" from someone with a problem
+    cold: [
+      S('Could I get a blanket, please?', 'ขอผ้าห่มสักผืนได้ไหม{q}'),
+      S("Do you have a blanket? I'm freezing.", 'มีผ้าห่มไหม{q} หนาวมากเลย'),
+    ],
+    thirsty: [
+      S('Some water would be lovely.', 'ขอน้ำเปล่าหน่อยได้ไหม{q}'),
+      S("Yes please, just water. I'm parched.", 'ขอน้ำเปล่าหน่อย{k} คอแห้งมาก'),
+    ],
+    unwell: [
+      S('I think I might need a sick bag...', 'ขอถุงอาเจียนไว้หน่อยได้ไหม{q} เผื่อไว้ก่อน'),
+      S('Do you have one of those paper bags? Just in case.', 'มีถุงสำหรับอาเจียนไหม{q} เผื่อไม่ไหว'),
+    ],
+    nervous: [
+      S('Can you just tell me those noises are normal?', 'ช่วยบอกหน่อยได้ไหม{q} ว่าเสียงพวกนี้มันปกติ'),
+      S("Not really a thing... just tell me we'll be okay?", 'ไม่ได้อยากได้อะไร{k} แค่อยากให้มีคนบอกว่าไม่เป็นไร'),
+    ],
+    connection: [
+      S('Not unless you can land us early! Will I make my connection?', 'ถ้าช่วยให้ถึงเร็วขึ้นได้ก็ดี{k} จะต่อเครื่องทันไหม{q}'),
+      S("Do you know if we're on time? My next flight is right after.", 'เครื่องถึงตรงเวลาไหม{q} ต้องไปต่ออีกไฟลต์ทันทีเลย'),
+    ],
+  },
+  waiting: { // asked again, and the thing has not come
+    cold: [S('Any luck with that blanket?', 'ผ้าห่มได้หรือยัง{q}')],
+    thirsty: [S('Is the water coming?', 'น้ำยังไม่มาเลย{k}')],
+    unwell: [S('That bag, when you can... sooner is better.', 'ถุงได้หรือยัง{q} เริ่มจะไม่ไหวแล้ว')],
+    nervous: [S("I just need someone to say it's fine.", 'แค่อยากได้ยินว่าทุกอย่างปกติ{k}')],
+    connection: [S('Any news about my connection?', 'เรื่องต่อเครื่องพอมีข่าวบ้างไหม{q}')],
   },
   none: { // nothing needed
-    friendly: S("I'm all good, thank you!", 'ไม่เป็นไร ขอบคุณนะ'),
-    chatty: S("Nothing, but thanks for asking! You're all so nice.", 'ไม่ต้องหรอก แต่ขอบคุณที่ถามนะ ลูกเรือใจดีกันทุกคนเลย'),
-    quiet: S('No.', 'ไม่ต้อง'),
-    grumpy: S('A bigger seat. Kidding. No.', 'ขอที่นั่งใหญ่กว่านี้ ล้อเล่น ไม่ต้อง'),
+    friendly: [
+      S("I'm all good, thank you!", 'ไม่เป็นไร{k} ขอบคุณ{k}'),
+      S('Nothing right now, thanks.', 'ตอนนี้ยังไม่รับอะไร{k} ขอบคุณนะ{q}'),
+      S('All set here!', 'เรียบร้อยดี{k} ไม่ต้องห่วง'),
+      S("No, I'm fine for now. Thank you for asking.", 'ยังไม่ต้อง{k} ขอบคุณที่ถามนะ{q}'),
+    ],
+    chatty: [
+      S("Nothing, but thanks for asking! You're all so nice.", 'ไม่ต้องหรอก{k} แต่ขอบคุณที่ถามนะ{q} ลูกเรือน่ารักกันทุกคนเลย'),
+      S("I'm fine! Unless you've got a spare upgrade, ha.", 'ไม่มีอะไร{k} นอกจากจะมีอัปเกรดที่นั่งแจก ฮ่าๆ'),
+      S('No no, I am good. You must be on your feet all day!', 'ไม่ต้อง{k} สบายดี เดินทั้งวันแบบนี้เมื่อยแย่เลยนะ{q}'),
+      S('Not a thing! Well, maybe your secret for smiling all day.', 'ไม่มีเลย{k} อยากรู้แค่ว่าทำไมยิ้มได้ทั้งวันแบบนี้'),
+    ],
+    quiet: [
+      S('No, thanks.', 'ไม่ต้อง{k}'),
+      S("I'm fine.", 'ไม่เป็นไร{k}'),
+      S('Nothing, thanks.', 'ไม่รับ{k} ขอบคุณ'),
+      S("I'm okay.", 'โอเคอยู่{k}'),
+    ],
+    grumpy: [
+      S('A bigger seat. Kidding. No.', 'ขอเบาะใหญ่กว่านี้ได้ไหมล่ะ{q} ล้อเล่น ไม่ต้องหรอก'),
+      S('Some peace and quiet. So, no.', 'ขอความสงบ{k} ก็คือไม่ต้อง'),
+      S("No. I'll ring if I do.", 'ไม่ต้อง{k} มีอะไรเดี๋ยวกดเรียกเอง'),
+      S('No. Just wake me when we land.', 'ไม่ต้อง{k} ถึงแล้วค่อยปลุกก็พอ'),
+    ],
   },
+  noneAgain: {
+    friendly: [S('Still fine, really! Thanks.', 'ยังไม่รับอะไรจริงๆ {k} ขอบคุณ{k}')],
+    chatty: [S("You're sweet, but honestly I'm fine!", 'ใจดีจัง{k} แต่ไม่เป็นไรจริงๆ')],
+    quiet: [S('Still no.', 'ยังไม่ต้อง{k}')],
+    grumpy: [S("I said I'm fine.", 'บอกแล้วไง{q} ว่าไม่ต้อง')],
+  },
+  // why they travel: what they say first, then what they add if you ask on (quiet and grumpy people stop at one)
   trip: {
-    home: S('Going home after six months away.', 'กลับบ้านหลังจากไปทำงานมาหกเดือน'),
-    beach: S("Beach holiday! I can't wait.", 'ไปเที่ยวทะเล รอไม่ไหวแล้ว'),
-    work: S('A work meeting. Nothing exciting.', 'ไปประชุมงาน ไม่มีอะไรน่าตื่นเต้น'),
-    grandkids: S('Visiting my grandkids.', 'ไปเยี่ยมหลานๆ'),
-    wedding: S("My sister's wedding!", 'ไปงานแต่งพี่สาว'),
-    first: S('My first trip abroad!', 'เที่ยวต่างประเทศครั้งแรก'),
-    concert: S('A concert. Front row tickets!', 'ไปดูคอนเสิร์ต ได้บัตรแถวหน้าด้วย'),
+    home: [[S('Heading home. Six months away for work.', 'กลับบ้าน{k} ไปทำงานต่างประเทศมาหกเดือน'), S("First thing I'm doing is eating my mum's cooking.", 'ถึงบ้านปุ๊บจะกินข้าวฝีมือแม่ก่อนเลย{k}')]],
+    beach: [[S('Holiday! A week by the sea.', 'ไปเที่ยว{k} ไปทะเลหนึ่งอาทิตย์'), S('No plan at all. Just sleep and eat and swim.', 'ไม่มีแผนอะไรเลย{k} นอน กิน แล้วก็เล่นน้ำ')]],
+    work: [[S('Work. Two days of meetings and straight back.', 'ไปทำงาน{k} ประชุมสองวันแล้วก็กลับเลย'), S('I never get to see the city. Just the hotel and the office.', 'ไม่เคยได้เที่ยวเลย{k} เห็นแต่โรงแรมกับห้องประชุม')]],
+    wedding: [[S("My sister's getting married!", 'ไปงานแต่งพี่สาว{k}'), S("I'm giving a speech. Haven't written a word yet.", 'ต้องขึ้นพูดบนเวทีด้วย{k} ยังไม่ได้เตรียมอะไรเลย')]],
+    concert: [[S("A concert! I've waited two years for this.", 'ไปดูคอนเสิร์ต{k} รอมาสองปีแล้ว'), S('Front row tickets. I nearly cried when I got them.', 'ได้บัตรแถวหน้าด้วยนะ{q} ตอนกดได้แทบร้องไห้')]],
+    first: [[S("It's my first trip abroad!", 'ไปเที่ยวต่างประเทศครั้งแรกเลย{k}'), S('I checked my passport about ten times this morning.', 'เมื่อเช้าเช็กพาสปอร์ตไปสิบรอบได้{k} กลัวลืม')]],
+    study: [[S('Going back to uni. Term starts Monday.', 'กลับไปเรียน{k} เปิดเทอมวันจันทร์นี้แล้ว'), S("I haven't touched the holiday reading. Don't tell anyone.", 'การบ้านปิดเทอมยังไม่ได้แตะเลย{k} อย่าบอกใครนะ{q}')]],
+    reunion: [[S('Meeting old university friends. Ten years since we were all together.', 'ไปเจอเพื่อนสมัยมหาลัย{k} ไม่ได้เจอกันครบแก๊งมาสิบปีแล้ว'), S("They all have kids now. I'm the only one who hasn't changed, ha.", 'ตอนนี้ทุกคนมีลูกกันหมดแล้ว{k} เหลือ{i}คนเดียวที่ยังเหมือนเดิม ฮ่าๆ')]],
+    move: [[S('Moving, actually. New job, new city.', 'ย้ายที่ทำงาน{k} ได้งานใหม่ในเมืองใหม่'), S('Everything I own is in two suitcases down below. Feels strange.', 'ของทั้งชีวิตอยู่ในกระเป๋าสองใบใต้ท้องเครื่อง{k} รู้สึกแปลกๆ เหมือนกัน')]],
+    food: [[S('A food trip! I have a list of twelve places.', 'ไปตะลอนกิน{k} จดร้านไว้สิบสองร้านแล้ว'), S("Three days. I did the maths, that's four meals a day.", 'ไปแค่สามวัน{k} คิดแล้วต้องกินวันละสี่มื้อ')]],
+    run: [[S("I'm running a marathon on Sunday.", 'ไปวิ่งมาราธอนวันอาทิตย์นี้{k}'), S('My first one. I just want to finish before they pack up.', 'ครั้งแรกเลย{k} ขอแค่เข้าเส้นชัยก่อนเขาเก็บงานก็พอ')]],
+    friends: [[S('A trip with my friends. They flew out yesterday.', 'ไปเที่ยวกับเพื่อน{k} เพื่อนไปรอกันตั้งแต่เมื่อวานแล้ว'), S("I had an exam, so I'm the late one. They keep sending me photos.", 'ติดสอบเลยต้องตามไปทีหลัง{k} เพื่อนส่งรูปมาอวดไม่หยุดเลย')]],
+    interview: [[S('A job interview, tomorrow morning.', 'ไปสัมภาษณ์งานพรุ่งนี้เช้า{k}'), S("I've practised my answers about a hundred times.", 'ซ้อมตอบคำถามมาเป็นร้อยรอบแล้ว{k}')]],
+    anniversary: [[S('Our anniversary trip. Ten years!', 'ไปเที่ยวฉลองครบรอบแต่งงานสิบปี{k}'), S('My other half is flying in from another city. We meet at the airport.', 'แฟนบินมาจากอีกเมือง{k} นัดเจอกันที่สนามบินเลย')]],
+  },
+  tripDone: {
+    friendly: [S("That's the whole story, really!", 'เล่าหมดแล้ว{k} ฮ่าๆ')],
+    chatty: [S("I could go on, but you've got a whole cabin to look after!", 'เล่าได้อีกยาวเลย{k} แต่เดี๋ยวจะไม่ได้ไปดูแลคนอื่น')],
+    quiet: [S("That's all.", 'ก็แค่นั้น{k}'), S('Nothing much else.', 'ไม่มีอะไรมาก{k}')],
+    grumpy: [S("That's all there is to it.", 'ก็แค่นั้นแหละ{k} ไม่มีอะไรน่าเล่า'), S("That's enough about me.", 'พอแล้ว{k} ขอพักหน่อย')],
   },
   calmed: {
-    nervous: S('Thank you... that really helps.', 'ขอบคุณนะ ค่อยรู้สึกดีขึ้นเยอะเลย'),
-    connection: S("Okay. If the ground staff know I'll relax.", 'โอเค ถ้าพนักงานภาคพื้นรู้แล้วก็สบายใจ'),
+    nervous: [
+      S('Thank you... that really helps.', 'ขอบคุณนะ{q}... ค่อยยังชั่วขึ้นเยอะเลย'),
+      S("Okay. Okay. If you're calm then I'm calm.", 'โอเค{k}... เห็นลูกเรือนิ่งๆ แบบนี้ก็ค่อยอุ่นใจ'),
+    ],
+    connection: [
+      S("Oh, that's a relief. Thank you.", 'โล่งใจไปเยอะเลย{k} ขอบคุณมาก{k}'),
+      S("Okay. If someone's waiting for me I can relax.", 'โอเค{k} ถ้ามีคนรอรับก็สบายใจแล้ว'),
+    ],
   },
-  calmTurbulence: S("Okay. I'll keep my belt on.", 'โอเค จะคาดเข็มขัดไว้ตลอด'),
+  // told not to worry before anyone asked what is wrong
+  blurt: {
+    cold: [S("I'm not worried. I'm just cold.", 'ไม่ได้กังวล{k} แค่หนาว')],
+    thirsty: [S('Not worried, just thirsty!', 'ไม่ได้กังวลอะไร{k} แค่คอแห้ง')],
+    unwell: [S("It's not nerves... I feel sick.", 'ไม่ได้กลัว{k}... แต่คลื่นไส้')],
+    connection: [S("Easy for you to say. I'm about to miss my connection.", 'ไม่กังวลได้ไง{q} จะต่อเครื่องไม่ทันอยู่แล้ว')],
+  },
+  calmTurbulence: {
+    friendly: [S("Okay. Belt's on!", 'โอเค{k} คาดเข็มขัดไว้แล้ว')],
+    chatty: [S('Good to know! I thought the wing was coming off, ha.', 'ค่อยยังชั่ว{k} นึกว่าปีกจะหลุดซะแล้ว ฮ่าๆ')],
+    quiet: [S('Okay.', 'โอเค{k}')],
+    grumpy: [S("Fine. Belt's on. Happy?", 'คาดแล้ว{k} คาดแล้ว')],
+  },
   calmNone: {
-    friendly: S("I wasn't worried, but thanks!", 'ไม่ได้กังวลอะไรนะ แต่ขอบคุณ'),
-    chatty: S("Oh I'm fine! Is it always this smooth?", 'สบายดี บินนิ่งแบบนี้ตลอดเลยเหรอ'),
-    quiet: S('Okay.', 'โอเค'),
-    grumpy: S('Why? Should I be worried?', 'ทำไม ต้องกังวลอะไรเหรอ'),
+    friendly: [
+      S("I wasn't worried, but thanks!", 'ไม่ได้กังวลอะไรนะ{q} แต่ขอบคุณ{k}'),
+      S("Oh, I'm fine. Not scared at all.", 'สบายดี{k} ไม่ได้กลัวอะไรเลย'),
+      S("No worries here. I fly so much I'm used to it.", 'อ๋อ ไม่เป็นไร{k} ขึ้นเครื่องบ่อยจนชินแล้ว'),
+    ],
+    chatty: [
+      S("Oh I'm fine! Is it always this smooth?", 'สบายมาก{k} บินนิ่งแบบนี้ทุกเที่ยวเลยเหรอ{q}'),
+      S('Not worried at all! I love flying.', 'ไม่กังวลเลย{k} ชอบขึ้นเครื่องบินจะตาย'),
+      S('Me? I can sleep through anything, bumps and all.', 'โอ๊ย สบายมาก{k} ขนาดเครื่องสั่นยังหลับได้เลย'),
+    ],
+    quiet: [
+      S('...Okay.', '...โอเค{k}'),
+      S("Mm. I'm not worried.", 'อืม ไม่ได้กังวล{k}'),
+      S("It's fine.", 'ไม่เป็นไร{k}'),
+    ],
+    grumpy: [
+      S('Why? Should I be worried?', 'ทำไมเหรอ{q} มีอะไรต้องกังวลหรือเปล่า'),
+      S("I'm not worried. I just want to get there.", 'ไม่ได้กังวล{k} แค่อยากให้ถึงเร็วๆ'),
+      S('The only thing I worry about is landing late.', 'กังวลอย่างเดียว{k} ว่าจะถึงช้า'),
+    ],
+  },
+  calmAgain: {
+    friendly: [S("Really, I'm fine! Ha.", 'สบายดีจริงๆ {k} ฮ่าๆ')],
+    chatty: [S("Now you're making me nervous!", 'พูดบ่อยๆ แบบนี้ชักเริ่มกังวลแล้วนะ{q}')],
+    quiet: [S('Mm.', 'อืม')],
+    grumpy: [S('Now I am worried.', 'ย้ำแบบนี้ชักไม่น่าไว้ใจแล้วนะ{q}')],
   },
   thanks: {
-    blanket: S("Oh that's so much better. Thank you!", 'อุ่นขึ้นเยอะเลย ขอบคุณมาก'),
-    water: S('Perfect. Thanks!', 'ชื่นใจเลย ขอบคุณ'),
-    sickbag: S("Thanks... hopefully I won't need it.", 'ขอบคุณ หวังว่าจะไม่ต้องใช้นะ'),
+    blanket: [
+      S("Oh, that's so much better. Thank you!", 'อุ่นขึ้นเยอะเลย{k} ขอบคุณมาก{k}'),
+      S('Ahh. Lovely. Thanks!', 'โอ๊ย ค่อยยังชั่ว ขอบคุณนะ{q}'),
+    ],
+    water: [
+      S('Perfect. Thank you!', 'ชื่นใจเลย{k} ขอบคุณ{k}'),
+      S('Oh, I needed that. Thanks.', 'กำลังอยากได้พอดีเลย{k} ขอบคุณนะ{q}'),
+    ],
+    sickbag: [
+      S("Thanks... hopefully I won't need it.", 'ขอบคุณ{k}... หวังว่าจะไม่ต้องใช้นะ{q}'),
+      S('Thank you. Just having it helps.', 'ขอบคุณ{k} มีไว้ใกล้มือก็อุ่นใจขึ้น'),
+    ],
   },
-  notNeeded: S("Oh... I don't need that, thanks.", 'อ้อ ไม่ต้องหรอก ขอบคุณ'),
-  nothingInHand: S('Sorry?', 'อะไรนะ'),
+  after: { // greeted again once their problem is solved
+    cold: [S('So much warmer now. Thanks again!', 'อุ่นแล้ว{k} ขอบคุณอีกทีนะ{q}')],
+    thirsty: [S('Much better now, thanks.', 'ดีขึ้นแล้ว{k} หายคอแห้งแล้ว')],
+    unwell: [S('A bit better, I think. Thanks for checking.', 'ดีขึ้นนิดนึงแล้ว{k} ขอบคุณที่แวะมาดูนะ{q}')],
+    nervous: [S('Better. Thank you for stopping by.', 'ดีขึ้นแล้ว{k} ขอบคุณที่แวะมาคุยด้วยนะ{q}')],
+    connection: [S('More relaxed now. Thanks again.', 'สบายใจขึ้นแล้ว{k} ขอบคุณอีกครั้ง{k}')],
+  },
+  wrongItem: { // handed the wrong thing while they need another
+    cold: [S("Oh, not that... a blanket is what I'm after.", 'เอ่อ ไม่ใช่อันนี้{k} อยากได้ผ้าห่มมากกว่า')],
+    thirsty: [S("Oh... I'd just like some water, really.", 'เอ่อ... ขอเป็นน้ำเปล่าดีกว่า{k}')],
+    unwell: [S('Not that... a sick bag, please. Quickly.', 'ไม่ใช่{k}... ขอถุงอาเจียนดีกว่า เร็วหน่อยนะ{q}')],
+    nervous: [S("That's kind, but I don't need a thing. I'm just scared.", 'ขอบคุณ{k} แต่ไม่ได้อยากได้ของ แค่กลัว')],
+    connection: [S("Thanks, but it's my connection I'm worried about.", 'ขอบคุณ{k} แต่ที่ห่วงคือเรื่องต่อเครื่อง')],
+  },
+  notNeeded: {
+    friendly: [S("Oh, that's not for me. Thanks though!", 'อ้อ ไม่ได้ขอ{k} ขอบคุณนะ{q}')],
+    chatty: [S('Oh! Not mine. Maybe another row?', 'อ้าว ไม่ใช่ของตรงนี้{k} น่าจะเป็นแถวอื่นนะ{q}')],
+    quiet: [S('Not mine.', 'ไม่ได้ขอ{k}')],
+    grumpy: [S("I didn't ask for that.", 'ไม่ได้สั่ง{k}')],
+  },
+  nothingInHand: [S('Sorry?', 'อะไรนะ{q}')],
 };
+
+// An older man talks his own way (he calls himself uncle and the crew "child"): where he has a line it is used,
+// anywhere else he says the lines above.
+const ELDER = {
+  greet: {
+    friendly: [
+      S('Very well, thank you, dear.', 'ลุงสบายดี ขอบใจนะลูก'),
+      S('All fine. You young people work so hard.', 'สบายดี พวกหนูทำงานกันเหนื่อยแย่เลยนะ'),
+      S('Fine, thank you. These seats are softer than I remember.', 'สบายดี{k} เบาะนุ่มกว่าที่ลุงจำได้อีกนะ'),
+    ],
+    chatty: [
+      S('Good, good. In my day you dressed up to fly, you know.', 'ดีๆ สมัยลุงหนุ่มๆ ขึ้นเครื่องบินทีต้องแต่งตัวเต็มยศเลยนะ'),
+      S('Fine, fine. How old is the captain? They all look so young now.', 'สบายดี กัปตันอายุเท่าไหร่ล่ะเนี่ย เดี๋ยวนี้ดูเด็กกันไปหมด'),
+    ],
+    grumpy: [S("My knees don't like these seats.", 'เข่าลุงไม่ค่อยถูกกับเบาะแบบนี้เลย')],
+  },
+  none: {
+    friendly: [
+      S('Nothing, dear. Thank you.', 'ไม่ต้องหรอกลูก ขอบใจนะ'),
+      S("I'm fine, dear. Go and look after the others.", 'ลุงไม่เป็นไร ไปดูคนอื่นเถอะลูก'),
+      S('Not a thing. Thank you for asking.', 'ไม่ต้องหรอก ขอบใจที่ถามนะ'),
+    ],
+  },
+  calmNone: { friendly: [S('At my age not much scares me, dear.', 'อายุปูนนี้แล้ว ไม่ค่อยมีอะไรให้กลัวแล้วลูก')] },
+  trip: {
+    grandkids: [[S('Off to see my grandchildren.', 'ลุงไปเยี่ยมหลาน{k}'), S('The little one just started walking. I have to see it for myself.', 'คนเล็กเพิ่งหัดเดินได้ ต้องไปดูให้เห็นกับตา')]],
+    oldFriends: [[S('A trip with old friends. Temples and good food.', 'ไปเที่ยวกับเพื่อนเก่า{k} ไหว้พระแล้วก็หาของอร่อยกิน'), S("We've gone every year since we retired.", 'ตั้งแต่เกษียณก็ไปด้วยกันทุกปีเลย')]],
+    daughter: [[S('Going home. I stayed with my daughter for a month.', 'กลับบ้าน{k} ไปอยู่กับลูกสาวมาเดือนนึง'), S('It was lovely, but I miss my own bed.', 'อยู่กับลูกก็ดีนะ แต่คิดถึงที่นอนตัวเอง')]],
+    niece: [[S('My niece is getting married.', 'ไปงานแต่งหลานสาว{k}'), S('I held her the day she was born. Now look.', 'อุ้มมาตั้งแต่วันแรกที่เกิด ตอนนี้จะแต่งงานแล้ว')]],
+    hometown: [[S('Back to my home town for the temple fair.', 'กลับบ้านเกิด{k} ไปงานบุญที่วัด'), S("I haven't missed one in forty years.", 'ลุงไม่เคยขาดเลยสี่สิบปีแล้ว')]],
+  },
+  calmed: { nervous: [S("Thank you. At my age you'd think I'd be used to it.", 'ขอบใจนะลูก แก่ป่านนี้แล้วยังไม่ชินสักที')] },
+  thanks: {
+    blanket: [S("Ah, that's better. Thank you, dear.", 'อุ่นขึ้นเยอะเลย ขอบใจนะลูก')],
+    water: [S('Just what I needed. Thank you.', 'ชื่นใจ ขอบใจนะลูก')],
+    sickbag: [S('Thank you, dear. Just in case.', 'ขอบใจนะลูก เผื่อไว้ก่อน')],
+  },
+};
+
+// A child (the one moved out of the exit row): no moods, just a child.
+const KID = {
+  greet: [
+    S("Hi! This is my second time on a plane!", 'สวัสดีค่ะ หนูขึ้นเครื่องบินครั้งที่สองแล้วนะ'),
+    S('Hello! Are you the boss of the plane?', 'สวัสดีค่ะ พี่เป็นหัวหน้าเครื่องบินเหรอคะ'),
+  ],
+  greetBoarding: [S('Hi! Is the plane going to go really fast?', 'สวัสดีค่ะ เครื่องบินจะวิ่งเร็วมากไหมคะ')],
+  greetLanding: [S('Are we there yet?', 'ใกล้ถึงหรือยังคะ')],
+  greetBumpy: [S("Whee! It's like a rollercoaster!", 'เย้ เหมือนรถไฟเหาะเลย')],
+  greetAgain: [S('Hi again!', 'สวัสดีอีกรอบค่ะ')],
+  none: [
+    S('No thank you!', 'ไม่เอาค่ะ ขอบคุณค่ะ'),
+    S('Can I see where the pilot sits?', 'หนูขอไปดูห้องนักบินได้ไหมคะ'),
+  ],
+  noneAgain: [S('Still no thank you!', 'ยังไม่เอาค่ะ')],
+  trip: {
+    grandma: [[S("I'm going to Grandma's house!", 'ไปบ้านคุณยายค่ะ'), S('Grandma has a cat. His name is Mango.', 'บ้านคุณยายมีแมวด้วย ชื่อมะม่วง')]],
+    sea: [[S("We're going to the sea!", 'ไปทะเลค่ะ'), S('I brought my swimming goggles.', 'หนูเอาแว่นว่ายน้ำมาด้วย')]],
+  },
+  tripDone: [S("That's all!", 'หมดแล้วค่ะ')],
+  calmTurbulence: [S('Okay! My belt is on tight.', 'ค่ะ หนูคาดเข็มขัดแน่นเลย')],
+  calmNone: [S("I'm not scared! I'm brave.", 'หนูไม่กลัวค่ะ หนูเก่ง')],
+  calmAgain: [S("I told you, I'm brave!", 'บอกแล้วไงคะ ว่าหนูไม่กลัว')],
+  notNeeded: [S("That's not mine.", 'ไม่ใช่ของหนูค่ะ')],
+  nothingInHand: [S('Huh?', 'อะไรเหรอคะ')],
+};
+const OWN = { elder: ELDER, kid: KID };
 
 const WHY = {
   title: S('Checking in on passengers', 'ดูแลผู้โดยสาร'),
@@ -92,6 +411,32 @@ const WHY = {
   why: S('Crew walk the cabin and check in on passengers. Small needs found early stop complaints, and someone who feels unwell or panics is far easier to help early.',
     'ลูกเรือต้องเดินดูและถามไถ่ผู้โดยสาร ความต้องการเล็กๆ ที่เจอเร็วช่วยกันเรื่องร้องเรียน และคนที่ไม่สบายหรือตื่นตระหนกช่วยได้ง่ายกว่าถ้าเจอเร็ว'),
 };
+
+/** A line in a speaker's own voice (their Thai words filled in). */
+const inVoice = (line, voice) => ({ en: line.en, th: line.th.replace(/\{(\w)\}/g, (_, x) => VOICE[voice][x] ?? '') });
+
+/** The ways to say something: the speaker's own lines if they have any, else the common ones. key: mood, problem, item... */
+function pool(voice, cat, key) {
+  for (const src of [OWN[voice], LINES]) {
+    const node = src?.[cat];
+    const list = Array.isArray(node) ? node : node?.[key];
+    if (list?.length) return list;
+  }
+  return null;
+}
+
+/** Every line anyone can say, in every voice that can say it (for tests): [{ voice, cat, en, th }]. */
+export function everyLine() {
+  const out = [];
+  const walk = (node, voice, cat) => {
+    if (Array.isArray(node)) { for (const x of node) walk(x, voice, cat); return; }
+    if (node && typeof node.en === 'string') { out.push({ voice, cat, ...inVoice(node, voice) }); return; }
+    if (node && typeof node === 'object') for (const x of Object.values(node)) walk(x, voice, cat);
+  };
+  for (const [cat, node] of Object.entries(LINES)) for (const voice of ['m', 'f', 'elder']) walk(node, voice, cat);
+  for (const [voice, own] of Object.entries(OWN)) for (const [cat, node] of Object.entries(own)) walk(node, voice, cat);
+  return out;
+}
 
 function mulberry32(a) {
   return () => {
@@ -109,16 +454,45 @@ function mulberry32(a) {
  */
 export function createTalk(seed, passengers, busy = [], phases = []) {
   const rand = mulberry32((seed ^ 0x5eed7a1c) >>> 0);
-  const people = new Map(passengers.map((seat) => [seat, {
-    mood: MOODS[Math.floor(rand() * MOODS.length)],
-    trip: TRIPS[Math.floor(rand() * TRIPS.length)],
-    concern: null, found: false, solved: false,
-  }]));
+  const any = (arr) => arr[Math.floor(rand() * arr.length)];
+  // moods, trips and ways of saying things are dealt like cards, not rolled: a cabin then has its mix of people,
+  // and two people with the same story or the same words are as rare as the lines allow
+  const decks = new Map();
+  const deal = (key, cards) => {
+    let d = decks.get(key);
+    if (!d?.length) {
+      d = [...cards];
+      for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+      decks.set(key, d);
+    }
+    return d.pop();
+  };
+  const moodCards = Object.entries(MOODS).flatMap(([m, n]) => Array(n).fill(m));
+  const turn = new Map(); // mood -> how many people of that mood so far
+  const people = new Map(passengers.map((seat) => {
+    const who = CAST[castIndex(seat)];
+    const mood = deal('mood', moodCards);
+    const v = turn.get(mood) ?? Math.floor(rand() * 12);
+    turn.set(mood, v + 1);
+    return [seat, {
+      voice: who.voice, mood, trip: deal(who.age, TRIPS[who.age]), kidTrip: any(TRIPS.kid),
+      v, // which way of saying things is theirs: the next person of the same mood gets the next way
+      cv: 0, // the same, among the people with the same problem
+      asked: false, // have they asked for the thing they need (then they wait for it)
+      concern: null, found: false, solved: false,
+      last: {}, // question -> the phase it was last asked in
+      told: 0, // how much of their trip they have told
+      thanked: false, // (after their problem is solved) have they said so when greeted
+    }];
+  }));
   const free = passengers.filter((s) => !busy.includes(s));
   const kinds = Object.keys(CONCERNS);
   for (let i = 0; i < CONCERN_COUNT && free.length; i++) {
     const seat = free.splice(Math.floor(rand() * free.length), 1)[0];
-    people.get(seat).concern = kinds[Math.floor(rand() * kinds.length)];
+    const p = people.get(seat);
+    p.concern = any(kinds);
+    p.cv = turn.get(p.concern) ?? Math.floor(rand() * 2);
+    turn.set(p.concern, p.cv + 1);
   }
   const order = (id) => phases.indexOf(id);
   const active = (p, phase) => p.concern && !p.solved && order(phase) >= order(CONCERNS[p.concern].from);
@@ -127,36 +501,77 @@ export function createTalk(seed, passengers, busy = [], phases = []) {
     has: (seat) => people.has(seat),
     /**
      * A crew member says something to a passenger. phase: the current phase id; turbulence: is it bumpy;
-     * item: what they hold (for give). Returns { line, kind: 'said' | 'given' | 'kept', found?, solved? }.
+     * item: what they hold (for give); kid: this passenger is the child (drawn as one).
+     * Returns { line, kind: 'said' | 'given' | 'kept', found?, solved? }.
      */
-    ask(seat, q, { phase, turbulence = false, item = null } = {}) {
+    ask(seat, q, { phase, turbulence = false, item = null, kid = false } = {}) {
       const p = people.get(seat);
       if (!p) return null;
+      const voice = kid ? 'kid' : p.voice;
+      const say = (cat, key) => {
+        const list = pool(voice, cat, key) ?? pool(voice, 'nothingInHand');
+        if (key && key === p.concern || cat === 'thanks') return inVoice(list[p.cv % list.length], voice); // about their problem
+        return inVoice(list[(p.v + hash(cat)) % list.length], voice); // (each kind of line starts its round somewhere else)
+      };
       const on = active(p, phase);
       const c = p.concern;
+      const again = p.last[q] === phase; // the same thing, twice in a row
+      p.last[q] = phase;
       switch (q) {
-        case 'greet':
-          if (on) { p.found = true; return { line: LINES.hint[c], kind: 'said', found: c }; }
-          return { line: LINES.greet[p.mood], kind: 'said' };
-        case 'need':
-          if (on) { p.found = true; return { line: LINES.ask[c], kind: 'said', found: c }; }
-          return { line: LINES.none[p.mood], kind: 'said' };
-        case 'trip':
-          return { line: LINES.trip[p.trip], kind: 'said' };
-        case 'reassure':
-          if (on && CONCERNS[c].item === 'reassure') { p.found = true; p.solved = true; return { line: LINES.calmed[c], kind: 'said', solved: c }; }
-          if (turbulence) return { line: LINES.calmTurbulence, kind: 'said' };
-          return { line: LINES.calmNone[p.mood], kind: 'said' };
-        case 'give':
-          if (!item) return { line: LINES.nothingInHand, kind: 'kept' };
-          if (on && CONCERNS[c].item === item) { p.found = true; p.solved = true; return { line: LINES.thanks[item], kind: 'given', solved: c }; }
-          return { line: LINES.notNeeded, kind: 'kept' };
+        case 'greet': {
+          if (on) {
+            const first = !p.found;
+            p.found = true;
+            return { line: say(first || !again ? 'hint' : 'hintAgain', c), kind: 'said', found: c };
+          }
+          if (p.solved && !p.thanked) { p.thanked = true; return { line: say('after', c), kind: 'said' }; }
+          if (again) return { line: say('greetAgain', p.mood), kind: 'said' };
+          if (turbulence) return { line: say('greetBumpy', p.mood), kind: 'said' };
+          const cat = phase === 'boarding' || phase === 'doors' ? 'greetBoarding' : phase === 'landing' ? 'greetLanding' : 'greet';
+          return { line: say(cat, p.mood), kind: 'said' };
+        }
+        case 'need': {
+          if (on) {
+            const first = !p.asked;
+            p.found = true; p.asked = true;
+            return { line: say(first ? 'ask' : 'waiting', c), kind: 'said', found: c };
+          }
+          return { line: say(again ? 'noneAgain' : 'none', p.mood), kind: 'said' };
+        }
+        case 'trip': {
+          const trip = kid ? p.kidTrip : p.trip;
+          const versions = pool(voice, 'trip', trip);
+          const beats = versions[p.v % versions.length];
+          const short = !kid && (p.mood === 'quiet' || p.mood === 'grumpy'); // they say one thing and stop
+          const n = p.told;
+          if (n >= (short ? 1 : beats.length)) return { line: say('tripDone', p.mood), kind: 'said' };
+          p.told = n + 1;
+          return { line: inVoice(beats[n], voice), kind: 'said' };
+        }
+        case 'reassure': {
+          if (on && CONCERNS[c].item === 'reassure' && (c === 'nervous' || p.found)) {
+            p.found = true; p.solved = true;
+            return { line: say('calmed', c), kind: 'said', solved: c };
+          }
+          // not worried, or not about that: they say what is really wrong
+          if (on) { p.found = true; return { line: say('blurt', c), kind: 'said', found: c }; }
+          if (turbulence) return { line: say('calmTurbulence', p.mood), kind: 'said' };
+          return { line: say(again ? 'calmAgain' : 'calmNone', p.mood), kind: 'said' };
+        }
+        case 'give': {
+          if (!item) return { line: say('nothingInHand'), kind: 'kept' };
+          if (on && CONCERNS[c].item === item) { p.found = true; p.solved = true; return { line: say('thanks', item), kind: 'given', solved: c }; }
+          if (on) { p.found = true; p.asked = true; return { line: say('wrongItem', c), kind: 'kept', found: c }; }
+          return { line: say('notNeeded', p.mood), kind: 'kept' };
+        }
         default:
           return null;
       }
     },
     /** The problems a crew member has found (for the screens): [{ seat, kind, label, item, solved }]. */
     known: () => [...people].filter(([, p]) => p.found).map(([seat, p]) => ({ seat, kind: p.concern, label: CONCERNS[p.concern].label, item: CONCERNS[p.concern].item, solved: p.solved })),
+    /** Who has started telling why they travel (the screens then ask them to go on): [seat]. */
+    told: () => [...people].filter(([, p]) => p.told > 0).map(([seat]) => seat),
     /** At the end: how well the cabin was looked after (null if nobody had a problem), and the rows for the debrief. */
     report(t = null) {
       const all = [...people].filter(([, p]) => p.concern);
