@@ -66,6 +66,44 @@ export class MeshB {
   part(name, color, o = {}) { return fin({ name, shape: 'mesh', autoWinding: false, vertices: this.v, faces: this.f, color, ...o }); }
 }
 
+// A skin over rings, bottom to top, closed at both ends: heads, bodies, hair, anything rounded but chunky.
+// ring: { y, rx, rz, rzB?, cx?, cz?, e?, tilt? } is a superellipse (e 2 = oval, 4 = nearly a box) with one flat facet
+// straight ahead (+Z). rx is the half width, rz the half depth ahead of the centre and rzB behind it (default rz);
+// tilt lifts the front and drops the back (y changes by tilt per metre of z). o.n = points per ring;
+// o.tf = (v) => v moves every vertex afterwards (a lean, a mirror, a turn); o.open leaves the bottom open.
+export function loft(name, rings, color, o = {}) {
+  const { n = 8, tf, open, e: e0 = 2.6, ...rest } = o;
+  const m = new MeshB();
+  const pw = (c, e) => Math.sign(c) * Math.abs(c) ** (2 / e);
+  const mid = [];
+  const rows = rings.map((r) => {
+    const e = r.e ?? e0, cx = r.cx ?? 0, cz = r.cz ?? 0;
+    const ts = Array.from({ length: n }, (_, i) => (2 * Math.PI * (i + 0.5)) / n); // from +Z toward +X
+    const sx = Math.max(...ts.map((t) => Math.abs(pw(Math.sin(t), e)))), sz = Math.max(...ts.map((t) => Math.abs(pw(Math.cos(t), e))));
+    const pts = ts.map((t) => {
+      const c = pw(Math.cos(t), e) / sz, s = pw(Math.sin(t), e) / sx;
+      const z = (c >= 0 ? r.rz : r.rzB ?? r.rz) * c;
+      return [cx + r.rx * s, r.y + (r.tilt ?? 0) * z, cz + z];
+    }).map((v) => (tf ? tf(v) : v));
+    mid.push(pts.reduce((a, v) => add(a, v), [0, 0, 0]).map((q) => q / n));
+    return pts.map((v) => m.pt(v));
+  });
+  for (let k = 0; k + 1 < rows.length; k++) {
+    const A = rows[k], B = rows[k + 1], c = add(mid[k], mid[k + 1]).map((q) => q / 2);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const q = [A[i], A[j], B[j], B[i]].map((x) => m.v[x]).reduce((a, v) => add(a, v), [0, 0, 0]).map((x) => x / 4);
+      m.quad(A[i], A[j], B[j], B[i], sub(q, c));
+    }
+  }
+  const fan = (row, c, hint) => { const ci = m.pt(c); for (let i = 0; i < n; i++) m.tri(row[i], row[(i + 1) % n], ci, hint); };
+  if (!open) fan(rows[0], mid[0], sub(mid[0], mid[1]));
+  fan(rows.at(-1), mid.at(-1), sub(mid.at(-1), mid.at(-2)));
+  return m.part(name, color, rest);
+}
+// Turn a point about the X axis through `pivot` by deg (negative leans the top back, toward -Z).
+export const leanX = (deg, pivot) => (v) => add(rotV(sub(v, pivot), [deg, 0, 0]), pivot);
+
 // A flat panel (front face at z = zf, edges back to zb) with an oval hole whose wall runs back to zh.
 // rect = [x0, y0, x1, y1]; hole centre (cx, cy), half sizes (a, b); n points round the hole.
 export function holePanel(name, color, rect, cx, cy, a, b, zf, zb, zh, n = 16, o = {}) {

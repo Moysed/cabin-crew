@@ -26,7 +26,8 @@ export const PAX_U = {
 export const PAX_POSE = {
   'passenger-seated-a': { hip: 0.5, kind: -1 }, 'passenger-seated-b': { hip: 0.5, kind: 1 },
   'passenger-seated-c': { hip: 0.5, kind: 0 }, 'passenger-seated-d': { hip: 0.5, kind: 0 },
-  'passenger-child-seated': { hip: 0.49, kind: 0 },
+  'passenger-seated-e': { hip: 0.5, kind: 0 }, 'passenger-seated-f': { hip: 0.5, kind: 0 },
+  'passenger-child-seated': { hip: 0.48, kind: 0 },
   'passenger-standing-a': { hip: 0.9, kind: 0 }, 'passenger-standing-b': { hip: 0.9, kind: 0 },
   'crew-seated': { hip: 0.5, kind: 2 },
 };
@@ -195,7 +196,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 export function addPaxAttributes(g, { head, hip, kind = 0, arm = null }) {
   const pos = g.attributes.position, col = g.attributes.color, isArm = g.attributes.paxArm, n = pos.count;
   const neckY = head[1] - 0.14, neckZ = head[2];
-  const eye = new THREE.Color('#2a2e36'); // (lib.mjs C.black: the eyes, painted with no colour variance)
+  const eye = new THREE.Color('#2a2e36'), light = new THREE.Color('#fbfbf6'); // (lib.mjs C.black: the eyes, painted with no colour variance; people.mjs EYE_LIGHT: the light in them)
   const W = new Float32Array(n * 4), P = new Float32Array(n * 4), S = new Float32Array(n * 4), E = new Float32Array(n * 4);
   const eyes = [], mouth = [];
   const lip = new THREE.Color('#b5544c'), inside = new THREE.Color('#4a1c1c'); // (people.mjs MOUTH, MOUTH_IN)
@@ -220,7 +221,7 @@ export function addPaxAttributes(g, { head, hip, kind = 0, arm = null }) {
       W[i * 4] = 0; // (a hand raised to the face is not part of the head)
     }
     if (col && y > neckY && !(isArm?.getX(i) > 0.5)) {
-      if (near(eye, i)) { eyes.push(i); eyeMin = Math.min(eyeMin, y); eyeMax = Math.max(eyeMax, y); }
+      if (near(eye, i) || near(light, i)) { eyes.push(i); eyeMin = Math.min(eyeMin, y); eyeMax = Math.max(eyeMax, y); }
       else if (near(lip, i) || near(inside, i)) { mouth.push(i); mMin = Math.min(mMin, y); mMax = Math.max(mMax, y); }
     }
   }

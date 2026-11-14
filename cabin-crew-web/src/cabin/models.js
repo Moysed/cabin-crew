@@ -30,7 +30,7 @@ export const CABIN_MODELS = [
   'handset', 'equipment-rack', 'status-tag-ok', 'status-tag-bad', 'demo-stand', 'extinguisher', 'oxygen-bottle',
   'first-aid-kit', 'megaphone', 'smoke-hood', 'fire-bag', 'aed', 'torch', 'life-vests', 'fire-kit',
   'demo-belt', 'demo-exits', 'demo-mask', 'demo-vest', 'demo-card', 'demo-devices',
-  'passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-child-seated',
+  'passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-seated-e', 'passenger-seated-f', 'passenger-child-seated',
   'passenger-standing-a', 'passenger-standing-b', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
   'sick-bag', 'belt-open', 'laptop', 'aisle-bag', 'fire-device', 'containment-bag',
   'cart-body', 'water-bottle', 'juice-carton', 'coffee-pot', 'cup',

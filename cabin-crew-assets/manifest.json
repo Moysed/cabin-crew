@@ -519,186 +519,226 @@
   },
   "passenger-seated-a": {
    "file": "glb/passenger-seated-a.glb",
-   "size": [0.52, 1.31, 0.67],
+   "size": [0.5, 1.33, 0.8],
    "bounds": {
-    "min": [-0.258, 0.002, -0.23],
-    "max": [0.258, 1.309, 0.44]
+    "min": [-0.248, 0, -0.287],
+    "max": [0.248, 1.326, 0.511]
    },
-   "tris": 832,
+   "tris": 1111,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
-    "head": [0, 1.16, -0.1],
-    "handL": [0.085, 0.63, 0.19],
-    "handR": [-0.085, 0.63, 0.19],
-    "shoulderL": [0.2, 0.96, -0.14],
-    "elbowL": [0.205, 0.67, -0.075],
-    "wristL": [0.1, 0.615, 0.14]
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.19, 0.901, -0.131],
+    "elbowL": [0.196, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
    }
   },
   "passenger-seated-b": {
    "file": "glb/passenger-seated-b.glb",
-   "size": [0.52, 1.31, 0.67],
+   "size": [0.45, 1.33, 0.74],
    "bounds": {
-    "min": [-0.258, 0.002, -0.23],
-    "max": [0.258, 1.309, 0.44]
+    "min": [-0.225, 0, -0.233],
+    "max": [0.225, 1.326, 0.511]
    },
-   "tris": 832,
+   "tris": 1123,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
-    "head": [0, 1.16, -0.1],
-    "handL": [0.085, 0.63, 0.19],
-    "handR": [-0.085, 0.63, 0.19],
-    "shoulderL": [0.2, 0.96, -0.14],
-    "elbowL": [0.205, 0.67, -0.075],
-    "wristL": [0.1, 0.615, 0.14]
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.172, 0.901, -0.131],
+    "elbowL": [0.178, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
    }
   },
   "passenger-seated-c": {
    "file": "glb/passenger-seated-c.glb",
-   "size": [0.52, 1.35, 0.69],
+   "size": [0.45, 1.38, 0.76],
    "bounds": {
-    "min": [-0.258, 0.002, -0.245],
-    "max": [0.258, 1.355, 0.44]
+    "min": [-0.225, 0, -0.252],
+    "max": [0.225, 1.378, 0.511]
    },
-   "tris": 864,
+   "tris": 1107,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
-    "head": [0, 1.16, -0.1],
-    "handL": [0.085, 0.63, 0.19],
-    "handR": [-0.085, 0.63, 0.19],
-    "shoulderL": [0.2, 0.96, -0.14],
-    "elbowL": [0.205, 0.67, -0.075],
-    "wristL": [0.1, 0.615, 0.14]
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.172, 0.901, -0.131],
+    "elbowL": [0.178, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
    }
   },
   "passenger-seated-d": {
    "file": "glb/passenger-seated-d.glb",
-   "size": [0.52, 1.35, 0.71],
+   "size": [0.5, 1.39, 0.77],
    "bounds": {
-    "min": [-0.258, 0.002, -0.266],
-    "max": [0.258, 1.355, 0.44]
+    "min": [-0.248, 0, -0.261],
+    "max": [0.248, 1.392, 0.511]
    },
-   "tris": 800,
+   "tris": 1135,
    "origin": "seat floor centre (drops straight into seat-base); faces +Z",
    "sockets": {
     "lap": [0, 0.6, 0.12],
-    "head": [0, 1.16, -0.1],
-    "handL": [0.085, 0.63, 0.19],
-    "handR": [-0.085, 0.63, 0.19],
-    "shoulderL": [0.2, 0.96, -0.14],
-    "elbowL": [0.205, 0.67, -0.075],
-    "wristL": [0.1, 0.615, 0.14]
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.19, 0.901, -0.131],
+    "elbowL": [0.196, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
+   }
+  },
+  "passenger-seated-e": {
+   "file": "glb/passenger-seated-e.glb",
+   "size": [0.5, 1.33, 0.75],
+   "bounds": {
+    "min": [-0.248, 0, -0.241],
+    "max": [0.248, 1.326, 0.511]
+   },
+   "tris": 1255,
+   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+   "sockets": {
+    "lap": [0, 0.6, 0.12],
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.19, 0.901, -0.131],
+    "elbowL": [0.196, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
+   }
+  },
+  "passenger-seated-f": {
+   "file": "glb/passenger-seated-f.glb",
+   "size": [0.46, 1.33, 0.86],
+   "bounds": {
+    "min": [-0.228, 0, -0.353],
+    "max": [0.228, 1.326, 0.511]
+   },
+   "tris": 1259,
+   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+   "sockets": {
+    "lap": [0, 0.6, 0.12],
+    "head": [0, 1.132, -0.085],
+    "handL": [0.1, 0.64, 0.22],
+    "handR": [-0.1, 0.64, 0.22],
+    "shoulderL": [0.172, 0.901, -0.131],
+    "elbowL": [0.178, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
    }
   },
   "passenger-child-seated": {
    "file": "glb/passenger-child-seated.glb",
-   "size": [0.39, 0.93, 0.54],
+   "size": [0.38, 1, 0.55],
    "bounds": {
-    "min": [-0.195, 0.17, -0.218],
-    "max": [0.195, 1.097, 0.32]
+    "min": [-0.189, 0.12, -0.237],
+    "max": [0.189, 1.123, 0.315]
    },
-   "tris": 812,
+   "tris": 1131,
    "origin": "seat floor centre; faces +Z",
    "sockets": {
-    "lap": [0, 0.56, 0.06],
-    "head": [0, 0.96, -0.11],
-    "shoulderL": [0.15, 0.81, -0.13],
-    "elbowL": [0.155, 0.6, -0.07],
-    "wristL": [0.08, 0.565, 0.08]
+    "lap": [0, 0.552, 0.033],
+    "head": [0, 0.935, -0.114],
+    "handL": [0.072, 0.581, 0.105],
+    "handR": [-0.072, 0.581, 0.105],
+    "shoulderL": [0.124, 0.769, -0.147],
+    "elbowL": [0.128, 0.585, -0.086],
+    "wristL": [0.081, 0.571, 0.069]
    }
   },
   "passenger-standing-a": {
    "file": "glb/passenger-standing-a.glb",
-   "size": [0.53, 1.72, 0.44],
+   "size": [0.53, 1.73, 0.46],
    "bounds": {
-    "min": [-0.267, 0, -0.13],
-    "max": [0.267, 1.724, 0.306]
+    "min": [-0.263, 0, -0.136],
+    "max": [0.263, 1.726, 0.322]
    },
-   "tris": 744,
+   "tris": 999,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
-    "head": [0, 1.58, -0.01]
+    "head": [0, 1.522, 0.004]
    }
   },
   "passenger-standing-b": {
    "file": "glb/passenger-standing-b.glb",
-   "size": [0.53, 1.72, 0.44],
+   "size": [0.48, 1.72, 0.46],
    "bounds": {
-    "min": [-0.267, 0, -0.13],
-    "max": [0.267, 1.724, 0.306]
+    "min": [-0.241, 0, -0.137],
+    "max": [0.241, 1.716, 0.322]
    },
-   "tris": 744,
+   "tris": 1023,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
-    "head": [0, 1.58, -0.01]
+    "head": [0, 1.522, 0.004]
    }
   },
   "ground-staff": {
    "file": "glb/ground-staff.glb",
-   "size": [0.67, 1.77, 0.29],
+   "size": [0.64, 1.72, 0.32],
    "bounds": {
-    "min": [-0.267, 0, -0.13],
-    "max": [0.404, 1.772, 0.16]
+    "min": [-0.263, 0, -0.136],
+    "max": [0.381, 1.722, 0.181]
    },
-   "tris": 916,
+   "tris": 1191,
    "origin": "floor centre; faces +Z",
    "sockets": {
-    "head": [0, 1.62, -0.01]
+    "head": [0, 1.522, 0.004]
    }
   },
   "crew-seated": {
    "file": "glb/crew-seated.glb",
-   "size": [0.52, 1.35, 0.69],
+   "size": [0.45, 1.38, 0.76],
    "bounds": {
-    "min": [-0.258, 0.002, -0.245],
-    "max": [0.258, 1.355, 0.44]
+    "min": [-0.225, 0, -0.252],
+    "max": [0.225, 1.378, 0.511]
    },
-   "tris": 952,
+   "tris": 1231,
    "origin": "seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z",
    "sockets": {
-    "head": [0, 1.16, -0.1],
-    "shoulderL": [0.2, 0.96, -0.14],
-    "elbowL": [0.205, 0.67, -0.075],
-    "wristL": [0.1, 0.615, 0.14]
+    "head": [0, 1.132, -0.085],
+    "shoulderL": [0.172, 0.901, -0.131],
+    "elbowL": [0.178, 0.645, -0.045],
+    "wristL": [0.112, 0.626, 0.17]
    }
   },
   "crew-body": {
    "file": "glb/crew-body.glb",
-   "size": [0.51, 1.48, 0.28],
+   "size": [0.45, 1.44, 0.3],
    "bounds": {
-    "min": [-0.255, 0, -0.118],
-    "max": [0.255, 1.475, 0.16]
+    "min": [-0.226, 0, -0.118],
+    "max": [0.226, 1.442, 0.181]
    },
-   "tris": 256,
+   "tris": 492,
    "origin": "floor centre; faces +Z",
    "sockets": {
-    "neck": [0, 1.48, 0]
+    "neck": [0, 1.4, 0]
    }
   },
   "crew-head": {
    "file": "glb/crew-head.glb",
-   "size": [0.26, 0.32, 0.27],
+   "size": [0.27, 0.36, 0.3],
    "bounds": {
-    "min": [-0.131, -0.112, -0.25],
-    "max": [0.131, 0.208, 0.019]
+    "min": [-0.136, -0.145, -0.282],
+    "max": [0.136, 0.211, 0.023]
    },
-   "tris": 588,
+   "tris": 539,
    "origin": "between the eyes (where the headset is); faces +Z",
    "sockets": {}
   },
   "crew-hand": {
    "file": "glb/crew-hand.glb",
-   "size": [0.12, 0.1, 0.17],
+   "size": [0.13, 0.11, 0.21],
    "bounds": {
-    "min": [-0.05, -0.05, -0.055],
-    "max": [0.074, 0.05, 0.112]
+    "min": [-0.055, -0.055, -0.099],
+    "max": [0.077, 0.055, 0.112]
    },
-   "tris": 56,
+   "tris": 100,
    "origin": "the palm; fingers toward -Z, cuff toward +Z",
    "sockets": {}
   },

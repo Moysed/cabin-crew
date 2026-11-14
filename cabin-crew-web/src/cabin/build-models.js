@@ -27,7 +27,7 @@ export const HOLD_MODEL = {
 const DRINK_MODEL = { water: 'water-bottle', juice: 'juice-carton', coffee: 'coffee-pot' };
 // the demo props are made life size; on the stand each is shrunk to fit its spot (0.22 x 0.26 m)
 const DEMO_SCALE = { belt: 0.5, exits: 0.75, mask: 0.6, vest: 0.46, card: 0.8, devices: 1 };
-export const PAX_LOOKS = ['passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d'];
+export const PAX_LOOKS = ['passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-seated-e', 'passenger-seated-f'];
 const STAND_LOOKS = ['passenger-standing-a', 'passenger-standing-b'];
 const SEAT_YAW = Math.PI; // the models face +Z, the seats face the nose (-Z)
 const RECLINE = -0.35, TRAY_DOWN = -1.4;

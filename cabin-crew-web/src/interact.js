@@ -187,7 +187,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       let styles = null;
       for (const it of cabin.items.values()) {
         if (it.mesh.userData.hit) { // an invisible hit shape (model look): it shows as a soft coloured shell while it glows
-          const m = it.mesh.material, a = on.has(it.id) ? 0.3 : glow.has(it.id) ? pulse * 0.55 : 0;
+          const m = it.mesh.material, a = on.has(it.id) ? (it.mesh.userData.faint ? 0.08 : 0.3) : glow.has(it.id) ? pulse * 0.55 : 0;
           if (a) m.color.copy(on.has(it.id) ? HOVER : GLOW);
           m.opacity = a;
           m.visible = a > 0;

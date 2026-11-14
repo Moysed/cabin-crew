@@ -357,7 +357,7 @@ export function createPeople(cabin) {
           if (key.includes(':') || fig.standing || specialKeys.has(key) || (hideSeat && fig.seat === hideSeat)) continue;
           wantTalk.set(`talk:${key}`, {
             kind: 'talk', target: key, sig: `${fig.x},${fig.z}`,
-            make: () => { const m = hitBox(0.42, 0.78, 0.46); m.position.set(fig.x, 0.86, fig.z + 0.02); return m; },
+            make: () => { const m = hitBox(0.42, 0.78, 0.46); m.position.set(fig.x, 0.86, fig.z + 0.02); m.userData.faint = true; return m; }, // (faint: a box of colour over a face hides it)
           });
         }
       }
