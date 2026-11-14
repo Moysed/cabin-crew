@@ -82,10 +82,13 @@ export function createHud({ client, onCall, onCloseCalls }) {
     // rows that share a procedure, a kind and a reason are one entry (eight unchecked items, one "why");
     // critical ones first, then in the order they happened
     const groups = [];
+    const nameOf = (station) => (r.crew ?? []).find((c) => c.station === station)?.name ?? null; // real players only
     for (const row of rows) {
       const key = `${row.critical}|${L(row.procedure)}|${row.status}|${L(row.why)}`;
       const g = groups.find((x) => x.key === key);
-      if (g) g.what.push(L(row.what)); else groups.push({ key, row, what: [L(row.what)] });
+      const who = nameOf(row.by);
+      const what = who ? `${L(row.what)} (${who})` : L(row.what); // a slip somebody made carries their name
+      if (g) g.what.push(what); else groups.push({ key, row, what: [what] });
     }
     for (const g of groups) { // the same slip at take-off and at landing: one line, x2
       const n = new Map();
@@ -99,11 +102,34 @@ export function createHud({ client, onCall, onCloseCalls }) {
         ${what.map((w) => `<b class="item">${esc(w)}</b>`).join('')}
         <div class="why">${esc(L(row.why))}</div>
       </li>`).join('');
+    // who did what: a card and one award for every real player (core awards.js)
+    const cards = (r.crew ?? []).map((c) => `
+      <li class="${c.player === client.id ? 'me' : ''}" data-award="${esc(c.award.id)}">
+        <div class="who"><b>${esc(c.station)}</b>${esc(c.name)}</div>
+        <div class="award">${esc(L(c.award.title))}</div>
+        <div class="line">${esc(L(c.award.line))}</div>
+        ${c.also.length ? `<div class="also">${t('alsoLabel')}${c.also.map((a) => `<span>${esc(L(a))}</span>`).join('')}</div>` : ''}
+        <div class="stats"><span>${t('statDid')} <b>${c.did}</b></span><span>${t('statLate')} <b>${c.late}</b></span><span>${t('statSlips')} <b>${c.slips}</b></span><span>${t('statCared')} <b>${c.cared}</b></span></div>
+      </li>`).join('');
+    // the pile-up of a flight with more than one player: what came at once, and how much of it was done in time
+    const p = r.peak;
+    const kinds = new Map();
+    for (const one of p?.runs ?? []) kinds.set(L(one.title), (kinds.get(L(one.title)) ?? 0) + 1);
+    const share = p?.total ? p.ok / p.total : 1;
+    const peak = p ? `
+      <div class="peak">
+        <h2>${t('peakTitle')}</h2>
+        <div class="came">${[...kinds].map(([k, n]) => `<span>${esc(k)}${n > 1 ? `  x${n}` : ''}</span>`).join('')}</div>
+        <div class="score"><span>${t('peakLine').replace('{ok}', p.ok).replace('{n}', p.total)}</span><div class="bar"><i style="width:${pct(share)}"></i></div><b>${pct(share)}</b></div>
+      </div>` : '';
     els.debrief.innerHTML = `
       <h1>${t('debrief')}</h1>
       <div class="stars" aria-label="${r.stars} / 3">${stars(r.stars)}</div>
       <p class="grade ${r.grade}">${r.grade === 'pass' ? t('pass') : t('fail')}</p>
       <div class="scores">${score('safety')}${score('teamwork')}${score('passengers')}</div>
+      ${cards ? `<h2>${t('crewTitle')}</h2><ul class="crew">${cards}</ul>` : ''}
+      ${r.helpers ? `<p class="dim small helpers">${t('helpersDid').replace('{n}', r.helpers)}</p>` : ''}
+      ${peak}
       <h2>${t('rows')}</h2>
       ${rows.length ? `<ol class="rows">${list}</ol>` : `<p>${t('clean')}</p>`}
       <div class="row"><button data-do="again" class="primary">${t('again')}</button></div>`;

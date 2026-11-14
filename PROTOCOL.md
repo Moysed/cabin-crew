@@ -60,6 +60,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
   players: [{ id, name, ready, station }],
   flight: null | {
     seed, t, startedAt, skipped, speed,   // flight seconds now = (client.now() - startedAt)/1000*speed + skipped
+    load,                                 // real players when the flight began (1 to 4): decides how much lands at once in the cruise
     passengers: ['1A', '1C', ...],        // the 30 seats that are taken, the same for the whole flight
     phase: { id, title:{en,th}, endsAt }, // endsAt in flight seconds
     criticals,                            // count so far
@@ -83,10 +84,20 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
       cart:       { holder, x, z },   // holder: the station pushing it, or null. While held, draw it 0.8 m in front of that player (x and z are then the last parking spot). A holder who leaves drops it back there.
     },
   },
-  result:  null | { grade, stars, scores:{ safety, teamwork, passengers }, criticals:[...] },
-  debrief: null | [{ key, t, procedure:{en,th}, what:{en,th}, status, why:{en,th}, critical }],
+  result:  null | {
+    grade, stars, scores:{ safety, teamwork, passengers }, criticals:[...],
+    load,                                 // real players when the flight began
+    crew: [{ station, player, name, did, late, slips, cared,   // one per real player: steps done, done late, mistakes, passengers looked after
+             award:{ id, title:{en,th}, line:{en,th} }, also:[{en,th}] }],   // one award each, and up to two more they earned
+    helpers,                              // steps the helper crew did
+    peak: null | { runs:[{ key, id, title:{en,th} }], total, ok },   // more than one player: what was open while the fire burned, and how many of its steps were done in time
+  },
+  debrief: null | [{ key, t, procedure:{en,th}, what:{en,th}, status, why:{en,th}, critical, by }],   // by: the station that made the slip, or null (a step nobody did)
 }
 ```
+
+- **Crew size.** The flight is laid out when it starts, from the seed and the number of real players (`load`). One player: the fire, the turbulence and the call bells come one at a time, as before. Two: one more call bell rings while the fire burns. Three: two more call bells, and the turbulence comes during the fire. Four: three more call bells, and the turbulence comes sooner. The table is `PEAK` in `cabin-crew-core/src/flight.js`. A player who joins or leaves after the start changes nothing.
+- **Awards** are picked in `cabin-crew-core/src/awards.js` from a tally the room keeps per station. Every real player gets one, no two players the same one unless nothing else fits.
 
 - **`hints`** are the steps that can be done right now. They drive the checklist on screen, which objects glow, and what the handset offers. A hint is **mine** when:
   `by` is `'any'` and my station is not in `taken`; or `by` is `'owner'` and `owner` is my station; or `by` is `'self'` and `target` is my station; or `by` is `{ notActorOf }` and my station is not in `not`; or `by` equals my role.

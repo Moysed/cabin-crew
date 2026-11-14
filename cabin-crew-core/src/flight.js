@@ -80,8 +80,12 @@ function makeFaults(rand, count) {
   return { faults, labels };
 }
 
-/** Everything that is decided by the seed before the flight starts. */
-export function makeWorld(seed, crew = DEFAULT_CREW) {
+/**
+ * Everything that is decided by the seed before the flight starts.
+ * load: how many of the crew are real players (1 to 4). One player gets the troubles one at a time;
+ * more players get them piled up (PEAK below).
+ */
+export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   const rand = rng(seed);
   const doors = crew.map((c) => c.station);
   const equipment = [];
@@ -119,14 +123,28 @@ export function makeWorld(seed, crew = DEFAULT_CREW) {
       device: rand() < 0.5 ? 'power_bank' : 'phone',
     },
   };
-  return { ...world, ...makePassengers(rand, world.fire.at) };
+  const people = makePassengers(rand, world.fire.at, load);
+  if (people.peak) world.fire.at = people.peak.at;
+  return { ...world, ...people };
 }
 
 export const EXIT_ROW = 5; // the overwing exits
 const PASSENGERS = 30; // of 48 seats
 
+// The busy part of the cruise, by the number of real players. With one player the troubles come one at a
+// time. With more they land on top of the fire, more with every player, so a team has to split up and
+// choose what waits (the fire first, the call bell after).
+// calls: extra call bells, seconds after the fire starts. turbulence: seconds after the fire starts, or
+// null to keep it in the other half of the cruise.
+export const PEAK = {
+  2: { calls: [10], turbulence: null },
+  3: { calls: [10, 50], turbulence: 32 },
+  4: { calls: [8, 26, 55], turbulence: 22 },
+};
+const FIRE_LASTS = 90;
+
 // Who is on board, and the passenger trouble of this flight: boarding, service, call bells, turbulence.
-function makePassengers(rand, fireAt) {
+function makePassengers(rand, fireAt, load = 1) {
   const all = [];
   for (let row = 1; row <= ROWS; row++) for (const s of SEATS) all.push(`${row}${s}`);
   const shuffled = (arr) => {
@@ -148,7 +166,7 @@ function makePassengers(rand, fireAt) {
   const wrong = rand() < 0.5 ? `sit:${mixSeat}` : `stand:${mixSeat}`;
   const orders = pick(8).map((seat) => ({ seat, drink: any(Object.keys(DRINKS)) }));
   const calls = pick(2).map((seat, i) => ({ seat, need: any(Object.keys(NEEDS)), at: 25 + i * 110 + Math.floor(rand() * 60) }));
-  return {
+  const out = {
     passengers,
     exitRow: {
       seats: exitSeats,
@@ -161,6 +179,18 @@ function makePassengers(rand, fireAt) {
     // light turbulence comes in the half of the cruise the fire does not use
     turbulence: { at: fireAt < 130 ? 195 + Math.floor(rand() * 40) : 25 + Math.floor(rand() * 30), unbelted: pick(3) },
   };
+  // (everything above is drawn the same way for every load, so a solo flight is the flight it always was)
+  const plan = PEAK[Math.min(4, Math.floor(load))];
+  if (plan) {
+    const at = 70 + Math.floor(rand() * 80); // the fire sits in the middle of the cruise: room for the pile-up to end
+    for (const [i, seat] of pick(plan.calls.length).entries()) {
+      out.calls.push({ seat, need: any(Object.keys(NEEDS)), at: at + plan.calls[i] + Math.floor(rand() * 8), peak: true });
+    }
+    out.turbulence.at = plan.turbulence != null ? at + plan.turbulence + Math.floor(rand() * 10)
+      : at < 110 ? 200 + Math.floor(rand() * 35) : 20 + Math.floor(rand() * 25);
+    out.peak = { at, until: at + FIRE_LASTS, load: Math.min(4, Math.floor(load)) };
+  }
+  return out;
 }
 
 // When each procedure opens: seconds into its phase. "lasts" closes it early; otherwise it runs to the phase end.
@@ -210,7 +240,7 @@ function makePlan(world, crew) {
     { key: 'safety_demo', phase: 'doors', at: 30, def: safetyDemo, ctx: {} },
     { key: 'secure_takeoff', phase: 'doors', at: 55, def: cabinSecure, ctx: secureCtx(world.secureTakeoff) },
     { key: 'seated_takeoff', phase: 'takeoff', at: 0, def: seated(20), ctx: { crew: crewIds, names: world.crewNames } },
-    { key: 'battery_fire', phase: 'cruise', at: world.fire.at, lasts: 90, def: batteryFire, ctx: { fire: world.fire } },
+    { key: 'battery_fire', phase: 'cruise', at: world.fire.at, lasts: FIRE_LASTS, def: batteryFire, ctx: { fire: world.fire } },
     { key: 'secure_landing', phase: 'landing', at: 0, lasts: 80, def: cabinSecure, ctx: secureCtx(world.secureLanding) },
     { key: 'seated_landing', phase: 'landing', at: 40, def: seated(40), ctx: { crew: crewIds, names: world.crewNames } },
     { key: 'disarm_doors', phase: 'landing', at: 95, def: disarmDoors, ctx: { doors: world.doors, exitDoors: world.exitDoors } },
@@ -218,11 +248,12 @@ function makePlan(world, crew) {
 }
 
 export class Flight {
-  constructor({ seed = 1, crew = DEFAULT_CREW, phases = PHASES } = {}) {
+  constructor({ seed = 1, crew = DEFAULT_CREW, phases = PHASES, load = 1 } = {}) {
     this.seed = seed;
     this.crew = crew;
     this.phases = phases;
-    this.world = makeWorld(seed, crew);
+    this.load = load; // real players on board: decides how much lands at once (PEAK)
+    this.world = makeWorld(seed, crew, load);
     this.t = 0;
     this.started = false;
     this.ended = false;
@@ -349,8 +380,30 @@ export class Flight {
   }
 
   /**
+   * The pile-up, for the debrief: what was open while the fire burned, and how much of it the crew did
+   * in time. null on a flight with no pile-up (one player).
+   */
+  peak() {
+    const fire = this.entries.find((e) => e.key === 'battery_fire');
+    if (!this.world.peak || !fire?.run) return null;
+    const runs = this.entries.filter((e) => e.run && e !== fire && e.key !== 'cart_service'
+      && e.opensAt >= fire.opensAt && e.opensAt < fire.closesAt);
+    if (!runs.length) return null;
+    let total = 0, ok = 0;
+    for (const e of [fire, ...runs]) {
+      for (const s of e.run.report().steps) {
+        if (s.status === 'open') continue; // an optional step nobody took
+        total += 1;
+        if (s.status === 'ok') ok += 1;
+      }
+    }
+    return { runs: [fire, ...runs].map((e) => ({ key: e.key, id: e.def.id, title: e.def.title })), total, ok };
+  }
+
+  /**
    * What went wrong, in time order, with the real reason for each.
    * With a language the words are plain strings; without one each is { en, th }.
+   * by: the crew member who did it (a step nobody did has none).
    */
   debrief(lang = null) {
     const out = [];
@@ -360,14 +413,14 @@ export class Flight {
       const rep = e.run.report();
       for (const s of rep.steps) {
         if (s.status === 'ok' || s.status === 'open') continue;
-        out.push({ key: `${e.key}/${s.key}`, t: s.t, procedure: say(rep.title), what: say(s.text), status: s.status, why: say(s.why), critical: false });
+        out.push({ key: `${e.key}/${s.key}`, t: s.t, procedure: say(rep.title), what: say(s.text), status: s.status, why: say(s.why), critical: false, by: s.by ?? null });
       }
       for (const v of rep.violations) {
         if (v.kind !== 'never') {
           const row = out.find((r) => r.key === `${e.key}/${v.key.replace(/^(early|late):/, '')}`);
           if (row) { row.critical ||= v.critical; continue; }
         }
-        out.push({ key: `${e.key}/${v.key}`, t: v.t, procedure: say(rep.title), what: say(v.text), status: v.kind, why: say(v.why), critical: v.critical });
+        out.push({ key: `${e.key}/${v.key}`, t: v.t, procedure: say(rep.title), what: say(v.text), status: v.kind, why: say(v.why), critical: v.critical, by: v.by ?? null });
       }
     }
     return out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
@@ -377,6 +430,7 @@ export class Flight {
   snapshot() {
     return {
       seed: this.seed,
+      load: this.load,
       t: this.t,
       phase: this.phase?.id ?? null,
       ended: this.ended,

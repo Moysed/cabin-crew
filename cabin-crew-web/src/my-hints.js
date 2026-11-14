@@ -22,7 +22,10 @@ export function isMine(h, seat) {
   return h.by === seat.role;
 }
 
-export const myHints = (snap, seat) => (snap?.flight?.hints ?? []).filter((h) => isMine(h, seat));
+// The most pressing first: when a fire, turbulence and call bells are all open (a flight with several players),
+// the steps on a clock go above the drinks orders, soonest deadline on top. Steps with no clock keep their order.
+export const myHints = (snap, seat) => (snap?.flight?.hints ?? []).filter((h) => isMine(h, seat))
+  .map((h, i) => [h, i]).sort(([a, i], [b, j]) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || i - j).map(([h]) => h);
 
 /** The interactable ids that should glow "do this now" for me. */
 export function glowIds(snap, seat) {

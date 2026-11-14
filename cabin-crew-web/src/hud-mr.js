@@ -56,7 +56,15 @@ export function createMrHud({ scene, client }) {
       const r = s.result;
       out.push({ text: `${t('debrief')}  ${stars(r.stars)}`, color: AMBER, size: 36 });
       out.push({ text: `${t('safety')} ${pct(r.scores.safety)}  ${t('teamwork')} ${pct(r.scores.teamwork)}  ${t('passengers')} ${pct(r.scores.passengers)}`, size: 20 });
-      for (const row of (s.debrief ?? []).slice(0, 3)) {
+      // every real player and their award; the board at a player's own door spells theirs out
+      const crew = r.crew ?? [];
+      for (const c of crew) {
+        const mine = c.player === client.id;
+        out.push({ text: cut(`${c.station} ${c.name}  ${L(c.award.title)}`, 50), size: 21, color: mine ? GREEN : c.station === station ? AMBER : '#fff3e2' });
+        if (c.station === station) out.push({ text: cut(L(c.award.line), 70), size: 17, color: DIM });
+      }
+      if (r.peak) out.push({ text: `${t('peakTitle')}  ${t('peakLine').replace('{ok}', r.peak.ok).replace('{n}', r.peak.total)}`, size: 17, color: DIM });
+      for (const row of (s.debrief ?? []).slice(0, crew.length > 2 ? 1 : 2)) {
         out.push({ text: cut(L(row.what), 54), size: 20, color: row.critical ? RED : '#fff3e2' });
         out.push({ text: cut(L(row.why), 70), size: 17, color: DIM });
       }

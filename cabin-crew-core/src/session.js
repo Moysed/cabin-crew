@@ -7,6 +7,7 @@
 
 import { Flight, PHASES } from './flight.js';
 import { createTalk, QUESTIONS } from './talk.js';
+import { blankTally, crewReport } from './awards.js';
 
 // how long a passenger's answer stays over their head (flight seconds): long enough to read it
 const bubbleFor = (line) => Math.min(11, Math.max(5, 4 + Math.max(line.en.length, line.th.length * 1.3) / 9));
@@ -174,6 +175,10 @@ export class CrewSession {
         tw.bubbles.push({ seat: msg.seat, q: msg.q, line: r.line, until: t + bubbleFor(r.line), crew: station });
         tw.known = this.talk.known();
         tw.told = this.talk.told();
+        const mine = this.#mark(station, id);
+        mine.talks += 1;
+        if (r.found) mine.found += 1;
+        if (r.solved) mine.solved += 1;
         this.#touch({ type: 'talk', seat: msg.seat, q: msg.q, crew: station, player: id, found: r.found ?? null, solved: r.solved ?? null, t });
         return { ok: true, kind: r.kind, line: r.line };
       }
@@ -211,7 +216,11 @@ export class CrewSession {
   #start(now) {
     const seed = this.fixedSeed ?? Math.floor(this.random() * 2 ** 31);
     const crew = STATIONS.map((s) => ({ id: s.station, role: s.role, station: s.station, name: s.name }));
-    this.flight = new Flight({ seed, crew, phases: this.phases });
+    // the more real players, the more lands at once in the cruise (flight.js PEAK)
+    const load = STATIONS.filter((s) => this.seats[s.station] != null).length;
+    this.flight = new Flight({ seed, crew, phases: this.phases, load });
+    this.tally = Object.fromEntries(STATIONS.map((s) => [s.station, blankTally()])); // who did what, for the debrief (awards.js)
+    for (const s of STATIONS) if (this.seats[s.station] != null) this.#mark(s.station, this.seats[s.station]); // (a player who never lifts a finger is on the list too)
     this.startedAt = now;
     this.skipped = 0;
     this.phase = 'flight';
@@ -302,7 +311,21 @@ export class CrewSession {
       this.result.scores.care = care.care;
       this.rows.push(...care.rows);
     }
+    // who did what, one award each, and how the team did when everything came at once
+    const report = crewReport(STATIONS.map((s) => ({ station: s.station, ...this.tally[s.station] })));
+    this.result.crew = report.crew;
+    this.result.helpers = report.helpers;
+    this.result.load = this.flight.load;
+    this.result.peak = this.flight.peak();
     this.#touch({ type: 'debrief', grade: this.result.grade, stars: this.result.stars });
+  }
+
+  /** The tally of a station, with the real player now acting from it written on it. */
+  #mark(station, player) {
+    const c = this.tally[station];
+    c.player = player;
+    c.name = this.players.get(player)?.name ?? null;
+    return c;
   }
 
   // ------------------------------------------------------------------ doing things
@@ -311,6 +334,19 @@ export class CrewSession {
   #do(actor, id, target, player = null) {
     const r = this.flight.act({ id, target: target ?? undefined, actor });
     if (r.kind === 'none' || r.kind === 'repeat') return r;
+    if (this.tally[actor.station]) {
+      if (player == null) { if (r.kind === 'step') this.tally[actor.station].helper += 1; }
+      else {
+        const c = this.#mark(actor.station, player);
+        if (r.kind === 'step') {
+          c.did += 1;
+          c.acts[id] = (c.acts[id] ?? 0) + 1;
+          if (r.flags.includes('late')) c.late += 1;
+          if (r.flags.some((f) => f !== 'late')) c.slips += 1; // too early, or somebody else's job
+        }
+        if (r.kind === 'violation') { c.slips += 1; c.rules[r.rule] = (c.rules[r.rule] ?? 0) + 1; }
+      }
+    }
     const w = this.world;
     const done = r.kind === 'step';
     if (done) {
@@ -472,6 +508,7 @@ export class CrewSession {
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, ready: p.ready, station: this.seatOf(p.id) })),
       flight: f && this.phase !== 'lobby' ? {
         seed: f.seed,
+        load: f.load, // real players when the flight began
         passengers: f.world.passengers, // the seats that are taken, the same for the whole flight
         t: f.t,
         startedAt: this.startedAt,
