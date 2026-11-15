@@ -1,0 +1,20 @@
+{
+  "name": "Cabin Crew Wall Clock",
+  "description": "A round wall clock with a navy rim and a coral second hand.",
+  "tags": ["cabin-crew","aircraft","crew room","decor"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"body","shape":"cylinder","radius":0.19,"height":0.045,"segments":16,"position":[0,0,0.0225],"color":"#f4f6f2","rotation":[90,0,0]},
+    {"name":"rim","shape":"torus","radius":0.19,"tube":0.018,"segments":16,"tubeSegments":5,"position":[0,0,0.04],"color":"#2f5586"},
+    {"name":"hour hand","shape":"box","size":[0.018,0.1,0.008],"position":[0.02,0.04,0.05],"color":"#2a2e36","rotation":[0,0,-30],"colorVariance":0},
+    {"name":"minute hand","shape":"box","size":[0.012,0.15,0.008],"position":[-0.05,0.05,0.056],"color":"#2a2e36","rotation":[0,0,45],"colorVariance":0},
+    {"name":"second hand","shape":"box","size":[0.006,0.15,0.006],"position":[0,-0.06,0.06],"color":"#e8674a","rotation":[0,0,170],"colorVariance":0},
+    {"name":"pin","shape":"cylinder","radius":0.014,"height":0.02,"segments":8,"position":[0,0,0.06],"color":"#2a2e36","rotation":[90,0,0],"colorVariance":0},
+    {"name":"mark 1","shape":"box","size":[0.02,0.04,0.006],"position":[0,0.15,0.048],"color":"#2a2e36","rotation":[0,0,0],"colorVariance":0},
+    {"name":"mark 2","shape":"box","size":[0.02,0.04,0.006],"position":[0.15,0,0.048],"color":"#2a2e36","rotation":[0,0,-90],"colorVariance":0},
+    {"name":"mark 3","shape":"box","size":[0.02,0.04,0.006],"position":[0,-0.15,0.048],"color":"#2a2e36","rotation":[0,0,-180],"colorVariance":0},
+    {"name":"mark 4","shape":"box","size":[0.02,0.04,0.006],"position":[-0.15,0,0.048],"color":"#2a2e36","rotation":[0,0,-270],"colorVariance":0}
+  ]
+}

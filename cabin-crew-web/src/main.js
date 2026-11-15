@@ -12,7 +12,8 @@ import { applyToon } from './cabin/toon.js';
 import { updatePaxLife, PAX_U } from './cabin/pax-life.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
-import { STATION, fireAt } from './cabin/layout.js';
+import { createCrewRoom } from './cabin/crew-room.js';
+import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END } from './cabin/layout.js';
 import { createInteract } from './interact.js';
 import { createHud } from './hud.js';
 import { createMrHud } from './hud-mr.js';
@@ -66,6 +67,49 @@ cabin ??= buildCabin();
 scene.add(cabin.root);
 cabin.root.updateMatrixWorld(true);
 const view = createView(cabin);
+const room = createCrewRoom(cabin, lib, scene); // before the flight: the crew room at the gate and the jet bridge
+// where a crew member stands before the flight: their spot at the briefing table (or by the door, with no station yet)
+const ROOM_DOOR = { x: -8.9, z: -4.2, yaw: Math.PI / 2 };
+const roomSpot = (station) => ROOM_SPOT[station] ?? ROOM_DOOR;
+room.apply(null, null); // (the screen says "crew room" before the room's first word)
+
+// Two scenes: the crew room with its jet bridge, and the cabin. One is shown at a time, with a fade to black between
+// them (a dark shell round the eyes: the same on a PC and in a headset).
+let where = 'room';
+function show(w) { where = w; cabin.root.visible = w === 'cabin'; room.root.visible = w === 'room'; }
+show('room');
+const fader = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 8), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false }));
+fader.renderOrder = 10000;
+fader.frustumCulled = false;
+fader.visible = false;
+camera.add(fader);
+const FADE = 0.45; // seconds to black, and the same back
+let fade = null; // { t, w, spot, swapped }
+/** Fade out, go to the other scene (spot: { x, z, yaw } in the crew room, or { station } in the cabin), fade in. */
+function goTo(w, spot) {
+  if (fade && !fade.swapped) { fade.w = w; fade.spot = spot; return; }
+  fade = { t: 0, w, spot, swapped: false };
+}
+function stepFade(dt) {
+  if (!fade) return;
+  fade.t += dt;
+  if (!fade.swapped && fade.t >= FADE) { show(fade.w); place(fade.spot); fade.swapped = true; }
+  const k = fade.t < FADE ? fade.t / FADE : 1 - (fade.t - FADE - 0.2) / FADE; // (a moment of black in the middle)
+  fader.material.opacity = Math.max(0, Math.min(1, k));
+  fader.visible = fader.material.opacity > 0;
+  if (fade.t > 2 * FADE + 0.2) { fade = null; fader.visible = false; }
+}
+/** Put me at a spot of the scene I am in (no fade). */
+function place(spot) {
+  if (spot.station !== undefined) {
+    const st = STATION[spot.station ?? 'L1'];
+    if (mrRig) mrRig.place(spot.station ?? 'L1'); else desktop.teleport(st.stand.x, st.stand.z, st.stand.yaw);
+  } else if (mrRig) mrRig.placeAt(spot);
+  else desktop.teleport(spot.x, spot.z, spot.yaw);
+}
+/** Through the door at the end of the jet bridge: allowed once the Purser has said go (or the checks have begun). */
+const canBoard = (s) => s?.phase === 'flight' && (s.flight?.phase?.id !== 'briefing' || !!s.flight.world?.briefing?.go);
+let boardNag = 0;
 
 // what I hold, shown in front of me (PC) or in my right hand (MR): the matching model, or a coloured box (greybox)
 const held = new THREE.Group();
@@ -158,8 +202,8 @@ const desktop = createDesktopRig({
     if (n >= 1 && n <= 9) interact.call(n - 1);
   },
 });
-desktop.teleport(0, -1.2, 0);
-desktop.look(0, -0.12);
+desktop.teleport(ROOM_DOOR.x, ROOM_DOOR.z, ROOM_DOOR.yaw); // everyone starts in the crew room
+desktop.look(ROOM_DOOR.yaw, -0.12);
 interact.mePos = () => {
   const me = mrRig ? camera.getWorldPosition(new THREE.Vector3()) : rig.position;
   return { x: me.x, z: me.z };
@@ -182,7 +226,7 @@ async function startMrFromClick() {
   desktop.enabled = false;
   if (document.pointerLockElement) document.exitPointerLock();
   mrRig = createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelButton: panelButton });
-  mrRig.place(interact.seat?.station);
+  place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   cabin.seeThrough(true);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
@@ -194,7 +238,7 @@ async function startMrFromClick() {
     hudEl.classList.remove('in-mr');
     desktop.enabled = true;
     camera.position.set(0, 1.6, 0);
-    desktop.teleport(0, -1.2, 0);
+    place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   };
 }
 
@@ -222,30 +266,43 @@ mrSupported().then((ok) => { mrBtn.hidden = !ok; });
 const hintText = new Map(); // "run/step" -> words, so a 'did' toast can say what was done after the hint is gone
 const runTitle = new Map(); // run key -> title, for the toast when it closes (closed runs leave the snapshot)
 const PASSENGER_RUNS = /^(exit_row|seat_mixup|giant_bag|cart_service|call_\d+|turbulence)$/;
-let lastPhase = null;
+let lastPhase = null, lastSeat = null, lastGo = false;
 const replies = [];
+/** Put me at a spot in the crew room: straight there if I am in it, else with a fade. */
+function putMe(spot) {
+  if (where === 'room' && !fade) place(spot);
+  else goTo('room', spot);
+}
 
 client.on('state', (s) => {
   for (const h of s.flight?.hints ?? []) hintText.set(`${h.run}/${h.key}`, h.text);
   for (const r of s.flight?.runs ?? []) runTitle.set(r.key, r.title);
   view.apply(s);
+  room.apply(s, client.id);
   interact.setSnapshot(s);
   mrHud.setSnapshot(s);
   hud.render(s);
+  const seatNow = mySeat(s, client.id)?.station ?? null;
   if (s.phase !== lastPhase) {
-    if (s.phase === 'flight' && lastPhase === 'lobby' && !mrRig) {
-      const st = STATION[mySeat(s, client.id)?.station ?? 'L1'];
-      desktop.teleport(st.stand.x, st.stand.z, st.stand.yaw);
-    }
-    if (s.phase === 'lobby') hintText.clear();
+    // the flight begins in the crew room: everyone goes to their own spot at the briefing table
+    if (s.phase === 'flight' && lastPhase === 'lobby') putMe(roomSpot(seatNow));
+    if (s.phase === 'lobby') { hintText.clear(); putMe(roomSpot(seatNow)); } // (the first word, or after the debrief: the crew room)
     lastPhase = s.phase;
-  }
+  } else if (s.phase === 'lobby' && seatNow !== lastSeat && seatNow) putMe(roomSpot(seatNow)); // a new station: its spot at the table
+  lastSeat = seatNow;
+  const go = !!s.flight?.world?.briefing?.go;
+  if (go && !lastGo && s.flight?.phase?.id === 'briefing') { hud.toast('goAircraft', 'good'); mrHud.toast(t('goAircraft'), 'good'); }
+  lastGo = go;
 });
 
 client.on('events', (events) => {
   const me = interact.seat?.station;
   for (const e of events) {
     if (e.type === 'phase') hud.phaseCard(L(PHASES.find((p) => p.id === e.id)?.title) || e.id);
+    if (e.type === 'phase' && e.id === 'preflight' && where === 'room' && !(fade?.w === 'cabin')) { // anyone still on the way is taken on board
+      goTo('cabin', { station: interact.seat?.station ?? 'L1' });
+      hud.toast('atStation', 'info');
+    }
     if (e.type === 'warn' && e.run === 'turbulence' && interact.seat?.role === 'purser') { // the Captain calls the Purser, and nobody else
       const msg = `${t('captainCalls')}: ${t('captain_turbulence_soon').replace('{n}', Math.round(e.opensAt - e.t))}`;
       hud.toast(msg, 'warn');
@@ -298,6 +355,7 @@ const NAME = {
   item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
   demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
   pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, talk: (it) => `${t('talk')} ${it.target}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
+  briefscreen: () => t('briefScreen'), briefcard: (it) => `${t('briefCard')} ${it.target}`,
   belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
 
@@ -327,6 +385,17 @@ renderer.setAnimationLoop((now) => {
     if (av) interact.followCart(av.position.x - Math.sin(av.rotation.y) * 0.8, av.position.z - Math.cos(av.rotation.y) * 0.8);
   }
   view.placeCart(interact.cart);
+  if (!fade) {
+    const me = interact.mePos(), inRoom = offCabin(me);
+    if (where === 'room' && inRoom && me.x > BRIDGE_END) { // the end of the jet bridge: through the aircraft door, and on board
+      if (canBoard(client.state)) goTo('cabin', { station: interact.seat?.station ?? 'L1' });
+      else {
+        if (mrRig) rig.position.x -= 0.15; else desktop.move(-0.15, 0); // (not yet: a step back)
+        if (time > boardNag) { boardNag = time + 3; hud.toast(client.state?.phase === 'flight' ? 'waitGo' : 'waitStart', 'info'); }
+      }
+    } else if (inRoom !== (where === 'room')) show(inRoom ? 'room' : 'cabin'); // (put somewhere else at once: the scene follows)
+  }
+  stepFade(dt);
   // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
@@ -396,6 +465,21 @@ window.game = {
   passengers: () => view.people(),
   get cart() { return { ...interact.cart }; },
   hudText: () => hudEl.innerText,
+  /** The crew room: which helpers stand at the table, are the arrows to the aircraft on, and where am I. */
+  room: () => ({ ...room.info(), where, fading: !!fade, me: interact.mePos(), offCabin: offCabin(interact.mePos()) }),
+  /** Walk on the PC toward (x, z) in steps of 5 cm, as WASD would (walls and a shut door stop you). Returns where you ended. */
+  walkTo: (x, z, maxSteps = 600) => {
+    for (let i = 0; i < maxSteps; i++) {
+      const p = desktop.feet(), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.06) break;
+      const q = desktop.move((dx / d) * 0.05, (dz / d) * 0.05);
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 0.001) break; // stuck
+    }
+    const f = desktop.feet();
+    return { x: f.x, z: f.z };
+  },
+  /** For pictures and checks: the three.js scene, the camera, and the two scenes' roots. */
+  three: { scene, camera, cabin: cabin.root, room: room.root, fader },
   /** Everyone does one thing (pax-life.js paxForce), for pictures: 0 = their own routine. */
   paxForce: (n) => { PAX_U.paxForce.value = n; },
 };

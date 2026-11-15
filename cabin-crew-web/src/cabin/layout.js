@@ -221,6 +221,51 @@ export function bagAt(seat) {
 }
 export const HANDOVER = { x: -1.72, y: 1.0, z: STATION.L1.door.z, staff: { x: -2.35, z: STATION.L1.door.z } };
 
+// ------------------------------------------------------------------ before the flight: the crew room and the jet bridge
+// The crew start in a crew room at the gate (the briefing), then walk the jet bridge to door L1. Both sit outside the
+// cabin on its left (-X), in the same frame. Walls are plain boxes (like the cabin shell).
+const L1Z = -4.2; // = STATION.L1.door.z
+/** The jet bridge: from the fuselage outside door L1 to the crew room. Inner faces. */
+export const BRIDGE = { x0: -7.7, x1: -2.01, z0: L1Z - 0.8, z1: L1Z + 0.8, height: 2.3 };
+/** The crew room at the gate. Inner faces; its doorway into the jet bridge is on its +X wall. */
+export const CREW_ROOM = {
+  x0: -12.9, x1: -7.7, z0: -6.8, z1: -1.6, height: 2.6,
+  door: { z: L1Z, width: 1.0, height: 2.1 },
+  screen: { x: -12.9, y: 1.55, z: L1Z }, // on the far wall, facing +X
+  table: { x: -10.3, z: L1Z, top: 1.0 }, // long side along X
+  lockers: { x: -10.6, z: -6.8 }, // on the -Z wall, doors toward +Z
+  clock: { x: -7.7, y: 2.3, z: -5.6 },
+};
+// where each crew member stands at the table for the briefing, facing the screen (-X): yaw PI/2 on the PC rig
+const SPOT_YAW = Math.PI / 2;
+export const ROOM_SPOT = {
+  L1: { x: -10.95, z: L1Z - 0.75, yaw: SPOT_YAW }, R1: { x: -10.95, z: L1Z + 0.75, yaw: SPOT_YAW },
+  L2: { x: -9.65, z: L1Z - 0.75, yaw: SPOT_YAW }, R2: { x: -9.65, z: L1Z + 0.75, yaw: SPOT_YAW },
+};
+/** The question card on the table in front of each spot (base centre; the card faces its crew member). */
+export const ROOM_CARD = Object.fromEntries(Object.entries(ROOM_SPOT).map(([st, p]) => {
+  const side = p.z < L1Z ? -1 : 1;
+  return [st, { x: p.x, y: CREW_ROOM.table.top + 0.025, z: L1Z + side * 0.27, yaw: side < 0 ? Math.PI : 0 }];
+}));
+/** True when a point is outside the cabin: in the jet bridge or the crew room. */
+export const offCabin = (p) => p.x < -CABIN.halfWidth - 0.05;
+/** Walking this far along the jet bridge takes you into the aircraft (a fade to the cabin). */
+export const BRIDGE_END = BRIDGE.x1 - 0.55;
+
+// Where a body (radius r) may stand: the cabin; or the jet bridge, the crew room and the doorway between them.
+// The two are separate scenes (a fade between them), so there is no way through door L1. For the PC rig.
+const DOOR_ROOM = { x0: CREW_ROOM.x1 - 0.5, x1: BRIDGE.x0 + 0.5, z0: L1Z - CREW_ROOM.door.width / 2, z1: L1Z + CREW_ROOM.door.width / 2 };
+const AREAS = [
+  { x0: -CABIN.halfWidth, x1: CABIN.halfWidth, z0: CABIN.front, z1: CABIN.rear },
+  BRIDGE, CREW_ROOM, DOOR_ROOM,
+];
+export function canStand(p, r) {
+  const inBox = (b) => p.x >= b.x0 + r && p.x <= b.x1 - r && p.z >= b.z0 + r && p.z <= b.z1 - r;
+  // a doorway is narrow: the body only needs its middle inside it, the walls on each side still hold
+  const inDoor = (b) => p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 + r * 0.4 && p.z <= b.z1 - r * 0.4;
+  return AREAS.slice(0, 3).some(inBox) || inDoor(DOOR_ROOM);
+}
+
 // The drinks cart: parked beside the front galley; its bay plate is on the galley front
 import { CART_HOME } from '../../../cabin-crew-core/src/session.js';
 export const CART = { w: 0.32, l: 0.72, h: 0.98, home: CART_HOME }; // (the room owns where home is)
@@ -290,6 +335,8 @@ export function objectFor(action, target, station = null) {
     case 'stow_cart': return 'cart:bay';
     case 'brake_cart': return 'cart:brake';
     case 'fasten_belt': return `belt:${target}`;
+    case 'start_briefing': case 'go_to_aircraft': return 'brief:screen';
+    case 'answer_safety': return target ? `brief:card:${target}` : null;
     default:
       if (action?.startsWith('demo_')) return `demo:${action.slice(5)}`;
       return null;

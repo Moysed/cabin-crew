@@ -47,7 +47,7 @@ export function createHud({ client, onCall, onCloseCalls }) {
     }).join('');
     const canStart = !!s.seats.find((x) => x.station === 'L1')?.player;
     els.lobby.innerHTML = `
-      <h1>${t('title')}</h1><p class="dim">${t('lobbyHelp')}</p>
+      <h1>${t('title')}</h1><p class="story">${t('lobbyStory')}</p><p class="dim">${t('lobbyHelp')}</p>
       <ul class="stations">${rows}</ul>
       <div class="row">
         ${me ? `<button data-do="ready:${myP?.ready ? 'off' : 'on'}" class="ghost">${myP?.ready ? t('notReady') : t('ready')}</button>` : ''}
@@ -72,11 +72,17 @@ export function createHud({ client, onCall, onCloseCalls }) {
     // the Captain on the interphone: only the Purser hears it, and has to tell the crew out loud
     const cap = purser ? f.world?.captain : null;
     const call = cap ? `<div class="captain" data-captain="${esc(cap.id)}"><b>${t('captainCalls')}</b><div>${t(`captain_${cap.id}`).replace('{n}', Math.max(0, Math.ceil(cap.until - now)))}</div><div class="tell">${t('captainTell')}</div></div>` : '';
+    // the flight of the day, while the crew are still in the crew room
+    const st = f.world?.story;
+    const story = st && f.phase?.id === 'briefing' ? `<div class="story" data-story="${esc(st.flight)}">
+        <b>Fortal Air ${esc(t('storyFlight').replace('{flight}', st.flight).replace('{from}', L(st.from)).replace('{to}', L(st.to)))}</b>
+        <div>${esc(t('storyLine').replace('{h}', Math.floor(st.mins / 60)).replace('{m}', st.mins % 60).replace('{n}', st.pax))}</div>
+        <div class="dim">${esc(t(f.world.briefing?.go ? 'room_go' : 'storyGo'))}</div></div>` : '';
     els.flight.innerHTML = `
       <div class="phase"><b>${esc(L(f.phase?.title))}</b><span class="time" id="phase-left">${f.phase ? clock(f.phase.endsAt - now) : ''}</span></div>
       <div class="me">${me ? `${t('mySeat')} <b>${me.station}</b> ${esc(L(s.seats.find((x) => x.station === me.station)?.name))}` : t('noSeat')}
         ${f.criticals ? ` <span class="bad">${f.criticals} ${t('criticals')}</span>` : ''}</div>
-      ${call}
+      ${story}${call}
       <h2>${t('todo')}</h2>
       ${items ? `<ul class="todo">${items}</ul>` : `<p class="dim">${t('nothing')}</p>`}
       ${others > 0 ? `<p class="dim small">${others} ${t('others')}</p>` : ''}`;

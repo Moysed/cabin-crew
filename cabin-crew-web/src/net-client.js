@@ -40,7 +40,7 @@ export async function connectRoom({ room, name, token = null, setup = null } = {
   net.on('cc-re', (msg) => {
     const intent = pending.get(msg.n) ?? null;
     pending.delete(msg.n);
-    emit('reply', { intent, ok: msg.ok, reason: msg.reason, kind: msg.kind, flags: msg.flags });
+    emit('reply', { intent, ok: msg.ok, reason: msg.reason, kind: msg.kind, flags: msg.flags, right: msg.right });
   });
 
   await net.connect();

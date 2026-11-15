@@ -1157,6 +1157,79 @@
     "position": [0, -0.03, 0],
     "rotation": [-90, 0, 180]
    }
+  },
+  "briefing-table": {
+   "file": "glb/briefing-table.glb",
+   "size": [1.82, 1.11, 0.82],
+   "bounds": {
+    "min": [-0.911, 0, -0.411],
+    "max": [0.911, 1.11, 0.411]
+   },
+   "tris": 372,
+   "origin": "floor centre; long side along X",
+   "sockets": {
+    "top": [0, 1.02, 0]
+   }
+  },
+  "briefing-screen": {
+   "file": "glb/briefing-screen.glb",
+   "size": [1.7, 1, 0.09],
+   "bounds": {
+    "min": [-0.85, -0.5, 0],
+    "max": [0.85, 0.5, 0.088]
+   },
+   "tris": 60,
+   "origin": "back centre on the wall; front faces +Z",
+   "sockets": {
+    "face": [0, 0, 0.09]
+   },
+   "note": "the drawn face is 1.6 x 0.9 m at socket face"
+  },
+  "crew-trolley": {
+   "file": "glb/crew-trolley.glb",
+   "size": [0.4, 1.03, 0.27],
+   "bounds": {
+    "min": [-0.2, 0, -0.125],
+    "max": [0.2, 1.028, 0.147]
+   },
+   "tris": 208,
+   "origin": "floor centre; front pocket +Z",
+   "sockets": {}
+  },
+  "crew-lockers": {
+   "file": "glb/crew-lockers.glb",
+   "size": [1.62, 1.93, 0.55],
+   "bounds": {
+    "min": [-0.81, 0, -0.26],
+    "max": [0.81, 1.93, 0.29]
+   },
+   "tris": 372,
+   "origin": "floor centre; doors face +Z",
+   "sockets": {}
+  },
+  "wall-clock": {
+   "file": "glb/wall-clock.glb",
+   "size": [0.42, 0.42, 0.07],
+   "bounds": {
+    "min": [-0.208, -0.208, 0],
+    "max": [0.208, 0.208, 0.07]
+   },
+   "tris": 340,
+   "origin": "back centre on the wall; face +Z",
+   "sockets": {}
+  },
+  "question-card": {
+   "file": "glb/question-card.glb",
+   "size": [0.22, 0.19, 0.06],
+   "bounds": {
+    "min": [-0.11, 0, -0.03],
+    "max": [0.11, 0.186, 0.03]
+   },
+   "tris": 48,
+   "origin": "base centre; card faces +Z",
+   "sockets": {
+    "face": [0, 0.115, 0.006]
+   }
   }
  }
 }

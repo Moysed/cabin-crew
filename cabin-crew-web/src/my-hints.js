@@ -50,7 +50,7 @@ export function flightNow(snap, nowMs) {
 // The procedure definitions, to know which pending call steps a real crew member could still make
 // early (a false "cabin secure"). The snapshot's runs carry step keys but not their action or rules.
 const DEFS = {
-  equipment_check: P.equipmentCheck, arm_doors: P.armDoors, safety_demo: P.safetyDemo, cabin_secure: P.cabinSecure,
+  crew_briefing: P.crewBriefing, equipment_check: P.equipmentCheck, arm_doors: P.armDoors, safety_demo: P.safetyDemo, cabin_secure: P.cabinSecure,
   seated: P.seated(0), battery_fire: P.batteryFire, disarm_doors: P.disarmDoors,
   exit_row: P.exitRowBriefing, seat_mixup: P.seatMixup, giant_bag: P.giantBag, cart_service: P.cartService,
   call_bell: P.callBell('water'), // (only the "bring" words depend on the need; a live hint carries the right ones)

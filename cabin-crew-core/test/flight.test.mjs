@@ -17,7 +17,7 @@ test('a crew that does everything right passes with three stars', () => {
   assert.deepEqual(flight.debrief('en'), [], 'nothing to explain after a clean flight');
   const opened = log.filter((e) => e.type === 'open').map((e) => e.run);
   assert.deepEqual([...opened].sort(), [
-    'arm_doors', 'battery_fire', 'call_1', 'call_2', 'cart_service', 'disarm_doors', 'equipment_check', 'exit_row',
+    'arm_doors', 'battery_fire', 'call_1', 'call_2', 'cart_service', 'crew_briefing', 'disarm_doors', 'equipment_check', 'exit_row',
     'giant_bag', 'safety_demo', 'seat_mixup', 'seated_landing', 'seated_takeoff', 'secure_landing', 'secure_takeoff', 'turbulence',
   ]);
   assert.ok(log.filter((e) => e.type === 'close').every((e) => e.complete));
@@ -96,8 +96,8 @@ test('the snapshot is plain data', () => {
   const snap = flight.snapshot();
   assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
   assert.equal(snap.phase, 'preflight');
-  assert.equal(snap.runs[0].key, 'equipment_check');
-  assert.ok(snap.runs[0].steps.every((s) => s.status === 'done'));
+  const check = snap.runs.find((r) => r.key === 'equipment_check'); // (the briefing before it went by untouched)
+  assert.ok(check && check.steps.every((s) => s.status === 'done'));
 });
 
 test('fewer crew: a flight with two crew still works', () => {

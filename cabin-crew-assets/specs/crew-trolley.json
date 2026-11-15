@@ -1,0 +1,21 @@
+{
+  "name": "Cabin Crew Crew Trolley",
+  "description": "A navy crew trolley bag with its handle pulled up and a coral luggage tag.",
+  "tags": ["cabin-crew","aircraft","crew room","bag"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"shell","shape":"box","size":[0.38,0.56,0.24],"position":[0,0.32,0],"color":"#2f5586","taper":[0.97,0.97]},
+    {"name":"front pocket","shape":"box","size":[0.3,0.3,0.03],"position":[0,0.26,0.13],"color":"#24405f"},
+    {"name":"pocket zip","shape":"box","size":[0.3,0.012,0.035],"position":[0,0.415,0.13],"color":"#8d939b","colorVariance":0},
+    {"name":"corner guard","shape":"box","size":[0.06,0.06,0.25],"position":[0.17,0.07,0],"color":"#2a2e36","mirror":true},
+    {"name":"top handle","shape":"box","size":[0.14,0.025,0.03],"position":[0,0.625,0.04],"color":"#2a2e36"},
+    {"name":"wheel 1","shape":"cylinder","radius":0.035,"height":0.03,"segments":8,"position":[-0.14,0.035,-0.09],"color":"#2a2e36","rotation":[0,0,90],"colorVariance":0},
+    {"name":"wheel 2","shape":"cylinder","radius":0.035,"height":0.03,"segments":8,"position":[0.14,0.035,-0.09],"color":"#2a2e36","rotation":[0,0,90],"colorVariance":0},
+    {"name":"handle bar","shape":"tube","points":[[-0.12,0.6,-0.1],[-0.12,1,-0.1]],"radius":0.012,"segments":6,"cap":0,"color":"#c3c8ce","colorVariance":0},
+    {"name":"handle bar 2","shape":"tube","points":[[0.12,0.6,-0.1],[0.12,1,-0.1]],"radius":0.012,"segments":6,"cap":0,"color":"#c3c8ce","colorVariance":0},
+    {"name":"handle grip","shape":"box","size":[0.28,0.035,0.04],"position":[0,1.01,-0.1],"color":"#2a2e36"},
+    {"name":"tag","shape":"box","size":[0.06,0.09,0.008],"position":[0.12,0.66,0.06],"color":"#e8674a","rotation":[10,0,-8],"colorVariance":0}
+  ]
+}

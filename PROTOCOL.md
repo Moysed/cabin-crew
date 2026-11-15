@@ -36,12 +36,13 @@ Plain JSON messages. `n` is optional: a number the room echoes in its reply.
 | `{ t:'ready', on }` | lobby | Show ready or not |
 | `{ t:'start' }` | lobby | Start the flight. Needs a Purser (someone at `L1`). Empty stations get helper crew. |
 | `{ t:'act', id, target? }` | flight | "I did this": an action id from section 6, and what it was done to |
+| `{ t:'act', id:'answer', target:'<my station>:<choice>' }` | briefing | My answer to my own safety question (`world.briefing.questions`, choice 0 to 2). The room says if it was right (`right` in the reply). `answer_safety` and `answer_wrong` sent directly are refused (`bad_action`) |
 | `{ t:'cart', do:'take' }` | flight | Start pushing the drinks cart. Refused (`taken`) while someone else pushes it |
 | `{ t:'cart', do:'park', x, z }` | flight | Leave the cart at that spot. Only the one pushing it (`not_yours`) |
 | `{ t:'again' }` | debrief | Back to the lobby, seats kept |
 | `{ t:'skip' }` | flight, dev rooms only | Jump to the next phase |
 
-The reply goes only to the sender: `{ t:'cc-re', n, ok, reason?, kind?, flags? }`.
+The reply goes only to the sender: `{ t:'cc-re', n, ok, reason?, kind?, flags?, right? }` (`right`: the briefing answer was the right one).
 - `ok:false` reasons: `not_now`, `no_seat`, `taken`, `not_yours`, `bad_station`, `bad_action`, `bad_target`, `no_purser`, `unknown`, `too_fast`.
 - For `act`, `kind` is `step` (it counted; `flags` may hold `early`, `late`, `wrong_crew`, `same_crew`), `violation` (it was a mistake), `rejected` (too soon, try again later) or `repeat` (already done).
 - An `act` that no open procedure knows comes back `not_now`. That is how levers and handsets stay inert outside their moment.
@@ -67,6 +68,8 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
     runs:  [{ key, id, title:{en,th}, closesAt, steps:[{ key, status, flags, by }] }],   // open procedures only
     hints: [{ run, key, action, target, by, owner, not, group, taken, score, quiet, deadline, optional, text:{en,th} }],
     world: {
+      story:     { airline, flight, from:{en,th}, to:{en,th}, mins, pax },   // the flight of the day ('Fortal Air', 'FA 512', a route, rough minutes, passengers)
+      briefing:  { started, questions, answered:{ L1:true, ... }, wrong:{ L1:1, ... }, go },   // questions: { L1:{ id, q:{en,th}, choices:[{en,th} x3] }, ... } during the briefing (never the right one), null after it
       doors:     { L1:{ armed, open, slide }, ... },
       equipment: { 'L1:extinguisher':{ checked, defect, reported }, ... },   // defect: null | 'missing' | 'expired' | 'seal_broken', known once checked
       secure:    null | { run, galley, lav, faults:[{ id, kind, seat, row, zone, fixed }] },
@@ -98,6 +101,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 }
 ```
 
+- **Before the flight.** The briefing phase happens in the crew room at the gate (a separate scene on the screens). The Purser starts it at the screen (`start_briefing`), every crew member answers one safety question (`answer`), then the Purser takes the crew to the aircraft (`go_to_aircraft`, optional): the briefing then ends 15 s later (`WALK_TO_AIRCRAFT`) instead of at its full 60 s, time to walk the jet bridge. Nobody is in the passenger seats during `briefing` and `preflight` (`NO_PASSENGERS`): `talk` is `not_now` and the screens draw an empty cabin; the passengers are on board from `boarding`.
 - **Crew size.** The flight is laid out when it starts, from the seed and the number of real players (`load`). One player: the fire, the turbulence and the call bells come one at a time, as before. Two: one more call bell rings while the fire burns. Three: two more call bells, and the turbulence comes during the fire. Four: three more call bells, and the turbulence comes sooner. The table is `PEAK` in `cabin-crew-core/src/flight.js`. A player who joins or leaves after the start changes nothing.
 - **The Captain's warning.** 30 s before turbulence the Captain calls the Purser (`warn` event, `world.captain`, quiet hints). The turbulence steps can be done from then on and their clocks only start when it begins, so a crew that hears about it is ready before the first bump. Turbulence now lasts its full 50 s even when every step is done. If nothing was done ahead, the debrief gets a row (`turbulence/warning`).
 - **Awards** are picked in `cabin-crew-core/src/awards.js` from a tally the room keeps per station. Every real player gets one, no two players the same one unless nothing else fits.
@@ -135,11 +139,18 @@ The cabin frame: metres, +Y up, aisle along Z, the nose at −Z, origin on the f
 | Front door area | −5.0 to −3.4 | Doors L1 (x −1.8) and R1 (x +1.8) at z −4.2, front galley, Purser panel |
 | Seat rows 1 to 8 | −3.2 to 3.2 | Row r is centred at z = −2.8 + (r−1) × 0.8. Seats A B C at x −1.55 −1.05 −0.55, D E F at x 0.55 1.05 1.55. Aisle 0.5 m wide. |
 | Rear door area | 3.4 to 5.0 | Doors L2 and R2 at z 4.2, rear galley, lavatory |
+| Jet bridge (own scene) | x −7.7 to −2.0, z −5.0 to −3.4 | A glass tube from the crew room to door L1, 2.3 m high. Walking into the aircraft door at its end (x > −2.6) fades the screen to black and puts you at your station in the cabin, once the Purser has said go |
+| Crew room (own scene) | x −12.9 to −7.7, z −6.8 to −1.6 | The gate crew room, 2.6 m high: briefing screen on the far wall (x −12.9), the high table at x −10.3, lockers, clock. Crew stand at the table: L1/R1 at x −10.95, L2/R2 at x −9.65, z −4.2 ± 0.75, facing the screen |
+
+The cabin and the crew room with its jet bridge are two scenes: only one is drawn at a time, and moving from one to the other fades the screen. The lobby and the briefing are in the crew room; the flight is in the cabin (a crew member still in the room when pre-flight starts is faded to their station).
 
 Every interactable is "reach it, then press the trigger" in this greybox pass (real lever pulls and pours come later). Reach: a hand within about 0.25 m. On a PC: look at it within 2.5 m and click.
 
 | Action `id` | `target` | Object in the cabin | Notes |
 |---|---|---|---|
+| `start_briefing` | none | The briefing screen in the crew room (`brief:screen`) | Purser only; the screen then shows the questions being answered |
+| `answer_safety` | none (sent as the `answer` act) | My question card on the table (`brief:card:<station>`) | Opens the three answers; only my own card |
+| `go_to_aircraft` | none | The briefing screen (`brief:screen`) | Purser only, once every crew member has answered; green arrows light the way along the jet bridge |
 | `check_item` | equipment id, e.g. `L1:extinguisher` | The item on the rack at its station (4 per station) | After checking, show a green tick, or a red tag with the defect |
 | `arm_door` / `disarm_door` | door id | The arming lever on that door | Lever position comes from `world.doors[id].armed` |
 | `crosscheck_door` | door id | The round indicator window on that door | You must walk to the door. Own-door checks get flagged `wrong_crew`. |

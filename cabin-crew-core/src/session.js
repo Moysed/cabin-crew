@@ -26,8 +26,13 @@ const GROUND = { id: 'ground', role: 'ground', station: null };
 export const CART_HOME = { x: 0.82, z: -4.56 };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// Greybox timing: the briefing is short until it has its own content.
-export const GREYBOX_PHASES = PHASES.map((p) => (p.id === 'briefing' ? { ...p, s: 15 } : p));
+// (the briefing used to be a short wait before it had content; the name stays for the callers)
+export const GREYBOX_PHASES = PHASES;
+// When the Purser takes the crew to the aircraft, the briefing ends this long after: time to walk the jet bridge.
+export const WALK_TO_AIRCRAFT = 15;
+
+// The phases before the passengers come on board: nobody to talk to yet.
+export const NO_PASSENGERS = new Set(['briefing', 'preflight']);
 
 const NPC = {
   actionTime: 3, // seconds a helper takes to do one thing
@@ -121,7 +126,18 @@ export class CrewSession {
         if (!station) return { ok: false, reason: 'no_seat' };
         if (typeof msg.id !== 'string' || msg.id.length > 40) return { ok: false, reason: 'bad_action' };
         if (msg.target != null && (typeof msg.target !== 'string' || msg.target.length > 40)) return { ok: false, reason: 'bad_target' };
+        if (msg.id === 'answer_safety' || msg.id === 'answer_wrong') return { ok: false, reason: 'bad_action' }; // (only the room says which it was)
         this.#clock(now);
+        if (msg.id === 'answer') { // the briefing question: { id:'answer', target:'<my station>:<choice>' }
+          const [st, pick] = String(msg.target ?? '').split(':');
+          const q = this.flight.world.quiz[st];
+          if (st !== station || !q || !/^\d$/.test(pick ?? '')) return { ok: false, reason: 'bad_target' };
+          const right = Number(pick) === q.right;
+          const r = this.#do(this.#crew(station), right ? 'answer_safety' : 'answer_wrong', station, id);
+          if (r.kind === 'none') return { ok: false, reason: 'not_now' };
+          if (!right && r.kind !== 'none') { const b = this.world.briefing; b.wrong[station] = (b.wrong[station] ?? 0) + 1; }
+          return { ok: true, kind: r.kind, flags: r.flags ?? [], right };
+        }
         const r = this.#do(this.#crew(station), msg.id, msg.target ?? null, id);
         return r.kind === 'none' ? { ok: false, reason: 'not_now' } : { ok: true, kind: r.kind, flags: r.flags ?? [] };
       }
@@ -159,7 +175,7 @@ export class CrewSession {
         return { ok: false, reason: 'bad_action' };
       }
       case 'talk': {
-        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        if (this.phase !== 'flight' || NO_PASSENGERS.has(this.flight.phase?.id)) return { ok: false, reason: 'not_now' };
         const station = this.seatOf(id);
         if (!station) return { ok: false, reason: 'no_seat' };
         if (typeof msg.seat !== 'string' || !this.talk.has(msg.seat)) return { ok: false, reason: 'bad_target' };
@@ -230,7 +246,10 @@ export class CrewSession {
     this.npc = Object.fromEntries(STATIONS.map((s) => [s.station, { busyUntil: 0, todo: null }]));
     this.seen = new Map(); // hint -> flight time it first became possible
     const w = this.flight.world;
+    const questions = Object.fromEntries(Object.entries(w.quiz).map(([st, q]) => [st, { id: q.id, q: q.q, choices: q.choices }])); // (never which one is right)
     this.world = {
+      story: w.story, // the flight of the day: airline, flight number, route, rough time, passengers
+      briefing: { started: false, questions, answered: {}, wrong: {}, go: false },
       doors: Object.fromEntries(w.doors.map((d) => [d, { armed: false, open: w.exitDoors.includes(d), slide: false }])),
       equipment: Object.fromEntries(w.equipment.map((i) => [i, { checked: false, defect: null, reported: false }])),
       secure: null,
@@ -272,6 +291,7 @@ export class CrewSession {
       this.events.push(e);
       this.changed = true;
       if (e.type === 'phase') {
+        if (e.id === 'preflight') this.world.briefing.questions = null; // (done with: keeps the snapshots small)
         if (e.id === 'doors') for (const d of Object.values(this.world.doors)) d.open = false; // the gate agent shuts the door
         if (e.id === 'debrief') return this.#finish();
       }
@@ -382,6 +402,17 @@ export class CrewSession {
       if (id === 'secure_galley' && w.secure) w.secure.galley = true;
       if (id === 'check_lav' && w.secure) w.secure.lav = true;
       if (id === 'sit_jumpseat') w.seated[target] = true;
+      if (id === 'start_briefing') w.briefing.started = true;
+      if (id === 'answer_safety') w.briefing.answered[target] = true;
+      if (id === 'go_to_aircraft') {
+        w.briefing.go = true;
+        // the briefing is over: it ends once the crew have walked to the aircraft, not when its clock runs out
+        const end = this.flight.phaseStart.preflight - WALK_TO_AIRCRAFT;
+        if (this.flight.phase?.id === 'briefing' && this.flight.t < end) {
+          this.skipped += end - this.flight.t;
+          this.#handle(this.flight.tick(end));
+        }
+      }
       if (id.startsWith('demo_')) w.demo.push(id.slice(5));
       const fw = this.flight.world;
       const b = w.boarding;

@@ -57,6 +57,9 @@ test('session: talking needs a seat in the flight, puts a bubble over the passen
   assert.equal(s.intent('a', { t: 'talk', seat: '1A', q: 'greet' }, 1000).reason, 'not_now');
   s.intent('a', { t: 'start' }, 1000);
   const seat = s.flight.world.passengers[0];
+  assert.equal(s.intent('a', { t: 'talk', seat, q: 'greet' }, 1000).reason, 'not_now', 'nobody on board during the briefing');
+  s.intent('a', { t: 'skip' }, 1000); s.intent('a', { t: 'skip' }, 1000); // -> boarding
+  assert.equal(s.flight.phase.id, 'boarding');
   assert.equal(s.intent('a', { t: 'talk', seat: 'ZZ', q: 'greet' }, 1100).reason, 'bad_target');
   assert.equal(s.intent('a', { t: 'talk', seat, q: 'dance' }, 1100).reason, 'bad_action');
   const r = s.intent('a', { t: 'talk', seat, q: 'trip' }, 1100);

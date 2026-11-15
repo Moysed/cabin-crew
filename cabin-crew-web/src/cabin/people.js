@@ -9,6 +9,7 @@ import { PALETTE, text } from './build.js';
 import { paxLook } from './build-models.js';
 import { t, L, drinkName } from '../i18n.js';
 import { hitBox } from './models.js';
+import { NO_PASSENGERS } from '../../../cabin-crew-core/src/session.js';
 
 const CAP = 40; // 30 passengers, plus room to spare
 const SHIRTS = ['#7a8fa6', '#a67a6b', '#6f9a7d', '#b59a5a', '#8a7aa6', '#5f7f8f', '#a6866f', '#6d7d5a', '#9a6f86', '#7f8a96'];
@@ -25,6 +26,7 @@ const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
  */
 export function figuresOf(flight) {
   const out = new Map();
+  if (NO_PASSENGERS.has(flight?.phase?.id)) return out; // (the cabin is empty until boarding)
   for (const seat of flight?.passengers ?? []) { const p = sitAt(seat); if (p) out.set(seat, p); }
   const b = flight?.world?.boarding;
   for (const e of b?.exitRow ?? []) if (e.moved && e.to) out.set(e.seat, sitAt(e.to));

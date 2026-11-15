@@ -16,7 +16,10 @@ function humanActs(session, id, now, { skip = () => false } = {}) {
             : typeof h.by === 'object' ? !h.not.includes(station)
               : h.by === role));
     if (!mine) return;
-    const r = session.intent(id, { t: 'act', id: mine.action, target: mine.target ?? undefined }, now);
+    // the briefing question: the player picks the right choice, the room says it was right
+    const intent = mine.action === 'answer_safety' ? { t: 'act', id: 'answer', target: `${station}:${session.flight.world.quiz[station].right}` }
+      : { t: 'act', id: mine.action, target: mine.target ?? undefined };
+    const r = session.intent(id, intent, now);
     if (!r.ok) return;
   }
 }
@@ -185,7 +188,7 @@ test('the in-tab client has the session client shape', async () => {
   assert.equal(states.at(-1).seats[0].player, 'me');
   assert.equal(client.send({ t: 'start' }).ok, true);
   assert.equal(client.state.phase, 'flight');
-  now += 20000;
+  now += 65000; // (the briefing is 60 s)
   await new Promise((r) => setTimeout(r, 30));
   assert.ok(events.some((e) => e.type === 'phase' && e.id === 'preflight'), 'the clock moved the flight on');
   assert.ok(client.state.flight.hints.length > 0);

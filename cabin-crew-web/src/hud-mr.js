@@ -90,7 +90,11 @@ export function createMrHud({ scene, client }) {
       calls = c;
       if (!visible) return;
       if (!c) { callPanel.lines([]); return; }
-      if (c.talk && c.at) { // by the passenger, over the aisle, facing it
+      if (c.quiz && c.at) { // over my question card in the crew room, facing me
+        const s = c.at.z < -4.2 ? -1 : 1;
+        callPanel.mesh.position.set(c.at.x, 1.5, c.at.z + s * 0.08);
+        callPanel.mesh.rotation.set(0, s < 0 ? Math.PI : 0, 0);
+      } else if (c.talk && c.at) { // by the passenger, over the aisle, facing it
         const side = c.at.x < 0 ? -1 : 1;
         callPanel.mesh.position.set(side * 0.25, 1.45, c.at.z);
         callPanel.mesh.rotation.set(0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0);

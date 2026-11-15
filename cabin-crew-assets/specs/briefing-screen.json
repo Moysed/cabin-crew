@@ -1,0 +1,16 @@
+{
+  "name": "Cabin Crew Briefing Screen",
+  "description": "A wall screen for the briefing: black frame, dark face (the game draws the flight on it), a green power light.",
+  "tags": ["cabin-crew","aircraft","crew room","screen"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"face","position":[0,0,0.09],"tags":["socket"]}],
+  "parts": [
+    {"name":"mount","shape":"box","size":[0.4,0.3,0.03],"position":[0,0,0.015],"color":"#3a3f47"},
+    {"name":"frame","shape":"box","size":[1.7,1,0.05],"position":[0,0,0.055],"color":"#2a2e36"},
+    {"name":"bezel","shape":"box","size":[1.62,0.92,0.01],"position":[0,0,0.083],"color":"#1d2026","colorVariance":0},
+    {"name":"logo bar","shape":"box","size":[0.24,0.025,0.012],"position":[0,-0.475,0.082],"color":"#8d939b","colorVariance":0},
+    {"name":"power light","shape":"box","size":[0.02,0.012,0.012],"position":[0.78,-0.475,0.082],"color":"#4fb86a","glow":1.2,"colorVariance":0}
+  ]
+}

@@ -36,6 +36,13 @@ export function createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelBu
       rig.updateMatrixWorld(true);
     },
 
+    /** Put the player at a spot ({ x, z, yaw } in the cabin frame, yaw as the PC rig's): the crew room before the flight. */
+    placeAt(spot) {
+      rig.position.set(spot.x, 0, spot.z);
+      rig.rotation.set(0, spot.yaw, 0);
+      rig.updateMatrixWorld(true);
+    },
+
     /** Hands this frame, for interact.update: [{ key, pos }]. */
     sources() {
       const out = [];

@@ -1,7 +1,8 @@
 // PC controls for testing: WASD to walk, mouse look (pointer lock), click to trigger what the crosshair is on.
-// Eye height 1.6 m. The walls (and the galley and lavatory blocks) keep you inside the cabin; seats do not.
+// Eye height 1.6 m. The walls (and the galley and lavatory blocks) keep you in the cabin, the jet bridge and the
+// crew room (layout.js canStand: two separate scenes, a fade takes you from one to the other). Seats do not stop you.
 import * as THREE from 'three';
-import { CABIN, GALLEY, LAV } from './cabin/layout.js';
+import { CABIN, GALLEY, LAV, canStand } from './cabin/layout.js';
 
 const R = 0.25; // body radius
 const SPEED = 2.2; // m/s
@@ -32,10 +33,19 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
-  /** Keep a point out of the walls and the two solid blocks. */
+  /** A step from `from` to p: slide along a wall rather than stop dead, and stay put where neither works. */
+  function walk(from, p) {
+    if (canStand(p, R)) return;
+    if (canStand({ x: p.x, z: from.z }, R)) { p.z = from.z; return; }
+    if (canStand({ x: from.x, z: p.z }, R)) { p.x = from.x; return; }
+    p.x = from.x; p.z = from.z;
+  }
+  /** Keep a point out of the two solid blocks (and, when it is nowhere it may stand, in the cabin). */
   function collide(p) {
-    p.x = Math.max(-CABIN.halfWidth + R, Math.min(CABIN.halfWidth - R, p.x));
-    p.z = Math.max(CABIN.front + R, Math.min(CABIN.rear - R, p.z));
+    if (!canStand(p, R)) {
+      p.x = Math.max(-CABIN.halfWidth + R, Math.min(CABIN.halfWidth - R, p.x));
+      p.z = Math.max(CABIN.front + R, Math.min(CABIN.rear - R, p.z));
+    }
     for (const b of [GALLEY, LAV]) {
       const x0 = b.x0 - R, x1 = b.x1 + R, z0 = b.z0 - R, z1 = b.z1 + R;
       if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) continue;
@@ -53,8 +63,10 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
       if (keys.has('KeyE')) yaw -= dt * 1.8;
       if (f || s) {
         const n = Math.hypot(f, s);
+        const from = { x: rig.position.x, z: rig.position.z };
         rig.position.x += ((-Math.sin(yaw) * f + Math.cos(yaw) * s) / n) * SPEED * dt;
         rig.position.z += ((-Math.cos(yaw) * f - Math.sin(yaw) * s) / n) * SPEED * dt;
+        walk(from, rig.position);
       }
       collide(rig.position);
       rig.rotation.set(0, yaw, 0);
@@ -68,6 +80,15 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
       api.update(0);
     },
     look(toYaw, toPitch = 0) { yaw = toYaw; pitch = toPitch; api.update(0); },
+    /** One step as walking does it (walls and doors stop it), for tests. */
+    move(dx, dz) {
+      const from = { x: rig.position.x, z: rig.position.z };
+      rig.position.x += dx;
+      rig.position.z += dz;
+      walk(from, rig.position);
+      collide(rig.position);
+      return { x: rig.position.x, z: rig.position.z };
+    },
     /** The crosshair ray, world space. */
     ray() {
       camera.updateWorldMatrix(true, false);

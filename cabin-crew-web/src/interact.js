@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { REACH, CART, CART_REACH, clampCart } from './cabin/layout.js';
 import { PALETTE } from './cabin/build.js';
 import { mySeat, glowIds, callsFor } from './my-hints.js';
-import { t } from './i18n.js';
+import { t, L } from './i18n.js';
 
 const HOVER = new THREE.Color(PALETTE.hover);
 const GLOW = new THREE.Color(PALETTE.amber);
@@ -112,6 +112,23 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         return null;
       }
       case 'handover': return hold === 'bag' ? { id: 'bag_to_door', give: true } : { local: 'needBag' };
+      case 'briefscreen': { // the Purser runs the briefing from the screen
+        const b = w?.briefing;
+        if (!b) return null;
+        if (seat?.role !== 'purser') return { local: 'purserOnly' };
+        if (!b.started) return { id: 'start_briefing' };
+        if (b.go) return { local: 'goAircraft' };
+        if (Object.keys(b.answered).length < 4) return { local: 'notAllAnswered' };
+        return { id: 'go_to_aircraft' };
+      }
+      case 'briefcard': { // my own safety question
+        const b = w?.briefing;
+        if (!b) return null;
+        if (item.target !== seat?.station) return { local: 'notYourCard' };
+        if (!b.started) return { local: 'waitBriefing' };
+        if (b.answered[item.target] || !b.questions?.[item.target]) return { local: 'answeredAlready' };
+        return { quiz: item.target };
+      }
       case 'cart': return { cart: true };
       case 'brake': return { id: 'brake_cart' };
       case 'bay': return api.haveCart() ? { id: 'stow_cart' } : { local: 'needCart' };
@@ -144,6 +161,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     /** The room's answer to my own request: what I handed over is gone from my hands. */
     onReply(r) {
       if (r?.ok && r.intent?.t === 'talk' && r.kind === 'given') { setHold(null); return; } // the passenger took it
+      if (r?.ok && r.intent?.id === 'answer') { hud.toast(r.right ? 'quizRight' : 'quizWrong', r.right ? 'good' : 'warn'); return; }
       const id = r?.intent?.id;
       if (!r?.ok || !id || (r.kind !== 'step' && r.kind !== 'violation')) return;
       if (/^(serve_|give_)/.test(id) || id === 'bag_to_door') setHold(null);
@@ -232,6 +250,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (what.local) { hud.toast(what.local, 'info'); return what; }
       if (what.calls) { api.openCalls(what.calls); return what; }
       if (what.talk) { api.openTalk(what.talk, item.pos); return what; }
+      if (what.quiz) { calls = { quiz: what.quiz, at: item.pos }; api.renderCalls(); return what; }
       if (what.cart) {
         if (cart.holder && !cart.pushing) { hud.toast('cartBusy', 'info'); return { ...what, busy: true }; }
         const mine = cart.pushing; // (offline the room answers inside send(), so read this first)
@@ -252,11 +271,26 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     openTalk(paxSeat, at = null) { calls = { talk: paxSeat, at }; api.renderCalls(); },
     closeCalls() { calls = null; for (const fn of callListeners) fn(null); },
     renderCalls() {
+      if (calls.quiz) {
+        const q = world()?.briefing?.questions?.[calls.quiz];
+        if (!q || world()?.briefing?.answered?.[calls.quiz]) { api.closeCalls(); return; }
+        const list = q.choices.map((c) => ({ label: L(c), text: '', ready: true }));
+        for (const fn of callListeners) fn({ quiz: calls.quiz, talk: true, at: calls.at, title: `${t('quizTitle')}: ${L(q.q)}`, list });
+        return;
+      }
       if (calls.talk) { for (const fn of callListeners) fn({ talk: calls.talk, at: calls.at, title: `${t('talkTo')} ${calls.talk}`, list: talkList() }); return; }
       const list = callsFor(snap, seat); for (const fn of callListeners) fn({ station: calls.station, list });
     },
     /** Make one call from the open panel (index into the list, or { action, target }); in the talk menu, say that line. */
     call(which) {
+      if (calls?.quiz) { // one of the three answers: the room says if it was the right one
+        const q = world()?.briefing?.questions?.[calls.quiz];
+        const i = typeof which === 'number' ? which : -1;
+        if (!q || !(i >= 0 && i < q.choices.length)) return { error: 'no_call' };
+        send({ id: 'answer', target: `${calls.quiz}:${i}` });
+        api.closeCalls();
+        return { answer: i };
+      }
       if (calls?.talk) {
         const opt = typeof which === 'number' ? talkList()[which] : talkList().find((x) => x.q === which.q);
         if (!opt) return { error: 'no_call' };

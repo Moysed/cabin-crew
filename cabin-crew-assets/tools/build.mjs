@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const T = 'C:/Users/forta/OneDrive/Desktop/moysed/AI/Almondo-local/ψ/tools/lowpoly';
 const sdk = await import('file:///' + T + '/sdk/lowpoly-bake.js');
 
-const groups = ['split', 'shell', 'stations', 'people', 'trouble', 'emergency', 'demo'];
+const groups = ['split', 'shell', 'stations', 'people', 'trouble', 'emergency', 'demo', 'briefing'];
 const defs = [];
 const checks = {};
 for (const g of groups) {

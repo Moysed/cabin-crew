@@ -9,6 +9,7 @@ import { ProcedureRun } from './procedure.js';
 import {
   equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
   exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight, TURBULENCE_WARNING,
+  crewBriefing, SAFETY_QUESTIONS, ROUTES,
 } from './procedures/index.js';
 
 // The Captain calls the Purser this long before turbulence (flight seconds). See the "warn" entry in makePlan.
@@ -88,6 +89,26 @@ function makeFaults(rand, count) {
  * load: how many of the crew are real players (1 to 4). One player gets the troubles one at a time;
  * more players get them piled up (PEAK below).
  */
+// The flight of the day and each crew member's safety question for the briefing. Its own random stream, so the
+// rest of a seeded flight is exactly what it was before the briefing had content.
+function makeStory(seed, stations, pax) {
+  const rand = rng((seed ^ 0x5eed) >>> 0);
+  const route = ROUTES[Math.floor(rand() * ROUTES.length)];
+  const pool = SAFETY_QUESTIONS.map((q, i) => i);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const quiz = {};
+  stations.forEach((st, k) => {
+    const q = SAFETY_QUESTIONS[pool[k % pool.length]];
+    const order = q.choices.map((c, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    quiz[st] = { id: q.id, q: q.q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) };
+  });
+  return {
+    story: { airline: 'Fortal Air', flight: `FA ${200 + Math.floor(rand() * 700)}`, from: route.from, to: route.to, mins: route.mins, pax },
+    quiz,
+  };
+}
+
 export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   const rand = rng(seed);
   const doors = crew.map((c) => c.station);
@@ -128,7 +149,7 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   };
   const people = makePassengers(rand, world.fire.at, load);
   if (people.peak) world.fire.at = people.peak.at;
-  return { ...world, ...people };
+  return { ...world, ...people, ...makeStory(seed, doors, people.passengers.length) };
 }
 
 export const EXIT_ROW = 5; // the overwing exits
@@ -208,6 +229,7 @@ function makePlan(world, crew) {
   const parties = [`sit:${mix.seat}`, `stand:${mix.seat}`];
   const drinkSeats = (drink) => world.service.orders.filter((o) => o.drink === drink).map((o) => o.seat);
   return [
+    { key: 'crew_briefing', phase: 'briefing', at: 0, hold: true, def: crewBriefing, ctx: { crew: crewIds, names: world.crewNames } },
     {
       key: 'equipment_check', phase: 'preflight', at: 0, def: equipmentCheck,
       ctx: { equipment: world.equipment, defects: world.defects.map((d) => d.item), ownerOf: world.ownerOf, names: world.equipmentNames },
