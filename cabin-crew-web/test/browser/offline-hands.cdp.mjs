@@ -37,10 +37,24 @@ export default async function (page) {
   const right = await ev('game.client.session.flight.world.quiz.L1.right');
   await ev(`game.call(${right})`);
   await page.waitFor('game.state.flight.world.briefing.answered.L1', 3000);
-  await hand({ head: [0, -0.08, -0.32], grip: false });
+  // let go over the table: it drops onto it and stays there
+  const over = [cardAt[0] + 0.35, cardAt[1] + 0.25, cardAt[2]];
+  await hand({ pos: over, grip: true });
+  await page.wait(100);
+  const was = await json('game.itemNow("brief:card:L1")');
+  await hand({ pos: over, grip: false });
   await page.wait(150);
   h = await json('game.hands()');
-  check(!h.right && !h.things['brief:card:L1'], `let go: the card is back on the table: ${JSON.stringify(h)}`);
+  const lay = (await json('game.downThings()'))['brief:card:L1'];
+  check(!h.right && h.things['brief:card:L1'] === 'down' && lay && Math.hypot(lay[0] - was[0], lay[2] - was[2]) < 0.01 && Math.abs(lay[1] - cardAt[1]) < 0.06,
+    `let go over the table: the card lies on the table there: ${JSON.stringify({ h, lay, cardAt })}`);
+  // and put back in its place
+  await hand({ pos: lay, grip: false }); await page.wait(80);
+  await hand({ pos: lay, grip: true }); await page.wait(120);
+  check((await json('game.hands()')).right === 'brief:card:L1', 'a card set down is taken again');
+  await hand({ pos: cardAt, grip: true }); await page.wait(80);
+  await hand({ pos: cardAt, grip: false }); await page.wait(150);
+  check(!(await json('game.hands()')).things['brief:card:L1'], 'let go at its place: it is back in its place');
   await hand(null);
 
   // ---------------------------------------------------------------- on board: the interphone handset
@@ -122,10 +136,11 @@ export default async function (page) {
   check(rev, 'reading it for a moment is the silent review (the room decides if it is the moment)');
   await hide();
   await page.shot('hands-4-review-card');
-  await hand({ head: [0, -0.05, -0.3], grip: false });
+  await hand({ pos: rc, grip: true }); await page.wait(80);
+  await hand({ pos: rc, grip: false });
   await page.wait(150);
   await hand(null);
-  check(!(await json('game.hands()')).things['L1:card'], 'the card goes back on its clip');
+  check(!(await json('game.hands()')).things['L1:card'], 'put back at its clip: it is on its clip');
 
   // ---------------------------------------------------------------- a PC: a click lifts the handset
   const hs = await json('game.itemNow("L1:handset")');

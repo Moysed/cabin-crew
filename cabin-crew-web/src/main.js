@@ -479,6 +479,8 @@ window.game = {
   },
   /** Where an object's mesh is now, in the world (a held or hanging handset is not at its home). */
   itemNow: (id) => cabin.items.get(id)?.mesh.getWorldPosition(new THREE.Vector3()).toArray() ?? null,
+  /** The middle of a thing's box (world), where a hand takes a long thing. */
+  itemMid: (id) => { const m = cabin.items.get(id)?.mesh; return m ? new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).toArray() : null; },
   /** The hands: what each holds, the handset at my ear, the card I am reading, and things away from home. */
   hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, looking: hands.looking, things: hands.state(), calls: interact.callsOpen }),
   /** A door's lever angle now (radians about its turning axis), its handle tilt, for tests. */
@@ -491,6 +493,14 @@ window.game = {
   bagHands: () => hands.bag(),
   /** A safety demo prop in my hand: seconds held up where the passengers can see it, and whether it is now. */
   demoHands: () => hands.demo(),
+  /** The demo belt by hand: { step, done }. */
+  beltHands: () => hands.belt(),
+  /** The demo exits pointed out: { done, group, t }. */
+  exitsHands: () => hands.exits(),
+  /** Where a tag goes on the oversized bag (world). */
+  bagHandle: () => hands.bagHandle(),
+  /** Things set down somewhere (not at home): { id: [x, y, z] }. */
+  downThings: () => hands.down(),
   /** Turn a simulated hand so the thing it holds points its own axis (nozzle +Z; a bottle's top +Y) at a world point. */
   aimHand: (side, at, axis = [0, 0, 1]) => {
     const h = simHands.get(side), hold = hands.holdOf(side);

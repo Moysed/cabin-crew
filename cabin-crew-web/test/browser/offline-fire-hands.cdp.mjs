@@ -20,6 +20,14 @@ export default async function (page) {
   const take = async (side, pos) => { await hand(side, { pos, grip: false }); await page.wait(80); await hand(side, { pos, grip: true }); await page.wait(150); };
   const tool = async (id) => (await json('game.fireHands()'))[id] ?? null;
   const fireState = () => ev('game.state.flight.world.fire?.state');
+  /** Bring a held thing to its place (the hand moved so the thing lands right there) and open the hand. */
+  const putBack = async (side, id, home) => {
+    await hand(side, { pos: home, grip: true }); await page.wait(80);
+    const now = await json(`game.itemNow("${id}")`);
+    const p = home.map((v, i) => 2 * v - now[i]);
+    await hand(side, { pos: p, grip: true }); await page.wait(80);
+    await hand(side, { pos: p, grip: false }); await page.wait(150);
+  };
   const near = (a, b, d = 0.01) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < d;
 
   await page.waitFor('window.game?.state?.phase === "lobby"', 30000);
@@ -82,10 +90,21 @@ export default async function (page) {
   await page.shot('fire-1-spray');
   await page.waitFor('game.state.flight.world.fire.state === "out"', 3000);
   await hand('right', { pos: at, quat: q, grip: true });
+  const was = await json(`game.itemNow("${EXT}")`);
   await hand('right', { pos: at, quat: q, grip: false });
   await page.wait(150);
-  check(near(await json(`game.itemNow("${EXT}")`), extHome), 'let go: the extinguisher is back on its rack');
+  const laid = (await json('game.downThings()'))[EXT];
+  check(laid && Math.hypot(laid[0] - was[0], laid[2] - was[2]) < 0.01 && laid[1] < 0.4, `let go in the aisle: the extinguisher stands on the floor there: ${laid}`);
   check((await ev('game.hold')) === null, 'and my hands are empty');
+  await ev(`game.teleport(${laid[0]}, ${laid[2] + 1.1}, 0); game.look(0, -0.6)`);
+  await hide(); await page.wait(150);
+  await page.shot('fire-1b-set-down');
+  // picked up again and put back on its rack
+  await take('right', laid);
+  check((await json('game.hands()')).right === EXT, 'it is taken again from the floor');
+  await ev('game.teleport(-0.9, -3.4, Math.PI / 2)');
+  await putBack('right', EXT, extHome);
+  check(near(await json(`game.itemNow("${EXT}")`), extHome), 'put back on its rack');
   await hand('right', null);
 
   // ---------------------------------------------------------------- the water bottle, tipped over the device
@@ -107,7 +126,7 @@ export default async function (page) {
   await page.waitFor('game.state.flight.world.fire.state === "cooled"', 3000);
   await hand('right', { pos: over, quat: q, grip: false });
   await page.wait(150);
-  check(near(await json('game.itemNow("galley:water")'), water), 'let go: the bottle is back in the galley');
+  check((await json('game.downThings()'))['galley:water'], 'let go over the seat: the bottle is set down there');
   await hand('right', null);
 
   // ---------------------------------------------------------------- the fire bag over the device

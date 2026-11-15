@@ -96,7 +96,8 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
         if (button) { onPanelButton(button); mr.pulse(side, 0.3, 30); continue; }
         if (hands.holding(side)) continue; // the hand that holds something: its trigger is not for the things around
         const id = interact.hoveredBy(side);
-        if (id && hands.grabbable(id)) continue; // a thing you take in your hand: close the hand on it (grip)
+        const how = id && hands.byHand(id);
+        if (how) { if (typeof how === 'string') hands.hint(how); continue; } // done by hand: grip it, point at it
         if (id) { interact.trigger(id); mr.pulse(side, 0.6, 50); }
       }
     },

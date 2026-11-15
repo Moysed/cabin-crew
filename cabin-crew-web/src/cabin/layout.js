@@ -120,6 +120,7 @@ export const GALLEY = {
   x0: -0.565, x1: 0.565, z0: CABIN.front, z1: -4.44, height: 1.05, model: GALLEY_AT, upper: { x: 0, y: 1.35, z: CABIN.front },
   latch: gal(SOCKET.galley.latch),
   // for the battery fire: a water bottle standing in the sink, the ice bucket on the worktop (x y z: their middles)
+  tag: { x: -0.35, y: 1.03, z: -4.425 }, // a spare bag tag hanging from the worktop edge (its loop: the hang point)
   water: { ...gal(SOCKET.galley.water), y: 1.045 + 0.111, base: 1.045 }, ice: { ...gal(SOCKET.galley.ice), y: 1.04 + 0.12, base: 1.04 },
 };
 // The lavatory block against the rear bulkhead, its door toward the nose (the model turned round)

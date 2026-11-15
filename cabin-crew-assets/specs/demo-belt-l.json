@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Demo Belt Tongue Half",
+  "description": "The safety demo belt, the half with the metal tongue (one hand holds it). Fastened, demo-belt-r sits at x +0.03.",
+  "tags": ["cabin-crew","aircraft","demo","belt","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[-0.16,0,0],"rotation":[0,90,90]},
+  "markers": [{"kind":"point","name":"tip","position":[-0.01,0,0],"tags":["socket"]},{"kind":"point","name":"buckle","position":[0.03,0,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"strap","shape":"box","size":[0.17,0.02,0.055],"position":[-0.13,0,0],"color":"#8b8f96","colorVariance":0},
+    {"name":"tongue","shape":"box","size":[0.06,0.02,0.045],"position":[-0.04,0,0],"color":"#c8ccd2","colorVariance":0}
+  ]
+}

@@ -2,6 +2,7 @@
 // one hand on the cart's push handle takes it but does not move it; two hands push it up the aisle; letting go of
 // both parks it. The brake pedal is pressed down. The cup is taken off the cart in one hand, the drink in the other is
 // tipped over it and it fills; the cup brought to the passenger who ordered it is taken (the order is served).
+// Then a call bell: answered, a blanket taken out of the rear locker and handed to the passenger who asked for it.
 //   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-service-hands.cdp.mjs
 // Throws (exit code 1) on any wrong result or page error.
 const fail = (msg) => { throw new Error(msg); };
@@ -136,6 +137,33 @@ export default async function (page) {
   await hide();
   await page.shot('service-3-served');
   await hand('left', null);
+
+  // ---------------------------------------------------------------- a call bell: a blanket for 1F (seed 17: at cruise + 63 s)
+  await jumpTo(T.cruise + 63.5);
+  await page.waitFor('(game.state.flight.world.calls ?? []).some(c => c.seat === "1F" && c.state === "ringing")', 3000);
+  const f1 = await json('game.itemNow("pax:1F")');
+  await ev(`game.teleport(0, ${rowZ(1) + 0.4}, -0.9); game.look(-0.9, -0.3)`);
+  await page.wait(150);
+  await ev('game.clickOn("pax:1F")'); // answered: what do they need?
+  await page.waitFor('game.state.flight.world.calls.find(c => c.seat === "1F").state === "answered"', 2000);
+  const need = await ev('game.state.flight.world.calls.find(c => c.seat === "1F").need');
+  check(need === 'blanket', `1F asks for a blanket: ${need}`);
+  const blanket = await json('game.itemNow("locker:blanket")');
+  await ev(`game.teleport(${blanket[0]}, ${blanket[2] - 0.7}, Math.PI); game.look(Math.PI, -0.4)`);
+  await page.wait(150);
+  await take('right', blanket);
+  check((await json('game.hands()')).right === 'locker:blanket', 'the right hand takes a blanket out of the locker');
+  await ev(`game.teleport(0, ${rowZ(1) + 0.4}, -0.9); game.look(-0.9, -0.4)`);
+  await page.wait(150);
+  for (const k of [0.15, 0.4, 0.7, 1]) {
+    await hand('right', { pos: [f1[0] * k, 0.95, f1[2]], grip: true });
+    await page.wait(120);
+  }
+  await page.waitFor('!(game.state.flight.world.calls ?? []).some(c => c.seat === "1F")', 2000); // done: the call is over
+  await page.wait(150);
+  check((await json('game.hands()')).right === null, 'they took the blanket: my hand is empty');
+  check((await ev('game.hold')) === null, 'nothing held');
+  await hand('right', null);
 
   const errs = await json('window.__errors ?? []');
   check(!errs.length, `page errors: ${errs.join(' | ')}`);

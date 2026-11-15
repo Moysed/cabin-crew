@@ -57,8 +57,32 @@ export default async function (page) {
   // ---------------------------------------------------------------- the oversized bag: tagged, then both arms
   await jumpTo(T.boarding + fw.bag.at + 0.5);
   await page.waitFor('game.state.flight.world.boarding.bag && game.interactables.includes("bag")', 3000);
-  await ev('game.clickOn("bag")'); // the tag goes on with the trigger
+  // a spare tag off the galley, held on the bag's handle: tied on
+  const tagHome = await json('game.itemNow("bag:tag")');
+  await ev(`game.teleport(${tagHome[0]}, ${tagHome[2] + 0.6}, 0); game.look(0, -0.35)`);
+  await hide(); await page.wait(150);
+  await page.shot('boarding-1b-tag-on-galley');
+  await take('right', tagHome);
+  check((await json('game.hands()')).right === 'bag:tag', 'the hand takes a tag off the galley');
+  const bag0 = await json('game.itemNow("bag")');
+  await ev(`game.teleport(0, ${bag0[2] - 0.9}, Math.PI); game.look(Math.PI, -0.5)`);
+  await page.wait(150);
+  const handle = await json('game.bagHandle()');
+  await hand('right', { pos: [handle[0] + 0.25, handle[1] + 0.1, handle[2]], grip: true }); // by the bag, not on its handle
+  await page.wait(800);
+  check((await ev('game.state.flight.world.boarding.bag.state')) === 'aisle', 'held beside the bag: not tied on');
+  await hand('right', { pos: handle, grip: true });
+  await page.wait(60);
+  const tagNow = await json('game.itemNow("bag:tag")');
+  await hand('right', { pos: handle.map((v, i) => 2 * v - tagNow[i]), grip: true }); // the tag itself on the handle
   await page.waitFor('game.state.flight.world.boarding.bag.state === "tagged"', 2000);
+  await page.wait(100);
+  check((await json('game.hands()')).right === null, 'tied on: my hand is empty');
+  check(Math.hypot(...(await json('game.itemNow("bag:tag")')).map((v, i) => v - tagHome[i])) < 0.005, 'the spare tag is back on the galley (the bag shows its own)');
+  await hand('right', { pos: handle, grip: false }); await page.wait(80);
+  await hand('right', null);
+  await hide(); await page.wait(100);
+  await page.shot('boarding-1c-bag-tagged');
   const bag = await json('game.itemNow("bag")');
   await ev(`game.teleport(0, ${bag[2] - 0.9}, Math.PI); game.look(Math.PI, -0.5)`);
   await page.wait(200);
@@ -83,7 +107,8 @@ export default async function (page) {
   // set down in the aisle: back where it was
   await hand('left', { pos: L, grip: false }); await page.wait(150);
   check((await json('game.bagHands()'))?.hands === 0, 'one arm off: it goes down');
-  check(Math.hypot(...(await json('game.itemNow("bag")')).map((v, i) => v - bag[i])) < 0.01, 'back in the aisle');
+  const down = await json('game.itemNow("bag")');
+  check(Math.hypot(down[0] - bag[0], down[2] - bag[2]) < 0.01 && Math.abs(down[1] - bag[1]) < 0.03, `it goes down on the floor where it is: ${down} vs ${bag}`);
   await hand('right', { pos: R, grip: false }); await page.wait(100);
 
   // up again and to the ground staff at L1

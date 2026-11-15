@@ -16,6 +16,14 @@ export default async function (page) {
     await json('game.send({ t: "skip" })');
     await page.waitFor(`game.state.phase !== "flight" || game.state.flight.phase.id !== "${before}"`, 3000);
   };
+  /** Bring a held thing to its place (the hand moved so the thing lands right there) and open the hand. */
+  const putBack = async (side, id, home) => {
+    await hand({ pos: home, grip: true }); await page.wait(80);
+    const now = await json(`game.itemNow("${id}")`);
+    const p = home.map((v, i) => 2 * v - now[i]);
+    await hand({ pos: p, grip: true }); await page.wait(80);
+    await hand({ pos: p, grip: false }); await page.wait(150);
+  };
   const take = async (pos, quat) => { await hand({ pos, quat, grip: false }); await page.wait(80); await hand({ pos, quat, grip: true }); await page.wait(120); };
   /** My view's rotation turned by a about the world +Z (the way the galley latch faces), as [x, y, z, w]. */
   const turned = (a) => json(`(() => { const Q = game.three.camera.quaternion.constructor; const q = game.three.camera.getWorldQuaternion(new Q()); return new Q().setFromAxisAngle({ x: 0, y: 0, z: 1 }, ${a}).multiply(q).toArray(); })()`);
@@ -42,10 +50,9 @@ export default async function (page) {
     await page.wait(900);
     check(await ev(`game.state.flight.world.equipment["${id}"].checked`), `${id}: looked at for a moment, it is checked`);
     if (i === 0) { await hand({ head: [0.12, -0.18, -0.55], grip: true }); await page.wait(100); await hide(); await page.shot('galley-1-check-item'); }
-    await hand({ head: [0, -0.05, -0.32], grip: false });
-    await page.wait(150);
+    await putBack('right', `item:${id}`, home);
     const back = await json(`game.itemNow("item:${id}")`);
-    check(Math.hypot(back[0] - home[0], back[1] - home[1], back[2] - home[2]) < 0.005, `${id} goes back on the rack`);
+    check(Math.hypot(back[0] - home[0], back[1] - home[1], back[2] - home[2]) < 0.005, `${id} put back on the rack`);
   }
   await hand(null);
 

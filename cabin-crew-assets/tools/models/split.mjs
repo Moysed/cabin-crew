@@ -6,7 +6,7 @@ import { shift, rotV, sub, lathe, cyl, C, GRIP_UP } from '../lib.mjs';
 
 const specs = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'specs');
 const load = (f) => JSON.parse(readFileSync(join(specs, f + '.json'), 'utf8'));
-const seat = load('seat'), door = load('door'), cart = load('cart'), ext = load('extinguisher'), lav = load('lavatory');
+const seat = load('seat'), door = load('door'), cart = load('cart'), ext = load('extinguisher'), lav = load('lavatory'), dbelt = load('demo-belt');
 const pick = (spec, names) => {
   const out = spec.parts.filter((p) => names.includes(p.name));
   if (out.length !== names.length) throw new Error('missing part in ' + spec.name + ': ' + names.filter((n) => !out.some((p) => p.name === n)));
@@ -195,6 +195,21 @@ export const models = [
     tags: ['extinguisher', 'fire', 'prop'],
     parts: shift(pick(ext, ['safety pin']), [-0.03, -0.392, -0.01]),
     origin: 'the pin ring centre',
+  },
+  {
+    id: 'demo-belt-l', name: 'Demo Belt Tongue Half', material: dbelt.material,
+    desc: 'The safety demo belt, the half with the metal tongue (one hand holds it). Fastened, demo-belt-r sits at x +0.03.',
+    tags: ['demo', 'belt', 'prop'],
+    parts: pick(dbelt, ['strap', 'tongue']),
+    grip: dbelt.grip,
+    origin: 'as demo-belt (the middle of the fastened belt)', sockets: { tip: [-0.01, 0, 0], buckle: [0.03, 0, 0] },
+  },
+  {
+    id: 'demo-belt-r', name: 'Demo Belt Buckle Half', material: dbelt.material,
+    desc: 'The safety demo belt, the half with the buckle and its lift flap (the other hand holds it).',
+    tags: ['demo', 'belt', 'prop'],
+    parts: shift(pick(dbelt, ['strap 2', 'buckle', 'lift flap', 'flap grip']), [-0.03, 0, 0]),
+    origin: 'the buckle middle', sockets: { slot: [-0.055, 0, 0] },
   },
   {
     id: 'extinguisher', name: 'Fire Extinguisher', rawSpec: ext,

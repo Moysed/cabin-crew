@@ -273,6 +273,10 @@ export function buildModelCabin(lib) {
   const water = own('water-bottle', { x: GALLEY.water.x, y: GALLEY.water.base, z: GALLEY.water.z });
   root.add(water);
   interactable('galley:water', 'pickup', 'water', water);
+  const bagTag = lib.mesh('bag-tag', { own: true }); // a spare tag for an oversized bag: tied on by hand
+  bagTag.position.set(GALLEY.tag.x, GALLEY.tag.y, GALLEY.tag.z);
+  root.add(bagTag);
+  interactable('bag:tag', 'tag', null, bagTag);
   const ice = own('ice-bucket', { x: GALLEY.ice.x, y: GALLEY.ice.base, z: GALLEY.ice.z });
   root.add(ice);
   interactable('galley:ice', 'pickup', 'ice', ice);
@@ -315,6 +319,15 @@ export function buildModelCabin(lib) {
   stat.add('demo-stand', matrixAt(DEMO_STAND.x, 0, DEMO_STAND.z));
   for (const id of DEMO_ORDER) {
     const p = demoAt(id);
+    if (id === 'belt') { // two halves: the tongue end (the demo prop) and the buckle end, fastened on the stand
+      const l = lib.mesh('demo-belt-l', { own: true }), r = lib.mesh('demo-belt-r', { own: true }), k = DEMO_SCALE.belt;
+      l.position.set(p.x, p.y, p.z); l.scale.setScalar(k);
+      r.position.set(p.x + 0.03 * k, p.y, p.z); r.scale.setScalar(k);
+      root.add(l, r);
+      interactable('demo:belt', 'demo', 'belt', l);
+      interactable('demo:belt:r', 'beltend', 'belt', r);
+      continue;
+    }
     const m = lib.mesh(`demo-${id}`, { own: true, centred: true });
     m.position.set(p.x, p.y, p.z);
     m.scale.setScalar(DEMO_SCALE[id] ?? 1);

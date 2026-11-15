@@ -99,7 +99,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'fault': return { id: 'fix_fault', target: item.target };
       case 'galley': return { id: 'secure_galley' };
       case 'lav': return { id: 'check_lav' };
-      case 'demo': return { id: `demo_${item.target}` };
+      case 'demo': case 'beltend': return { id: `demo_${item.target}` };
       case 'passenger': return { id: 'move_passengers' };
       case 'pax': return paxIntent(item.target);
       case 'talk': return { talk: item.target };

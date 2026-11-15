@@ -190,6 +190,8 @@ const WORDS = {
   bagTwoHands: { en: 'This bag is heavy: carry it in both arms', th: 'กระเป๋าใบนี้หนัก ใช้สองมืออุ้ม' },
   cartTwoHands: { en: 'Both hands on the push handle to move the cart', th: 'จับที่ดันรถเข็นทั้งสองมือแล้วเข็น' },
   cupEmpty: { en: 'Pour their drink into the cup first', th: 'รินเครื่องดื่มใส่แก้วก่อน' },
+  tagByHand: { en: 'Take a bag tag from the galley and hold it on the bag handle', th: 'หยิบป้ายกระเป๋าจากห้องครัว แล้วถือไว้ที่หูกระเป๋า' },
+  pointExits: { en: 'Point them out with your hand: the doors at the front, over the wings, at the back, then the floor lights', th: 'ใช้มือชี้ให้ดู ประตูด้านหน้า เหนือปีก ด้านหลัง แล้วไฟที่พื้น' },
   pinFirst: { en: 'Pull the safety pin out first (with your other hand)', th: 'ดึงสลักนิรภัยออกก่อน ใช้อีกมือดึง' },
   cordPulled: { en: 'The handset cord is too short: it slipped out of your hand', th: 'สายโทรศัพท์ไม่ถึง หลุดมือแล้ว' },
   cartBusy: { en: 'Someone else has the cart', th: 'มีคนอื่นเข็นรถอยู่' },

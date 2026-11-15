@@ -1,0 +1,15 @@
+{
+  "name": "Cabin Crew Demo Belt Buckle Half",
+  "description": "The safety demo belt, the half with the buckle and its lift flap (the other hand holds it).",
+  "tags": ["cabin-crew","aircraft","demo","belt","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"slot","position":[-0.055,0,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"strap 2","shape":"box","size":[0.17,0.02,0.055],"position":[0.1,0,0],"color":"#8b8f96","colorVariance":0},
+    {"name":"buckle","shape":"box","size":[0.11,0.04,0.08],"position":[0,0.006,0],"color":"#c8ccd2","colorVariance":0},
+    {"name":"lift flap","shape":"box","size":[0.085,0.02,0.066],"position":[0,0.032,0],"color":"#c3c8ce","rotation":[0,0,8],"colorVariance":0},
+    {"name":"flap grip","shape":"box","size":[0.022,0.022,0.068],"position":[0.036,0.042,0],"color":"#3a3f47","rotation":[0,0,8],"colorVariance":0}
+  ]
+}
