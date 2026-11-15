@@ -230,7 +230,8 @@ export function createView(cabin) {
       for (const id of STATIONS) {
         const d = cabin.doors[id];
         const lever = d.leverPivot.rotation, ax = d.leverAxis ?? 'x'; // (the model's lever turns about its own Z)
-        if (Math.abs((d.targetLever ?? 0) - lever[ax]) > 1e-3) { lever[ax] += ((d.targetLever ?? 0) - lever[ax]) * k; moved = true; }
+        if (d.leverHand != null) { if (lever[ax] !== d.leverHand) { lever[ax] = d.leverHand; moved = true; } } // a hand has it (hands.js)
+        else if (Math.abs((d.targetLever ?? 0) - lever[ax]) > 1e-3) { lever[ax] += ((d.targetLever ?? 0) - lever[ax]) * k; moved = true; }
         const g = d.group.rotation;
         if (Math.abs((d.targetOpen ?? 0) - g.y) > 1e-3) { g.y += ((d.targetOpen ?? 0) - g.y) * k * 0.6; moved = true; }
         if (d.slide.visible && d.slideT < 1) {

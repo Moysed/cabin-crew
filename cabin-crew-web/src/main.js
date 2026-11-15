@@ -188,7 +188,7 @@ interact = createInteract({
   },
 });
 // things you take in your hand (the handset to your ear, a card up to your eyes): MR, or a simulated hand in tests
-const hands = createHands({ cabin, interact, camera, lib, hud, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
+const hands = createHands({ cabin, interact, camera, lib, hud, state: () => client.state, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
 const simHands = new Map(); // side -> { pos, quat, grip: bool } (window.game.hand: tests drive the hands on a PC)
 let simGripWas = {};
 function simInputs() {
@@ -479,7 +479,16 @@ window.game = {
   /** Where an object's mesh is now, in the world (a held or hanging handset is not at its home). */
   itemNow: (id) => cabin.items.get(id)?.mesh.getWorldPosition(new THREE.Vector3()).toArray() ?? null,
   /** The hands: what each holds, the handset at my ear, the card I am reading, and things away from home. */
-  hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, things: hands.state(), calls: interact.callsOpen }),
+  hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, looking: hands.looking, things: hands.state(), calls: interact.callsOpen }),
+  /** A door's lever angle now (radians about its turning axis), its handle tilt, for tests. */
+  door: (id) => { const d = cabin.doors[id]; return { lever: d.leverPivot.rotation[d.leverAxis ?? 'x'], armedAt: d.leverArmed ?? null, handle: cabin.items.get(`${id}:handle`).mesh.quaternion.angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0))) }; },
+  /** World point of a door's lever knob with the lever turned to angle a (a test hand follows the arc with it). */
+  knobAt: (id, a) => {
+    const d = cabin.doors[id], ax = d.leverAxis ?? 'x';
+    const k = cabin.look === 'model' ? (lib?.sockets('door-lever')?.knob ?? [0, -0.16, 0.07]) : [0, -0.16, 0];
+    const v = new THREE.Vector3(...k).applyAxisAngle(new THREE.Vector3(ax === 'x' ? 1 : 0, 0, ax === 'z' ? 1 : 0), a).add(d.leverPivot.position);
+    return d.leverPivot.parent.localToWorld(v).toArray();
+  },
   /** The same path as a real trigger on that object. */
   clickOn: (id) => interact.trigger(id),
   calls: () => (interact.callsOpen?.talk ? interact.talkList() : callsFor(client.state, interact.seat)),

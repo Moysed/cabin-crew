@@ -5,6 +5,10 @@
 //     away and the line closes. Hang it back on its cradle; let go anywhere else and it hangs on its cord.
 //     The cord is about 1.8 m long when stretched: walk further and it is pulled out of your hand.
 //   the silent review card, a briefing question card: hold it up in front of your eyes to read it.
+//   a door's arming lever: take its knob and swing it over along its arc; at the end of its travel the door is armed
+//     (or, swung back down, disarmed). Let go before the end and it falls back.
+//   a door's handle: take it and lift it all the way up: the door opens (and an armed door fires its slide).
+//   the cross-check: look at the other door's lever or porthole for a moment when it is yours to check. No button.
 // The room only ever hears the same intents as before (interact.trigger / openCalls): this is how you get there.
 // On a PC there are no hands: a click does it, and the handset is shown lifted in front of you while the line is open.
 import * as THREE from 'three';
@@ -18,20 +22,27 @@ const KINDS = {
   handset: { reach: 0.14 },
   card: { reach: 0.16, read: 1.5 }, // the silent review: read it for a moment
   briefcard: { reach: 0.16, read: 0.5 }, // my question: a look is enough
+  lever: { reach: 0.12, pull: true }, // the knob of a door's arming lever
+  handle: { reach: 0.15, pull: true }, // a door's lift handle
 };
 export const GRABBABLE = new Set(Object.keys(KINDS));
 
 const EAR_ON = 0.17, EAR_OFF = 0.3; // the ear piece within this of the head opens the line; past the other it closes
 const CORD = 1.8; // the coiled cord stretches about this far from its cradle: further and it slips out of the hand
 const HANG_BACK = 0.22; // let go this close to its home and it goes back there (hung up, back on the clip)
+const LEVER_END = 0.9; // the share of the lever's travel that counts as all the way over
+const LIFT = 0.2; // metres the hand rises to lift a door handle all the way
+const LOOK = 1.0; // seconds of looking at the other door that make a cross-check
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {} }) {
+export function createHands({ cabin, interact, camera, lib, hud, state = () => null, pulse = () => {} }) {
   const things = new Map(); // item id -> { item, home:{pos,quat,scale}, hand: side|null, hold: Matrix4, state }
   const hands = new Map(); // side -> { held: id|null, near: id|null }
   let ear = null; // { id, station } while a handset is at my ear
   let reading = null; // { id, t }
   let pcLift = null; // the handset lifted on a PC
   let audio = null;
+  let look = { id: null, t: 0, done: false }; // the door I am looking at, for the cross-check
 
   /** Where a thing sits in the hand (mesh space -> grip space). The model's grip if it has one, else a card hold. */
   function holdMatrix(item) {
@@ -55,7 +66,7 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
     const item = cabin.items.get(id);
     if (!item || !GRABBABLE.has(item.kind)) return null;
     const m = item.mesh;
-    t = { id, item, hand: null, hold: holdMatrix(item), state: 'home', home: { pos: m.position.clone(), quat: m.quaternion.clone(), scale: m.scale.clone() } };
+    t = { id, item, hand: null, hold: KINDS[item.kind].pull ? null : holdMatrix(item), state: 'home', home: { pos: m.position.clone(), quat: m.quaternion.clone(), scale: m.scale.clone(), rot: m.rotation.clone() } };
     things.set(id, t);
     return t;
   }
@@ -68,10 +79,68 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
       if (!GRABBABLE.has(it.kind) || !shown(it.mesh)) continue;
       const t = things.get(it.id);
       if (t?.hand) continue;
-      const d = it.mesh.getWorldPosition(_v).distanceTo(pos);
+      const d = grabPoint(it, _v).distanceTo(pos);
       if (d < KINDS[it.kind].reach && d < bestD) { bestD = d; best = it.id; }
     }
     return best;
+  }
+
+  /** Where a hand takes hold of a thing: the lever by its knob, everything else by its middle. */
+  function grabPoint(it, out) {
+    if (it.kind === 'lever' && cabin.look === 'model') return it.mesh.localToWorld(out.set(...(lib?.sockets('door-lever')?.knob ?? [0, -0.16, 0.07])));
+    return it.mesh.getWorldPosition(out);
+  }
+
+  // ------------------------------------------------------------------ door levers and handles: they move with the hand
+  const doorOf = (item) => cabin.doors?.[item.target];
+  const isArmed = (door) => !!state()?.flight?.world?.doors?.[door]?.armed;
+  /** The lever's angle at full travel (armed): the model turns 180 degrees about its Z; the greybox 0.8 of that about X. */
+  const armedAngle = (d, id) => d.leverArmed ?? Math.PI * 0.8 * (STATION[id].side < 0 ? 1 : -1);
+  /** The lever angle that points its knob at the hand (the knob hangs straight down at 0). */
+  function leverTheta(d, pos) {
+    const p = d.leverPivot.parent.worldToLocal(_v2.copy(pos)).sub(d.leverPivot.position);
+    return (d.leverAxis ?? 'x') === 'z' ? Math.atan2(p.x, -p.y) : Math.atan2(-p.z, -p.y);
+  }
+  function pullLever(t, inp) {
+    const d = doorOf(t.item), A = armedAngle(d, t.item.target);
+    if (d.leverPivot.getWorldPosition(_v).distanceTo(inp.pos) > 0.5) return false; // the hand slipped off
+    let th = leverTheta(d, inp.pos);
+    while (th - t.angle > Math.PI) th -= 2 * Math.PI;
+    while (th - t.angle < -Math.PI) th += 2 * Math.PI;
+    const u = clamp01(th / A);
+    t.angle = u * A;
+    d.leverHand = t.angle;
+    const armed = isArmed(t.item.target);
+    if (u >= LEVER_END && !armed && t.sent !== 'arm') { t.sent = 'arm'; interact.trigger(t.id); pulse(inp.side, 0.7, 60); }
+    else if (u <= 1 - LEVER_END && armed && t.sent !== 'disarm') { t.sent = 'disarm'; interact.trigger(t.id); pulse(inp.side, 0.7, 60); }
+    else if (u > 0.3 && u < 0.7) t.sent = null;
+    return true;
+  }
+  /**
+   * A handle swings up about one end (the bar's long axis is X on the model, Z on the greybox box): lift 0 = at rest,
+   * 1 = all the way up (70 degrees).
+   */
+  function setHandle(t, lift) {
+    const m = t.item.mesh;
+    if (!t.pivot) {
+      m.geometry.computeBoundingBox();
+      const b = m.geometry.boundingBox, alongX = b.max.x - b.min.x >= b.max.z - b.min.z;
+      t.pivot = alongX ? new THREE.Vector3(b.min.x, 0, 0) : new THREE.Vector3(0, 0, b.min.z);
+      t.axis = alongX ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(-1, 0, 0); // (so a + angle raises the free end)
+    }
+    const r = new THREE.Quaternion().setFromAxisAngle(t.axis, lift * 1.2);
+    m.quaternion.copy(t.home.quat).multiply(r);
+    m.position.copy(t.home.pos).add(_v.copy(t.pivot).sub(_v2.copy(t.pivot).applyQuaternion(r)).applyQuaternion(t.home.quat));
+  }
+  function liftHandle(t, inp) {
+    const m = t.item.mesh;
+    m.parent.localToWorld(_v.copy(t.home.pos));
+    if (Math.hypot(_v.x - inp.pos.x, _v.z - inp.pos.z) > 0.45) return false; // the hand slipped off
+    t.lift = clamp01((inp.pos.y - t.startY) / LIFT);
+    setHandle(t, t.lift);
+    if (t.lift >= 1 && !t.sent) { t.sent = 'open'; interact.trigger(t.id); pulse(inp.side, 0.8, 80); }
+    else if (t.lift < 0.5) t.sent = null;
+    return true;
   }
 
   /** Put a mesh at a world pose, keeping its own scale. */
@@ -138,7 +207,10 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
     if (!t) return false;
     t.hand = side;
     t.state = 'held';
+    t.sent = null;
     hands.get(side).held = id;
+    if (t.item.kind === 'lever') { const d = doorOf(t.item); t.angle = d.leverPivot.rotation[d.leverAxis ?? 'x']; }
+    if (t.item.kind === 'handle') { t.startY = inputsBySide.get(side)?.pos.y ?? 0; t.lift = 0; }
     pulse(side, 0.4, 40);
     return true;
   }
@@ -149,6 +221,8 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
     if (!t) return;
     h.held = null;
     t.hand = null;
+    if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; return; } // it goes where the world says
+    if (t.item.kind === 'handle') { t.state = 'returning'; return; }
     if (ear?.id === t.id) closeLine();
     if (reading?.id === t.id) reading = null;
     const homeWorld = t.item.mesh.parent.localToWorld(t.home.pos.clone());
@@ -170,6 +244,7 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
   }
 
   const headPos = new THREE.Vector3(), headDir = new THREE.Vector3();
+  const inputsBySide = new Map();
 
   const api = {
     /** The thing a hand holds (item id) or null. */
@@ -178,6 +253,7 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
     grabbable: (id) => GRABBABLE.has(cabin.items.get(id)?.kind),
     get ear() { return ear; },
     get reading() { return reading && { ...reading }; },
+    get looking() { return look.id && { ...look }; },
     /** Where each grabbable thing is: home, held (by which hand) or hanging. */
     state: () => Object.fromEntries([...things.values()].filter((t) => t.state !== 'home').map((t) => [t.id, t.hand ? `held:${t.hand}` : t.state])),
 
@@ -189,6 +265,8 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
       camera.getWorldPosition(headPos);
       camera.getWorldDirection(headDir);
       const seen = new Set();
+      inputsBySide.clear();
+      for (const inp of inputs) inputsBySide.set(inp.side, inp);
       for (const inp of inputs) {
         seen.add(inp.side);
         if (!hands.has(inp.side)) hands.set(inp.side, { held: null });
@@ -197,6 +275,10 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
         else if (h.held && !inp.grip.held) { release(inp.side); continue; }
         const t = h.held && things.get(h.held);
         if (!t) continue;
+        if (t.item.kind === 'lever' || t.item.kind === 'handle') { // these stay on the door: they move as far as the hand takes them
+          if (!(t.item.kind === 'lever' ? pullLever(t, inp) : liftHandle(t, inp))) release(inp.side);
+          continue;
+        }
         // the thing follows the hand
         _m.compose(inp.pos, inp.quat, _s.set(1, 1, 1)).multiply(t.hold);
         setWorld(t.item.mesh, _m, t.home.scale);
@@ -227,8 +309,31 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
         }
       }
       for (const [side, h] of hands) if (!seen.has(side) && h.held) release(side, 'gone');
-      // a hanging handset swings a little
-      for (const t of things.values()) if (t.state === 'hanging') { hang(t, time); cord(t); }
+      // a hanging handset swings a little; a handle let go drops back down
+      for (const t of things.values()) {
+        if (t.state === 'hanging') { hang(t, time); cord(t); }
+        if (t.state === 'returning') {
+          t.lift = Math.max(0, t.lift - dt * 4);
+          setHandle(t, t.lift);
+          if (!t.lift) t.state = 'home';
+        }
+      }
+
+      // the cross-check: with hands (MR), look at the other door's lever or porthole for a moment when it is mine to check
+      if (inputs.length) {
+        const id = interact.pick({ ray: { origin: headPos, dir: headDir }, max: 4.5 });
+        const it = id && cabin.items.get(id);
+        const win = it && (it.kind === 'window' || it.kind === 'lever') ? `${it.target}:window` : null;
+        if (win && interact.glowing().has(win)) {
+          if (look.id !== win) look = { id: win, t: 0, done: false };
+          look.t += dt;
+          if (!look.done && look.t >= LOOK) {
+            look.done = true;
+            interact.trigger(win);
+            for (const s of inputsBySide.keys()) pulse(s, 0.3, 30);
+          }
+        } else look = { id: null, t: 0, done: false };
+      }
 
       // a PC: the handset is shown lifted while its line is open (a click opened it)
       const pcStation = !inputs.length && interact.callsOpen?.station;
@@ -250,7 +355,12 @@ export function createHands({ cabin, interact, camera, lib, hud, pulse = () => {
     /** Everything back where it belongs (a new flight, leaving MR). */
     reset() {
       for (const [, h] of hands) h.held = null;
-      for (const t of things.values()) { t.hand = null; goHome(t); }
+      for (const t of things.values()) {
+        t.hand = null;
+        if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; }
+        else if (t.item.kind === 'handle') { setHandle(t, 0); t.state = 'home'; }
+        else goHome(t);
+      }
       ear = null; reading = null; pcLift = null;
     },
   };
