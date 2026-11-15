@@ -12,6 +12,14 @@
 //   the galley latch: take it and turn your wrist a quarter turn (70 degrees counts): the carts are locked.
 //   the lavatory door: take the handle and push the door in: it folds open (18 cm in counts as checked); let go, it shuts.
 //   during the equipment check, an item on my rack: take it off and look at it for a moment, then let go (it goes back).
+//   the battery fire: take an extinguisher off a rack, pull its safety pin out with the other hand, aim the nozzle at
+//     the fire and squeeze the trigger (it sprays while you squeeze; 1.5 s on the fire puts it out). Take the water
+//     bottle or the ice bucket from the galley and tip it over the device to pour. Take the fire bag off R1's rack and
+//     bring it down over the device to bag it. Let go of any of them and it is back where it came from.
+//   the service: both hands on a push handle take the cart and move it (let go of both: it is parked). The brake pedal:
+//     no feet in MR, so reach down, close your hand on it and press it down. Take the cup off the cart in one hand and
+//     a drink in the other, tip the drink over the cup and it fills; bring the cup to the passenger and they take it.
+//     A blanket or a sick bag from the locker is handed over the same way.
 //   cabin faults (build-models faultMotion): push a reclined seat back upright, fold a tray up, swing an open bin door
 //     shut, slide a shade up (each moves on its own hinge or slide as far as the hand takes it; near the end it is put
 //     right); carry a bag up into a bin or a laptop down under the seat; a seat belt takes both hands, one on each end,
@@ -34,11 +42,32 @@ const KINDS = {
   handle: { reach: 0.15, pull: true }, // a door's lift handle
   galley: { reach: 0.13, pull: true }, // the galley cart latch: a twist
   lav: { reach: 0.16, pull: true, needs: (c) => !!c.lavDoor }, // the lavatory door: a push
-  item: { reach: 0.16, read: 1.0, anyFace: true, when: (s) => (s?.flight?.runs ?? []).some((r) => r.id === 'equipment_check') }, // a rack item in the check
+  item: { reach: 0.16, read: 1.0, anyFace: true, when: (s, it) => checking(s) || !!toolOf(it, s) }, // a rack item in the check; a fire tool
+  pickup: { reach: 0.16, when: (s, it) => !!toolOf(it, s) }, // the galley water and ice (fire); cart drinks, blanket, sick bag (service)
+  cup: { reach: 0.1, when: (s, it) => !!toolOf(it, s) }, // the cup on the cart
+  cart: { reach: 0.12, pull: true, two: true, needs: (c) => !!c.cart }, // the drinks cart: both hands on a push handle
+  brake: { reach: 0.12, pull: true, needs: (c) => !!c.cart }, // the cart's brake pedal
   fault: { reach: 0.22, motion: true }, // a cabin fault: how it moves comes from faultMotion
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
 };
 export const GRABBABLE = new Set(Object.keys(KINDS));
+
+const checking = (s) => (s?.flight?.runs ?? []).some((r) => r.id === 'equipment_check');
+const fireNow = (s) => { const f = s?.flight?.world?.fire; return !!f && f.state !== 'bagged'; };
+const serving = (s) => { const w = s?.flight?.world; return (!!w?.service && !w.service.over) || (w?.calls ?? []).some((c) => c.state === 'answered'); };
+/** What a tool puts in my hands (interact's hold): extinguisher, water, ice, kit (the fire bag); a drink, a blanket. */
+const TOOL_HOLD = { extinguisher: 'extinguisher', fire_bag: 'kit', water: 'water', ice: 'ice' };
+const holdName = (t) => TOOL_HOLD[t.tool] ?? (t.tool === 'cup' ? t.drink ?? null : t.item.target);
+/** The tool a thing is right now (null: not one to take in a hand at this moment). */
+function toolOf(it, s) {
+  if (it.kind === 'item') return !fireNow(s) || checking(s) ? null : it.target.endsWith(':extinguisher') ? 'extinguisher' : it.target === 'R1:fire_bag' ? 'fire_bag' : null;
+  if (it.kind === 'pickup' && it.id.startsWith('galley:') && (it.target === 'water' || it.target === 'ice')) return fireNow(s) ? it.target : null;
+  if (it.kind === 'pickup' && it.id.startsWith('cart:')) return serving(s) || fireNow(s) ? 'drink' : null;
+  if (it.kind === 'pickup' && it.id.startsWith('locker:')) return serving(s) ? 'give' : null;
+  if (it.kind === 'cup') return serving(s) ? 'cup' : null;
+  return null;
+}
+const DRINK_COLOUR = { water: '#8fc4e6', juice: '#f0a030', coffee: '#6b4423' };
 
 const EAR_ON = 0.17, EAR_OFF = 0.3; // the ear piece within this of the head opens the line; past the other it closes
 const CORD = 1.8; // the coiled cord stretches about this far from its cradle: further and it slips out of the hand
@@ -50,6 +79,14 @@ const PATH_DONE = 0.85; // how far along its way a part must be pushed to count 
 const JOIN = 0.08; // the two belt ends this close together: buckled
 const TWIST = (70 * Math.PI) / 180; // the latch turned this far: locked
 const LAV_OPEN = 0.18; // the lavatory door's middle pushed in this far: open enough to see in
+const PIN_PULL = 0.06; // the pin hand this far from the pin's place: it is out
+const SPRAY = 1.5; // seconds of spray on the fire that put it out
+const POUR = 0.8; // seconds of pouring over the device
+const BAG_NEAR = 0.25; // the bag this close to the device: it goes in
+const FILL = 0.6; // seconds of pouring into the cup
+const GIVE_NEAR = 0.2; // a cup or a blanket this close to the passenger: they take it
+const PEDAL = 0.03; // the brake pedal pressed down this far: braked
+const HANDLE = { y: 0.99, z: 0.4, x: 0.13 }; // the cart's push handles (cart-body model): a bar at each end
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export function createHands({ cabin, interact, camera, lib, hud, state = () => null, pulse = () => {} }) {
@@ -86,13 +123,13 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   }
 
   /** Can this kind be taken in a hand right now (some only in this cabin, some only at one moment)? */
-  const usable = (kind) => GRABBABLE.has(kind) && (!KINDS[kind].needs || KINDS[kind].needs(cabin)) && (!KINDS[kind].when || KINDS[kind].when(state()));
+  const usable = (it) => GRABBABLE.has(it.kind) && (!KINDS[it.kind].needs || KINDS[it.kind].needs(cabin)) && (!KINDS[it.kind].when || KINDS[it.kind].when(state(), it));
 
   function thing(id) {
     let t = things.get(id);
     const item = cabin.items.get(id);
     if (t && t.item === item) return t;
-    if (!item || !usable(item.kind)) return null;
+    if (!item || !usable(item)) return null;
     const motion = KINDS[item.kind].motion ? motionOf(item) : null;
     if (KINDS[item.kind].motion && !motion) return null;
     const m = item.mesh;
@@ -100,6 +137,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       id, item, hand: null, motion, join: motion?.mode === 'join', hands: new Set(),
       hold: KINDS[item.kind].pull || motion ? null : holdMatrix(item), state: 'home',
       home: { pos: m.position.clone(), quat: m.quaternion.clone(), scale: m.scale.clone(), rot: m.rotation.clone() },
+      pin: m.userData.pin ?? null, pinHome: m.userData.pin?.position.clone() ?? null,
+      drink: null,
     };
     things.set(id, t);
     return t;
@@ -108,11 +147,12 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
   /** The grabbable thing nearest to a hand, within its reach. Where it is now counts (a hanging handset too). */
   function nearest(pos) {
+    _handPos.copy(pos);
     let best = null, bestD = Infinity;
     for (const it of cabin.items.values()) {
-      if (!usable(it.kind) || !shown(it.mesh)) continue;
+      if (!usable(it) || !shown(it.mesh)) continue;
       const t = things.get(it.id);
-      if (t?.hand && !(t.join && t.hands.size < 2)) continue; // (a belt: the other hand takes the other end)
+      if (t?.hand && !((t.join || KINDS[it.kind].two) && t.hands.size < 2)) continue; // (a belt, the cart: the other hand takes the other end)
       // (a part to push or carry is taken anywhere on it: the distance to its box; the rest by their grab point)
       const d = KINDS[it.kind].motion ? _box.setFromObject(it.mesh).distanceToPoint(pos) * 2.2 : grabPoint(it, _v).distanceTo(pos);
       if (d < KINDS[it.kind].reach && d < bestD) { bestD = d; best = it.id; }
@@ -120,9 +160,18 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     return best;
   }
 
+  const _handPos = new THREE.Vector3();
+  /** The point on the cart's push handles nearest to a world point (in the world). */
+  function handleNear(p) {
+    const g = cabin.cart.group, l = g.worldToLocal(p);
+    l.set(Math.max(-HANDLE.x, Math.min(HANDLE.x, l.x)), HANDLE.y, l.z < 0 ? -HANDLE.z : HANDLE.z);
+    return g.localToWorld(l);
+  }
+
   /** Where a hand takes hold of a thing: the lever by its knob, everything else by its middle. */
   function grabPoint(it, out) {
     if (it.kind === 'lever' && cabin.look === 'model') return it.mesh.localToWorld(out.set(...(lib?.sockets('door-lever')?.knob ?? [0, -0.16, 0.07])));
+    if (it.kind === 'cart') return handleNear(out.copy(_handPos));
     if (it.kind === 'lav' && cabin.lavDoor) return it.mesh.localToWorld(out.set(...(lib?.sockets('lav-door-centre')?.handle ?? [0, 1.0, 0.065])));
     return it.mesh.getWorldPosition(out);
   }
@@ -230,6 +279,193 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     return true;
   }
 
+  // ------------------------------------------------------------------ the fire: extinguisher (pin, aim, squeeze), pour, bag
+  const fireState = () => state()?.flight?.world?.fire?.state ?? null;
+  const fireAtNow = (out) => { const f = cabin.items.get('fire'); return f ? f.mesh.getWorldPosition(out) : null; };
+  /** Make sure interact knows what I hold (the room checks it when I use it). */
+  function wantHold(t) { const h = holdName(t); if (h) interact.takeHold(h); }
+
+  // ------------------------------------------------------------------ the service: the cart, the brake, a cup, handing over
+  function pushCart(t, inp) {
+    if (handleNear(_v.copy(inp.pos)).distanceTo(inp.pos) > 0.35) return false; // the hand slipped off
+    if (inp.side !== t.hand) return true; // (the cart moves once a frame, from the first hand)
+    const both = [...t.hands].map((s) => inputsBySide.get(s)?.pos).filter(Boolean);
+    if (both.length < 2 || !interact.cart.pushing) { t.off = null; return true; }
+    const mid = _v2.copy(both[0]).add(both[1]).multiplyScalar(0.5);
+    if (!t.off) t.off = { x: interact.cart.x - mid.x, z: interact.cart.z - mid.z };
+    interact.moveCart(mid.x + t.off.x, mid.z + t.off.z);
+    return true;
+  }
+  function pressBrake(t, inp) {
+    const m = t.item.mesh;
+    if (m.getWorldPosition(_v).distanceTo(inp.pos) > 0.3) return false;
+    t.press = Math.max(0, Math.min(0.04, t.y0 - inp.pos.y));
+    m.position.y = t.home.pos.y - t.press;
+    if (t.press >= PEDAL && !t.sent) { t.sent = 'brake'; interact.trigger(t.id); pulse(inp.side, 0.6, 50); }
+    return true;
+  }
+  /** The cup held in the other hand (for pouring into it), or null. */
+  function cupInHand(side) {
+    for (const t of things.values()) if (t.tool === 'cup' && t.hand && t.hand !== side) return t;
+    return null;
+  }
+  function fill(cup, drink) {
+    cup.drink = drink;
+    const l = cup.item.mesh.userData.liquid;
+    if (l) { l.visible = !!drink; if (drink) l.material.color.set(DRINK_COLOUR[drink] ?? '#cccccc'); }
+  }
+  /** A filled cup, a blanket or a sick bag near a passenger: they take it (the room says yes or no). */
+  function handOver(t, inp, time) {
+    if (t.gave) {
+      if (interact.hold === null) { fill(t, null); t.gave = null; release(inp.side); return; } // taken: my hand is empty
+      if (time - t.gave > 1.5) t.gave = null; // not now (the screen said why); t.sent keeps it from asking again
+      return;
+    }
+    const at = t.item.mesh.getWorldPosition(_v);
+    let pax = null, best = Infinity;
+    for (const it of cabin.items.values()) {
+      if (it.kind !== 'pax' || !shown(it.mesh)) continue;
+      const d = _box.setFromObject(it.mesh).distanceToPoint(at);
+      if (d < best) { best = d; pax = it; }
+    }
+    if (t.sent && (!pax || pax.id !== t.sent || best > GIVE_NEAR * 2.5)) t.sent = null; // moved on: try again
+    if (!pax || best > GIVE_NEAR || t.sent) return;
+    t.sent = pax.id;
+    if (t.tool === 'cup' && !t.drink) { hud.toast('cupEmpty', 'info'); return; }
+    wantHold(t);
+    const what = interact.trigger(pax.id);
+    if (what?.give) { t.gave = time; pulse(inp.side, 0.4, 40); }
+  }
+  /** A drink tipped: into the cup in my other hand (or on the fire, for water). */
+  function pourDrink(t, inp, dt, mouth, tipped) {
+    const cup = tipped ? cupInHand(inp.side) : null;
+    if (!cup) { t.filling = 0; return false; }
+    const c = cup.item.mesh.getWorldPosition(_v);
+    const over = Math.hypot(mouth.x - c.x, mouth.z - c.z) < 0.1 && mouth.y > c.y && mouth.y < c.y + 0.35;
+    if (!over) { t.filling = 0; return false; }
+    t.filling = (t.filling ?? 0) + dt;
+    if (t.filling >= FILL && cup.drink !== t.item.target) { fill(cup, t.item.target); pulse(inp.side, 0.3, 30); pulse(cup.hand, 0.3, 30); }
+    return c.y;
+  }
+  const sprayMat = new THREE.MeshBasicMaterial({ color: '#f4f6f8', transparent: true, opacity: 0.45, depthWrite: false });
+  const streamMat = new THREE.MeshBasicMaterial({ color: '#8fc4e6', transparent: true, opacity: 0.7, depthWrite: false });
+  /** The spray cone at the nozzle (it widens away along the nozzle, +Z). */
+  function sprayOf(t) {
+    if (t.spray) return t.spray;
+    const g = new THREE.ConeGeometry(0.28, 1.3, 12, 1, true).translate(0, -0.65, 0).rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, sprayMat);
+    m.position.fromArray(lib?.sockets('extinguisher-body')?.nozzle ?? [0, 0.35, 0.095]).sub(t.item.mesh.userData.centre ?? _v.set(0, 0, 0));
+    m.visible = false;
+    m.renderOrder = 2;
+    t.item.mesh.add(m);
+    t.spray = m;
+    return m;
+  }
+  /** The stream poured from a bottle or a bucket: from its mouth straight down to y. */
+  function streamOf(t) {
+    if (t.stream) return t.stream;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 1, 6, 1, true).translate(0, -0.5, 0), streamMat);
+    m.visible = false;
+    t.item.mesh.parent.add(m);
+    t.stream = m;
+    return m;
+  }
+  function mouthOf(t) {
+    if (!t.mouth) { const g = t.item.mesh.geometry; g.computeBoundingBox(); t.mouth = new THREE.Vector3(0, g.boundingBox.max.y, 0); }
+    return t.item.mesh.localToWorld(_v2.copy(t.mouth));
+  }
+  function toolUpdate(t, inp, dt) {
+    const fire = fireAtNow(new THREE.Vector3()), st = fireState();
+    const m = t.item.mesh, q = m.getWorldQuaternion(new THREE.Quaternion());
+    if (t.tool === 'extinguisher') {
+      const squeeze = !!inp.trigger?.held;
+      if (squeeze && !t.pinOut && !t.dry) { t.dry = true; pulse(inp.side, 0.2, 20); hud.toast('pinFirst', 'info'); }
+      if (!squeeze) { t.dry = false; t.sent = null; }
+      const on = squeeze && t.pinOut;
+      sprayOf(t).visible = on;
+      t.spraying = on;
+      if (!on || !fire) return;
+      pulse(inp.side, 0.12, 20);
+      const n = m.localToWorld(sprayOf(t).position.clone()), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const to = fire.clone().sub(n), along = to.dot(d), off = to.sub(d.multiplyScalar(along)).length();
+      t.aimed = along > 0.15 && along < 3 && off < 0.2 + along * 0.15;
+      if (t.aimed && (st === 'burning' || st === 'left')) {
+        t.sprayed += dt;
+        if (t.sprayed >= SPRAY && !t.sent) { t.sent = 'out'; wantHold(t); interact.trigger('fire'); pulse(inp.side, 0.8, 80); }
+      }
+      return;
+    }
+    if (t.tool === 'water' || t.tool === 'ice' || t.tool === 'drink') {
+      const up = _v.set(0, 1, 0).applyQuaternion(q), tipped = up.y < -0.1;
+      const mouth = mouthOf(t).clone();
+      const wet = t.tool !== 'drink' || t.item.target === 'water'; // (juice and coffee are not for the fire here)
+      const near = wet && fire && Math.hypot(mouth.x - fire.x, mouth.z - fire.z) < 0.3 && mouth.y > fire.y && mouth.y < fire.y + 1.0;
+      const s = streamOf(t);
+      s.visible = tipped;
+      t.pouring = tipped;
+      if (!tipped) { t.sent = null; t.filling = 0; return; }
+      const intoCup = t.tool === 'drink' ? pourDrink(t, inp, dt, mouth, tipped) : false;
+      const bottom = near ? fire.y : intoCup !== false ? intoCup + 0.03 : 0.02;
+      s.position.copy(s.parent.worldToLocal(mouth.clone()));
+      s.scale.set(1, Math.max(0.05, mouth.y - bottom), 1);
+      if (!near) return;
+      t.poured += dt;
+      if (t.poured >= POUR && !t.sent) { t.sent = 'pour'; wantHold(t); interact.trigger('fire'); pulse(inp.side, 0.5, 50); }
+      return;
+    }
+    if (t.tool === 'cup' || t.tool === 'give') { handOver(t, inp, performance.now() / 1000); return; }
+    if (t.tool === 'fire_bag') {
+      if (t.sent === 'bag' && st === 'bagged') { release(inp.side); return; } // it went over the device: the bag stays there
+      const at = m.getWorldPosition(_v);
+      const dist = fire ? at.distanceTo(fire) : Infinity;
+      if (dist > BAG_NEAR * 1.8) t.sent = null;
+      if (dist < BAG_NEAR && !t.sent) { t.sent = 'bag'; wantHold(t); interact.trigger('fire'); pulse(inp.side, 0.6, 60); }
+    }
+  }
+  /** The other hand closes on the pin of an extinguisher that a hand holds. */
+  function pinNear(pos, side) {
+    for (const t of things.values()) {
+      if (t.tool !== 'extinguisher' || !t.hand || t.hand === side || t.pinOut || !t.pin || t.pinHand) continue;
+      if (t.pin.getWorldPosition(_v).distanceTo(pos) < 0.08) return t;
+    }
+    return null;
+  }
+  function movePin(t, inp) {
+    if (!t.pinOut) {
+      const home = t.item.mesh.localToWorld(_v.copy(t.pinHome));
+      if (home.distanceTo(inp.pos) < PIN_PULL) return;
+      t.pinOut = true; // out: it comes away in the hand
+      t.item.mesh.parent.attach(t.pin);
+      pulse(inp.side, 0.6, 50); pulse(t.hand, 0.4, 40);
+    }
+    t.pin.position.copy(t.pin.parent.worldToLocal(_v.copy(inp.pos)));
+  }
+  function dropPin(side) {
+    const h = hands.get(side), t = things.get(h.pin);
+    h.pin = null;
+    if (!t) return;
+    t.pinHand = null;
+    if (t.pinOut) t.pin.visible = false; // dropped (on the floor: gone)
+  }
+  function restorePin(t) {
+    if (!t.pin) return;
+    if (t.pinHand) { const h = hands.get(t.pinHand); if (h) h.pin = null; t.pinHand = null; }
+    t.item.mesh.add(t.pin);
+    t.pin.position.copy(t.pinHome); t.pin.quaternion.identity(); t.pin.visible = true;
+    t.pinOut = false;
+  }
+  function putToolBack(t) {
+    if (t.spray) t.spray.visible = false;
+    if (t.stream) t.stream.visible = false;
+    t.spraying = t.pouring = false;
+    if (interact.hold && interact.hold === holdName(t)) interact.dropHold();
+    if (t.tool === 'cup') fill(t, null);
+    t.gave = null;
+    restorePin(t);
+    t.tool = null;
+    goHome(t);
+  }
+
   /** Put a mesh at a world pose, keeping its own scale. */
   function setWorld(mesh, world, scale) {
     mesh.parent.updateWorldMatrix(true, false);
@@ -315,6 +551,19 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (t.item.kind === 'handle') { t.startY = inputsBySide.get(side)?.pos.y ?? 0; t.lift = 0; }
     if (t.item.kind === 'galley') { t.q0 = inp.quat.clone(); t.base = t.item.mesh.rotation.z; t.item.mesh.userData.held = true; }
     if (t.item.kind === 'lav') { t.z0 = cabin.lavDoor.group.worldToLocal(inp.pos.clone()).z; t.d0 = cabin.lavDoor.d; }
+    if (KINDS[t.item.kind].two) { // the cart: one hand on a handle takes it; both move it
+      t.hands.add(side);
+      t.hand ??= side;
+      t.state = 'held';
+      t.off = null;
+      if (t.hands.size === 1 && !interact.cart.pushing) interact.trigger(t.id);
+      if (t.hands.size === 1) hud.toast('cartTwoHands', 'info');
+      return true;
+    }
+    if (t.item.kind === 'brake') { t.y0 = inp.pos.y; t.press = 0; }
+    t.tool = toolOf(t.item, state());
+    t.gave = null;
+    if (t.tool) { t.sprayed = 0; t.poured = 0; if (t.tool !== 'cup') wantHold(t); }
     pulse(side, 0.4, 40);
     return true;
   }
@@ -324,10 +573,14 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     const t = h?.held && things.get(h.held);
     if (!t) return;
     h.held = null;
-    if (t.join) { // one end let go: the other hand may still hold the other
+    if (t.join || KINDS[t.item.kind].two) { // one end let go: the other hand may still hold the other
       t.hands.delete(side);
       t.hand = [...t.hands][0] ?? null;
-      if (!t.hand) t.state = 'home';
+      t.off = null;
+      if (!t.hand) {
+        t.state = 'home';
+        if (KINDS[t.item.kind].two && interact.cart.pushing) interact.trigger(t.id); // both hands off: parked
+      }
       return;
     }
     t.hand = null;
@@ -352,6 +605,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       return;
     }
     if (t.item.kind === 'lav') { t.state = 'closing'; return; }
+    if (t.item.kind === 'brake') { t.press = 0; goHome(t); return; } // the pedal comes back up (the room keeps the brake on)
+    if (t.tool) { putToolBack(t); return; }
     if (ear?.id === t.id) closeLine();
     if (reading?.id === t.id) reading = null;
     const homeWorld = t.item.mesh.parent.localToWorld(t.home.pos.clone());
@@ -377,9 +632,21 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
 
   const api = {
     /** The thing a hand holds (item id) or null. */
-    holding: (side) => hands.get(side)?.held ?? null,
+    holding: (side) => hands.get(side)?.held ?? (hands.get(side)?.pin ? 'pin' : null),
+    /** Is this hold (interact's) the real thing in one of my hands? (then the floating copy is not drawn) */
+    carries: (hold) => !!hold && [...things.values()].some((t) => t.hand && t.tool && holdName(t) === hold),
+    /** Are hands on the cart's push handle? */
+    onCart: () => [...things.values()].some((t) => t.item.kind === 'cart' && t.hands.size > 0),
+    /** The cup off the cart: { drink, held } or null if it was never taken. */
+    cup: () => { const t = things.get('cart:cup'); return t ? { drink: t.drink, held: t.hand } : null; },
+    /** How far the brake pedal is pressed (metres). */
+    pedal: () => things.get('cart:brake')?.press ?? 0,
+    /** The fire tools in hand, for tests: { id: { tool, pinOut, sprayed, poured, spraying, pouring, aimed } }. */
+    tools: () => Object.fromEntries([...things.values()].filter((t) => t.hand && t.tool).map((t) => [t.id, { tool: t.tool, pinOut: !!t.pinOut, sprayed: +(t.sprayed ?? 0).toFixed(2), poured: +(t.poured ?? 0).toFixed(2), spraying: !!t.spraying, pouring: !!t.pouring, aimed: !!t.aimed, pinAt: t.pin && !t.pinOut ? t.pin.getWorldPosition(new THREE.Vector3()).toArray() : null }])),
+    /** How the thing in a hand sits in it (mesh space -> grip space), or null. */
+    holdOf: (side) => things.get(hands.get(side)?.held)?.hold ?? null,
     /** Is this a thing you take in your hand (so a trigger on it does nothing)? */
-    grabbable: (id) => { const it = cabin.items.get(id); return !!it && usable(it.kind) && (!KINDS[it.kind].motion || !!motionOf(it)); },
+    grabbable: (id) => { const it = cabin.items.get(id); return !!it && usable(it) && (!KINDS[it.kind].motion || !!motionOf(it)); },
     get ear() { return ear; },
     get reading() { return reading && { ...reading }; },
     get looking() { return look.id && { ...look }; },
@@ -406,12 +673,20 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         seen.add(inp.side);
         if (!hands.has(inp.side)) hands.set(inp.side, { held: null });
         const h = hands.get(inp.side);
+        if (h.pin) { // this hand holds an extinguisher's pin
+          const pt = things.get(h.pin);
+          if (!inp.grip.held || !pt) dropPin(inp.side);
+          else movePin(pt, inp);
+          continue;
+        }
+        const pinT = !h.held && inp.grip.pressed ? pinNear(inp.pos, inp.side) : null;
+        if (pinT) { h.pin = pinT.id; pinT.pinHand = inp.side; pulse(inp.side, 0.3, 30); continue; }
         if (!h.held && inp.grip.pressed) { const id = nearest(inp.pos); if (id) grab(inp.side, id); }
         else if (h.held && !inp.grip.held) { release(inp.side); continue; }
         const t = h.held && things.get(h.held);
         if (!t) continue;
         if (KINDS[t.item.kind].pull) { // these stay where they are fixed: they move as far as the hand takes them
-          const ok = { lever: pullLever, handle: liftHandle, galley: twistLatch, lav: pushLav }[t.item.kind](t, inp);
+          const ok = { lever: pullLever, handle: liftHandle, galley: twistLatch, lav: pushLav, cart: pushCart, brake: pressBrake }[t.item.kind](t, inp);
           if (!ok) release(inp.side);
           continue;
         }
@@ -437,6 +712,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           cord(t);
         } else if (t.motion?.mode === 'carry') {
           // (carried: it only follows the hand; letting go decides)
+        } else if (t.tool) {
+          toolUpdate(t, inp, dt);
         } else {
           // reading: the card in front of my eyes, close, its face toward me
           const at = t.item.mesh.getWorldPosition(_v2), to = _v.copy(at).sub(headPos);
@@ -510,8 +787,9 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
 
     /** Everything back where it belongs (a new flight, leaving MR). */
     reset() {
-      for (const [, h] of hands) h.held = null;
+      for (const [, h] of hands) { h.held = null; h.pin = null; }
       for (const t of things.values()) {
+        if (t.tool) { putToolBack(t); t.hand = null; continue; }
         t.hand = null;
         if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; }
         else if (t.item.kind === 'handle') { setHandle(t, 0); t.state = 'home'; }

@@ -25,10 +25,17 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 | Galley cart latch | Grip it and turn your wrist, like a key. About a quarter turn (70 degrees) locks the carts and it stays turned; a smaller turn springs back when you let go. | `secure_galley` |
 | Lavatory door | Grip the handle on the door's middle and push in: the bi-fold door folds in as far as your hand goes and you can see the toilet, basin and mirror inside. 18 cm in counts as checked. Let go and it folds shut. | `check_lav` |
 | Equipment check (pre-flight, your own rack) | Take each item off the rack and hold it up in front of your eyes (any side) for about a second. Let go and it is back on the rack. Only during the equipment check. | `check_item` |
+| Fire extinguisher (battery fire) | Grip it off any rack. The trigger does nothing while the safety pin is in: close your other hand on the pin and pull it away (6 cm) and it comes out; open that hand and it drops. Aim the nozzle at the fire and squeeze the trigger: it sprays while you squeeze, and 1.5 s of spray on the fire puts it out. Spray that misses does nothing. | `extinguish` |
+| Water bottle or ice bucket (galley) | Grip it, hold it over the device and tip it upside down: it pours while tipped, and 0.8 s over the device cools it. | `pour_water` / `use_ice` |
+| Fire bag (R1's rack) | Grip it, carry it to the fire (that is the backup step) and bring it down over the device (within 25 cm): the device goes in and the bag stays there. | `fetch_backup`, `bag_device` |
+| Drinks cart | Close a hand on a push handle (a bar at each end): the cart is yours. One hand does not move it; with both hands on the handle it goes where your hands push it (it stays in the aisle among the rows, and stops against the first row if it is not in the aisle yet). Let go with both hands: it is parked. | cart take / park |
+| Brake pedal | A foot is not tracked, so reach down, close your hand on the pedal and press it down 3 cm. It comes back up when you let go (the room keeps the brake on). | `brake_cart` |
+| A drink in a cup | Take the cup off the cart in one hand and a drink (water, juice, coffee) in the other; tip the drink over the cup and it fills (0.6 s). Bring the cup to the passenger (within 20 cm of them) and they take it: the cup is back on the cart, empty. An empty cup: the screen says to pour first. The cart must be near (1.5 m), as before. | `serve_water` / `serve_juice` / `serve_coffee` |
+| Blanket, sick bag (rear locker) | Take it and bring it to the passenger whose call you answered: they take it. | `give_blanket` / `give_sickbag` |
+
+Any tool let go is back where it came from (rack, galley, cart, locker) at once; putting it down somewhere is not there yet. Water from the cart cools the fire too (juice and coffee do not, here).
 
 ## Next (in this order unless Mond says otherwise)
 
-1. **Fire**: the extinguisher taken off the rack, the pin pulled with the other hand, aimed, the trigger squeezed (spray while aimed); water bottle tipped to pour; the fire bag held open by the device.
-2. **Service**: drinks poured from the bottle into a cup, the cup handed into the passenger's hand; blanket and sick bag handed over the same way; the cart pushed with both hands on its handle, the brake pedal pressed down.
-3. **Boarding**: the boarding pass taken from the passenger's hand and read; the big bag carried in both arms.
-4. **Safety demo**: the life vest, the mask and the belt held up where the passengers can see.
+1. **Boarding**: the boarding pass taken from the passenger's hand and read; the big bag carried in both arms.
+2. **Safety demo**: the life vest, the mask and the belt held up where the passengers can see.

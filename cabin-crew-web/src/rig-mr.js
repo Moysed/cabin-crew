@@ -50,7 +50,7 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
       for (const side of SIDES) {
         const c = mr.controllers[side];
         if (!c) continue;
-        out.push({ side, pos: c.grip.getWorldPosition(new THREE.Vector3()), quat: c.grip.getWorldQuaternion(new THREE.Quaternion()), grip: mr.btn(side, 'grip') });
+        out.push({ side, pos: c.grip.getWorldPosition(new THREE.Vector3()), quat: c.grip.getWorldQuaternion(new THREE.Quaternion()), grip: mr.btn(side, 'grip'), trigger: mr.btn(side, 'trigger') });
       }
       return out;
     },

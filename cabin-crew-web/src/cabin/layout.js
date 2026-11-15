@@ -272,6 +272,7 @@ export const CART = { w: 0.32, l: 0.72, h: 0.98, home: CART_HOME }; // (the room
 export const CART_DRINKS = ['water', 'juice', 'coffee'];
 export const CART_BAY = { ...gal(SOCKET.galley.bay), y: 0.5 }; // the drinks cart bay door (the coral band)
 export const CART_REACH = 1.5; // serving: the cart within this of me
+const SEATS_AISLE = 0.34, SEATS_Z0 = rowZ(1) - 0.45, SEATS_Z1 = rowZ(ROWS) + 0.45; // the aisle between the seat blocks, and where the rows are
 /** Keep a cart centre inside the cabin and out of the galley and lavatory blocks. */
 export function clampCart(p) {
   const hx = CART.w / 2, hz = CART.l / 2;
@@ -281,6 +282,14 @@ export function clampCart(p) {
     if (p.x + hx <= b.x0 || p.x - hx >= b.x1) continue;
     if (b === GALLEY && p.z - hz < b.z1) p.z = b.z1 + hz;
     if (b === LAV && p.z + hz > b.z0) p.z = b.z0 - hz;
+  }
+  // the seat rows: among them it stays in the aisle; outside the aisle it stops against the first (or last) row.
+  // (pushed out the shorter way: a cart in the aisle pushed sideways stays in the aisle)
+  const inX = Math.abs(p.x) + hx - SEATS_AISLE, front = p.z + hz - SEATS_Z0, rear = SEATS_Z1 - (p.z - hz);
+  if (inX > 0 && front > 0 && rear > 0) {
+    if (inX <= Math.min(front, rear)) p.x = Math.sign(p.x) * (SEATS_AISLE - hx);
+    else if (front < rear) p.z = SEATS_Z0 - hz;
+    else p.z = SEATS_Z1 + hz;
   }
   return p;
 }

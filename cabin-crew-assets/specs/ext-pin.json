@@ -1,0 +1,11 @@
+{
+  "name": "Cabin Crew Extinguisher Safety Pin",
+  "description": "The safety pin ring of the extinguisher, on its own.",
+  "tags": ["cabin-crew","aircraft","extinguisher","fire","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.8,"metalness":0},
+  "parts": [
+    {"name":"safety pin","shape":"torus","radius":0.02,"tube":0.005,"segments":8,"tubeSegments":4,"rotation":[0,90,0],"position":[0,0,0],"color":"#f0b23a","colorVariance":0}
+  ]
+}

@@ -17,7 +17,7 @@ import { t } from '../i18n.js';
 import { castIndex } from '../../../cabin-crew-core/src/talk.js';
 
 const KIT_MODEL = {
-  extinguisher: 'extinguisher', oxygen: 'oxygen-bottle', first_aid: 'first-aid-kit', megaphone: 'megaphone',
+  extinguisher: 'extinguisher-body', oxygen: 'oxygen-bottle', first_aid: 'first-aid-kit', megaphone: 'megaphone',
   smoke_hood: 'smoke-hood', fire_bag: 'fire-bag', aed: 'aed', torch: 'torch', life_vests: 'life-vests',
 };
 /** What a player carries, drawn with the matching model. */
@@ -223,6 +223,12 @@ export function buildModelCabin(lib) {
       const p = itemAt(`${id}:${kind}`);
       const m = own(KIT_MODEL[kind] ?? 'first-aid-kit', { x: p.x, y: p.base, z: p.z }, p.yaw);
       root.add(m);
+      if (kind === 'extinguisher') { // its safety pin is a part of its own: the other hand pulls it out (hands.js)
+        const pin = lib.mesh('ext-pin');
+        pin.position.fromArray(lib.sockets('extinguisher-body').pin).sub(m.userData.centre);
+        m.add(pin);
+        m.userData.pin = pin;
+      }
       interactable(`item:${id}:${kind}`, 'item', `${id}:${kind}`, m, { shelf: i });
     });
     racks[id] = null; // (the greybox's painted board: here the status tags on the items say it)
@@ -348,12 +354,21 @@ export function buildModelCabin(lib) {
   const cs = SOCKET.cart.cups;
   for (const [dx, dz] of [[0, 0], [0.075, 0.02], [0.02, -0.08]]) cups.add('cup', matrixAt(cs[0] + dx, cs[1] - 0.05, cs[2] + dz));
   for (const m of cups.build()) cartGroup.add(m);
+  // one cup a hand can take: a drink is poured into it and it is handed to the passenger (hands.js)
+  const cup = own('cup', { x: cs[0], y: cs[1] - 0.05, z: cs[2] + 0.1 });
+  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), new THREE.MeshBasicMaterial({ color: '#8fc4e6' }));
+  liquid.position.y = 0.03;
+  liquid.visible = false;
+  cup.add(liquid);
+  cup.userData.liquid = liquid;
+  cartGroup.add(cup);
+  interactable('cart:cup', 'cup', null, cup);
   // the brake pedal is part of the cart model: a pedal cap on it, coloured by the room's state (as the greybox pedal)
   const brake = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.07), new THREE.MeshLambertMaterial({ color: '#3a434c' }));
   brake.position.set(SOCKET.cart.brake[0], SOCKET.cart.brake[1] + 0.02, SOCKET.cart.brake[2]);
   cartGroup.add(brake);
   interactable('cart:brake', 'brake', null, brake);
-  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake'] };
+  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake', 'cart:cup'] };
   const bay = hitBox(0.34, 0.86, 0.05); // the drinks cart bay door (with the coral band) in the galley model
   bay.position.set(CART_BAY.x, CART_BAY.y, CART_BAY.z + 0.01);
   root.add(bay);

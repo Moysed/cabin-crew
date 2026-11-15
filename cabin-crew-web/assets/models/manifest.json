@@ -224,6 +224,35 @@
     "handle": [0, 1, 0.065]
    }
   },
+  "extinguisher-body": {
+   "file": "glb/extinguisher-body.glb",
+   "size": [0.11, 0.43, 0.2],
+   "bounds": {
+    "min": [-0.057, 0, -0.105],
+    "max": [0.057, 0.429, 0.095]
+   },
+   "tris": 296,
+   "origin": "base centre; nozzle points +Z",
+   "sockets": {
+    "nozzle": [0, 0.35, 0.095],
+    "pin": [0.03, 0.392, 0.01]
+   },
+   "grip": {
+    "position": [0, 0.375, -0.035],
+    "rotation": [-90, 0, 180]
+   }
+  },
+  "ext-pin": {
+   "file": "glb/ext-pin.glb",
+   "size": [0.01, 0.05, 0.05],
+   "bounds": {
+    "min": [-0.005, -0.025, -0.025],
+    "max": [0.005, 0.025, 0.025]
+   },
+   "tris": 64,
+   "origin": "the pin ring centre",
+   "sockets": {}
+  },
   "extinguisher": {
    "file": "glb/extinguisher.glb",
    "size": [0.11, 0.43, 0.2],

@@ -195,7 +195,7 @@ function simInputs() {
   const out = [];
   for (const [side, h] of simHands) {
     const was = !!simGripWas[side];
-    out.push({ side, pos: h.pos, quat: h.quat, grip: { held: h.grip, pressed: h.grip && !was, released: !h.grip && was } });
+    out.push({ side, pos: h.pos, quat: h.quat, grip: { held: h.grip, pressed: h.grip && !was, released: !h.grip && was }, trigger: { held: !!h.trigger } });
     simGripWas[side] = h.grip;
   }
   return out;
@@ -391,7 +391,7 @@ renderer.setAnimationLoop((now) => {
     sources = client.state?.phase === 'flight' ? [{ key: 'pc', ray: desktop.ray() }] : [];
   }
   // the cart I push stays in front of me
-  if (interact.cart.pushing) {
+  if (interact.cart.pushing && !hands.onCart()) { // (hands on its handle push it themselves: hands.js)
     const me = interact.mePos(), dir = camera.getWorldDirection(new THREE.Vector3());
     const n = Math.hypot(dir.x, dir.z) || 1;
     interact.moveCart(me.x + (dir.x / n) * 0.8, me.z + (dir.z / n) * 0.8);
@@ -424,6 +424,7 @@ renderer.setAnimationLoop((now) => {
   hud.aim(it ? NAME[it.kind]?.(it) ?? it.id : null);
   hud.help(!mrRig && !desktop.locked && client.state?.phase === 'flight' && !interact.callsOpen);
 
+  if (held.visible && hands.carries(interact.hold)) held.visible = false; // the real thing is in my hand (hands.js)
   if (held.visible) {
     const hand = mrRig?.mr.controllers.right?.grip;
     const hm = heldModels.get(interact.hold);
@@ -472,7 +473,7 @@ window.game = {
     else {
       const pos = h.head ? camera.localToWorld(new THREE.Vector3(...h.head)) : new THREE.Vector3(...h.pos);
       const quat = h.quat ? new THREE.Quaternion(...h.quat) : camera.getWorldQuaternion(new THREE.Quaternion());
-      simHands.set(side, { pos, quat, grip: !!h.grip });
+      simHands.set(side, { pos, quat, grip: !!h.grip, trigger: !!h.trigger });
     }
     return window.game.hands();
   },
@@ -482,6 +483,18 @@ window.game = {
   hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, looking: hands.looking, things: hands.state(), calls: interact.callsOpen }),
   /** A door's lever angle now (radians about its turning axis), its handle tilt, for tests. */
   door: (id) => { const d = cabin.doors[id]; return { lever: d.leverPivot.rotation[d.leverAxis ?? 'x'], armedAt: d.leverArmed ?? null, handle: cabin.items.get(`${id}:handle`).mesh.quaternion.angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0))) }; },
+  /** The fire tools in my hands: pin out, seconds sprayed on the fire, seconds poured, spraying or pouring now. */
+  fireHands: () => hands.tools(),
+  /** The cup off the cart: what is in it, and the brake pedal pressed (metres), for tests. */
+  service: () => ({ cup: hands.cup(), pedal: hands.pedal(), onCart: hands.onCart() }),
+  /** Turn a simulated hand so the thing it holds points its own axis (nozzle +Z; a bottle's top +Y) at a world point. */
+  aimHand: (side, at, axis = [0, 0, 1]) => {
+    const h = simHands.get(side), hold = hands.holdOf(side);
+    if (!h || !hold) return null;
+    const local = new THREE.Vector3(...axis).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(hold)).normalize();
+    h.quat = new THREE.Quaternion().setFromUnitVectors(local, new THREE.Vector3(...at).sub(h.pos).normalize());
+    return h.quat.toArray();
+  },
   /** The galley latch's turn (radians) and how far the lavatory door is pushed in (metres), for tests. */
   galleyLav: () => ({ latch: cabin.latch?.rotation.z ?? null, lav: cabin.lavDoor?.d ?? null }),
   /** Pictures: push the lavatory door in by d metres (no hand). */

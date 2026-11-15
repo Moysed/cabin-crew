@@ -147,6 +147,10 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
 
   const api = {
     get hold() { return hold; },
+    /** Empty my hands (a thing taken by hand was put back). */
+    dropHold() { if (hold) setHold(null); },
+    /** What a hand took for real (hands.js): the room checks it when I use it. */
+    takeHold(h) { if (hold !== h) setHold(h); },
     get callsOpen() { return calls; },
     get seat() { return seat; },
     get cart() { return cart; },

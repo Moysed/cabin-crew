@@ -182,6 +182,21 @@ export const models = [
     sockets: { handle: [0, 1.0, 0.065] },
   },
   {
+    id: 'extinguisher-body', name: 'Fire Extinguisher Without Pin', material: ext.material,
+    desc: 'The extinguisher with its safety pin taken out (the pin is ext-pin, put on at the pin socket and pulled out by a hand).',
+    tags: ['extinguisher', 'fire', 'prop'],
+    parts: rest(ext, ['safety pin']),
+    grip: ext.grip,
+    origin: 'base centre; nozzle points +Z', sockets: { nozzle: [0, 0.35, 0.095], pin: [0.03, 0.392, 0.01] },
+  },
+  {
+    id: 'ext-pin', name: 'Extinguisher Safety Pin', material: ext.material,
+    desc: 'The safety pin ring of the extinguisher, on its own.',
+    tags: ['extinguisher', 'fire', 'prop'],
+    parts: shift(pick(ext, ['safety pin']), [-0.03, -0.392, -0.01]),
+    origin: 'the pin ring centre',
+  },
+  {
     id: 'extinguisher', name: 'Fire Extinguisher', rawSpec: ext,
     grip: ext.grip,
     origin: 'base centre; nozzle points +Z', sockets: { nozzle: [0, 0.35, 0.095], pin: [0.03, 0.392, 0.01] },
