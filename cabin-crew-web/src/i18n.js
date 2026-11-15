@@ -187,6 +187,7 @@ const WORDS = {
   wrongSeat: { en: 'Wrong seat', th: 'นั่งผิดที่' },
   rightSeat: { en: 'Right seat', th: 'ที่นั่งถูกต้อง' },
   upset: { en: 'Upset', th: 'ไม่พอใจ' },
+  cordPulled: { en: 'The handset cord is too short: it slipped out of your hand', th: 'สายโทรศัพท์ไม่ถึง หลุดมือแล้ว' },
   cartBusy: { en: 'Someone else has the cart', th: 'มีคนอื่นเข็นรถอยู่' },
   taken: { en: 'Someone else has it', th: 'มีคนอื่นใช้อยู่' },
   not_yours: { en: 'You are not pushing the cart', th: 'เราไม่ได้เข็นรถอยู่' },

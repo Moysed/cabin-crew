@@ -4,6 +4,7 @@
 // - For now the cabin is simply placed around the player's start point: you start at your own door station,
 //   facing your door. Venue alignment (RoomSetup marks, shared real-room placement) comes later.
 // - Reach: a controller's grip within 0.25 m of a thing; either trigger acts with that hand.
+//   Things you hold for real (the handset, the cards: hands.js) are taken with the grip button instead.
 //   Boards and the call panel are pointed at with the controller ray and the trigger.
 // - Left stick walks (head-relative), right stick snap-turns 30 degrees.
 import * as THREE from 'three';
@@ -16,7 +17,7 @@ export async function enterMr({ renderer, scene, rig, camera }) {
   return startMr({ renderer, scene, rig, camera, hands: false }); // the first await: keep it inside the click
 }
 
-export function createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelButton }) {
+export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton }) {
   const SIDES = ['left', 'right'];
   const dots = Object.fromEntries(SIDES.map((side) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), new THREE.MeshBasicMaterial({ color: '#6fd0ff' }));
@@ -41,6 +42,17 @@ export function createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelBu
       rig.position.set(spot.x, 0, spot.z);
       rig.rotation.set(0, spot.yaw, 0);
       rig.updateMatrixWorld(true);
+    },
+
+    /** Both controllers for hands.js: [{ side, pos, quat, grip }] in the world. */
+    inputs() {
+      const out = [];
+      for (const side of SIDES) {
+        const c = mr.controllers[side];
+        if (!c) continue;
+        out.push({ side, pos: c.grip.getWorldPosition(new THREE.Vector3()), quat: c.grip.getWorldQuaternion(new THREE.Quaternion()), grip: mr.btn(side, 'grip') });
+      }
+      return out;
     },
 
     /** Hands this frame, for interact.update: [{ key, pos }]. */
@@ -82,7 +94,9 @@ export function createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelBu
         if (side === 'right') for (const p of mrHud.panels) p.hover(lit.get(p) ?? null);
         if (!mr.btn(side, 'trigger').pressed) continue;
         if (button) { onPanelButton(button); mr.pulse(side, 0.3, 30); continue; }
+        if (hands.holding(side)) continue; // the hand that holds something: its trigger is not for the things around
         const id = interact.hoveredBy(side);
+        if (id && hands.grabbable(id)) continue; // a thing you take in your hand: close the hand on it (grip)
         if (id) { interact.trigger(id); mr.pulse(side, 0.6, 50); }
       }
     },

@@ -15,6 +15,7 @@ import { createView } from './cabin/view.js';
 import { createCrewRoom } from './cabin/crew-room.js';
 import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END } from './cabin/layout.js';
 import { createInteract } from './interact.js';
+import { createHands } from './hands.js';
 import { createHud } from './hud.js';
 import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
@@ -186,6 +187,19 @@ interact = createInteract({
     if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
   },
 });
+// things you take in your hand (the handset to your ear, a card up to your eyes): MR, or a simulated hand in tests
+const hands = createHands({ cabin, interact, camera, lib, hud, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
+const simHands = new Map(); // side -> { pos, quat, grip: bool } (window.game.hand: tests drive the hands on a PC)
+let simGripWas = {};
+function simInputs() {
+  const out = [];
+  for (const [side, h] of simHands) {
+    const was = !!simGripWas[side];
+    out.push({ side, pos: h.pos, quat: h.quat, grip: { held: h.grip, pressed: h.grip && !was, released: !h.grip && was } });
+    simGripWas[side] = h.grip;
+  }
+  return out;
+}
 interact.onCalls((c) => {
   hud.calls(c);
   mrHud.calls(c);
@@ -225,12 +239,14 @@ async function startMrFromClick() {
   }
   desktop.enabled = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  mrRig = createMrRig({ mr, rig, camera, scene, interact, mrHud, onPanelButton: panelButton });
+  hands.reset();
+  mrRig = createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton: panelButton });
   place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   cabin.seeThrough(true);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
   mr.onEnd = () => {
+    hands.reset();
     mrRig.dispose();
     mrRig = null;
     mrHud.show(false);
@@ -286,7 +302,7 @@ client.on('state', (s) => {
   if (s.phase !== lastPhase) {
     // the flight begins in the crew room: everyone goes to their own spot at the briefing table
     if (s.phase === 'flight' && lastPhase === 'lobby') putMe(roomSpot(seatNow));
-    if (s.phase === 'lobby') { hintText.clear(); putMe(roomSpot(seatNow)); } // (the first word, or after the debrief: the crew room)
+    if (s.phase === 'lobby') { hintText.clear(); putMe(roomSpot(seatNow)); hands.reset(); } // (the first word, or after the debrief: the crew room)
     lastPhase = s.phase;
   } else if (s.phase === 'lobby' && seatNow !== lastSeat && seatNow) putMe(roomSpot(seatNow)); // a new station: its spot at the table
   lastSeat = seatNow;
@@ -399,6 +415,7 @@ renderer.setAnimationLoop((now) => {
   // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
+  hands.update(dt, time, mrRig ? mrRig.inputs() : simInputs());
   view.update(dt, time);
   updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt, view.speakers()); // passengers breathe, blink, look at me
 
@@ -445,6 +462,24 @@ window.game = {
   look: (yaw, pitch) => desktop.look(yaw, pitch),
   /** Test pictures: a narrower view (degrees) for close-ups; no argument puts it back. */
   zoom: (fov = 70) => { camera.fov = fov; camera.updateProjectionMatrix(); },
+  /**
+   * A simulated controller on a PC (tests): side 'left' | 'right'; pos [x, y, z] in the world, or { head: [x, y, z] }
+   * (metres from my eyes, in my view: +x right, +y up, -z ahead); quat [x, y, z, w] or none (the way I look); grip: the
+   * grip button. null takes the hand away. Returns what the hands hold and where things are.
+   */
+  hand: (side, h) => {
+    if (h === null) simHands.delete(side);
+    else {
+      const pos = h.head ? camera.localToWorld(new THREE.Vector3(...h.head)) : new THREE.Vector3(...h.pos);
+      const quat = h.quat ? new THREE.Quaternion(...h.quat) : camera.getWorldQuaternion(new THREE.Quaternion());
+      simHands.set(side, { pos, quat, grip: !!h.grip });
+    }
+    return window.game.hands();
+  },
+  /** Where an object's mesh is now, in the world (a held or hanging handset is not at its home). */
+  itemNow: (id) => cabin.items.get(id)?.mesh.getWorldPosition(new THREE.Vector3()).toArray() ?? null,
+  /** The hands: what each holds, the handset at my ear, the card I am reading, and things away from home. */
+  hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, things: hands.state(), calls: interact.callsOpen }),
   /** The same path as a real trigger on that object. */
   clickOn: (id) => interact.trigger(id),
   calls: () => (interact.callsOpen?.talk ? interact.talkList() : callsFor(client.state, interact.seat)),

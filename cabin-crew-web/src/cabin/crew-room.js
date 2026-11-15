@@ -203,13 +203,13 @@ export function createCrewRoom(cabin, lib, parent) {
     interactable(`brief:card:${st}`, 'briefcard', st, mesh);
     const words = canvasPlane(0.2, 0.12, { ppm: 640, transparent: true });
     // on the card's face: the card leans back 8 degrees; its face is 4 mm in front of its middle
+    // (a child of the card, so they go with it when it is picked up)
     const f = new THREE.Group();
-    f.position.set(c.x, c.y + 0.115, c.z);
-    f.rotation.y = c.yaw;
+    f.position.set(0, lib ? 0.115 : 0.015, lib ? 0 : 0.011);
     words.mesh.position.set(0, 0, 0.006);
     words.mesh.rotation.x = -8 * Math.PI / 180;
     f.add(words.mesh);
-    root.add(f);
+    mesh.add(f);
     cards[st] = { mesh, words };
   }
 
