@@ -187,6 +187,7 @@ const WORDS = {
   wrongSeat: { en: 'Wrong seat', th: 'นั่งผิดที่' },
   rightSeat: { en: 'Right seat', th: 'ที่นั่งถูกต้อง' },
   upset: { en: 'Upset', th: 'ไม่พอใจ' },
+  bagTwoHands: { en: 'This bag is heavy: carry it in both arms', th: 'กระเป๋าใบนี้หนัก ใช้สองมืออุ้ม' },
   cartTwoHands: { en: 'Both hands on the push handle to move the cart', th: 'จับที่ดันรถเข็นทั้งสองมือแล้วเข็น' },
   cupEmpty: { en: 'Pour their drink into the cup first', th: 'รินเครื่องดื่มใส่แก้วก่อน' },
   pinFirst: { en: 'Pull the safety pin out first (with your other hand)', th: 'ดึงสลักนิรภัยออกก่อน ใช้อีกมือดึง' },

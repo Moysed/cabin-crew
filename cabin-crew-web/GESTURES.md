@@ -32,10 +32,15 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 | Brake pedal | A foot is not tracked, so reach down, close your hand on the pedal and press it down 3 cm. It comes back up when you let go (the room keeps the brake on). | `brake_cart` |
 | A drink in a cup | Take the cup off the cart in one hand and a drink (water, juice, coffee) in the other; tip the drink over the cup and it fills (0.6 s). Bring the cup to the passenger (within 20 cm of them) and they take it: the cup is back on the cart, empty. An empty cup: the screen says to pour first. The cart must be near (1.5 m), as before. | `serve_water` / `serve_juice` / `serve_coffee` |
 | Blanket, sick bag (rear locker) | Take it and bring it to the passenger whose call you answered: they take it. | `give_blanket` / `give_sickbag` |
+| Boarding pass (seat mix-up) | Take it out of the passenger's hand and hold it up in front of your eyes for 0.8 s: it is read, and it is back in their hand. Let go before that and it goes back unread. | `check_boarding_pass` |
+| Oversized bag (tagged) | Tag it with the trigger (as before). Then it is heavy: one hand on it does not lift it; both hands on it and it comes up between them. Carry it to the ground staff at the L1 door and open your hands there (within 50 cm of the hand-over spot). Put down anywhere else, or one arm let go, and it is back in the aisle. | `tag_bag`, `bag_to_door` |
+| Safety demo props | Take each prop off the stand (it is life size in your hand), turn to the passengers and hold it up in front of you, about shoulder height or higher, for 1.5 s. Held low it does not count. Let go and it is back on its peg. The order is still the room's (belt, exits, mask, vest, card, devices). | `demo_*` |
 
 Any tool let go is back where it came from (rack, galley, cart, locker) at once; putting it down somewhere is not there yet. Water from the cart cools the fire too (juice and coffee do not, here).
 
-## Next (in this order unless Mond says otherwise)
+## Not yet
 
-1. **Boarding**: the boarding pass taken from the passenger's hand and read; the big bag carried in both arms.
-2. **Safety demo**: the life vest, the mask and the belt held up where the passengers can see.
+- Putting things down anywhere (a tool let go goes straight back to its rack, cart or locker).
+- The belt demo is one hold, not fasten, tighten and release; the exits are shown by holding the card, not by pointing.
+- Tagging the bag is still a trigger, not a tag tied on by hand.
+- None of this has been tried on a headset: grip offsets, ear distance, twist axis, how high "held up" is, how near "to the passenger" is are all guesses to tune on a Quest.

@@ -16,6 +16,11 @@
 //     the fire and squeeze the trigger (it sprays while you squeeze; 1.5 s on the fire puts it out). Take the water
 //     bottle or the ice bucket from the galley and tip it over the device to pour. Take the fire bag off R1's rack and
 //     bring it down over the device to bag it. Let go of any of them and it is back where it came from.
+//   the safety demo: take each prop off the stand (in the hand it is life size), turn to the passengers and hold it up
+//     in front of you, about shoulder height or higher, for 1.5 s. Let go: it is back on its peg. The order is the room's.
+//   boarding: take a boarding pass out of the passenger's hand and hold it up to read it (let go: it is back in their
+//     hand). The oversized bag, once tagged: it is heavy, so it takes both arms (both hands on it) to lift; carry it
+//     to the ground staff at the L1 door and let go there. Put down anywhere else, it is back in the aisle.
 //   the service: both hands on a push handle take the cart and move it (let go of both: it is parked). The brake pedal:
 //     no feet in MR, so reach down, close your hand on it and press it down. Take the cup off the cart in one hand and
 //     a drink in the other, tip the drink over the cup and it fills; bring the cup to the passenger and they take it.
@@ -46,6 +51,9 @@ const KINDS = {
   pickup: { reach: 0.16, when: (s, it) => !!toolOf(it, s) }, // the galley water and ice (fire); cart drinks, blanket, sick bag (service)
   cup: { reach: 0.1, when: (s, it) => !!toolOf(it, s) }, // the cup on the cart
   cart: { reach: 0.12, pull: true, two: true, needs: (c) => !!c.cart }, // the drinks cart: both hands on a push handle
+  pass: { reach: 0.14, read: 0.8, anyFace: true }, // a boarding pass in a passenger's hand
+  demo: { reach: 0.16, show: 1.5, when: (s) => (s?.flight?.runs ?? []).some((r) => r.id === 'safety_demo') }, // a safety demo prop
+  bag: { reach: 0.3, two: true, when: (s) => s?.flight?.world?.boarding?.bag?.state === 'tagged' }, // the oversized bag, tagged: both arms
   brake: { reach: 0.12, pull: true, needs: (c) => !!c.cart }, // the cart's brake pedal
   fault: { reach: 0.22, motion: true }, // a cabin fault: how it moves comes from faultMotion
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
@@ -87,6 +95,8 @@ const FILL = 0.6; // seconds of pouring into the cup
 const GIVE_NEAR = 0.2; // a cup or a blanket this close to the passenger: they take it
 const PEDAL = 0.03; // the brake pedal pressed down this far: braked
 const HANDLE = { y: 0.99, z: 0.4, x: 0.13 }; // the cart's push handles (cart-body model): a bar at each end
+const HANDOVER_NEAR = 0.5; // the bag let go this close to the ground staff's spot: handed over
+const _one = new THREE.Vector3(1, 1, 1); // (a demo prop is shrunk on its stand; in the hand it is life size)
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export function createHands({ cabin, interact, camera, lib, hud, state = () => null, pulse = () => {} }) {
@@ -154,7 +164,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       const t = things.get(it.id);
       if (t?.hand && !((t.join || KINDS[it.kind].two) && t.hands.size < 2)) continue; // (a belt, the cart: the other hand takes the other end)
       // (a part to push or carry is taken anywhere on it: the distance to its box; the rest by their grab point)
-      const d = KINDS[it.kind].motion ? _box.setFromObject(it.mesh).distanceToPoint(pos) * 2.2 : grabPoint(it, _v).distanceTo(pos);
+      const d = KINDS[it.kind].motion ? _box.setFromObject(it.mesh).distanceToPoint(pos) * 2.2 : it.kind === 'bag' ? _box.setFromObject(it.mesh).distanceToPoint(pos) : grabPoint(it, _v).distanceTo(pos);
       if (d < KINDS[it.kind].reach && d < bestD) { bestD = d; best = it.id; }
     }
     return best;
@@ -295,6 +305,37 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (!t.off) t.off = { x: interact.cart.x - mid.x, z: interact.cart.z - mid.z };
     interact.moveCart(mid.x + t.off.x, mid.z + t.off.z);
     return true;
+  }
+  /** A demo prop held up for the passengers: in front of me, high, while I face the cabin (they sit toward the rear, +Z). */
+  function showProp(t, inp, dt) {
+    const at = t.item.mesh.getWorldPosition(_v2), to = _v.copy(at).sub(headPos);
+    const ok = to.dot(headDir) > 0.15 && Math.hypot(to.x, to.z) < 0.9 && at.y > headPos.y - 0.45 && headDir.z > 0.5;
+    t.showing = ok;
+    if (!ok) { t.shownT = 0; return; }
+    t.shownT = (t.shownT ?? 0) + dt;
+    if (t.shownT >= KINDS[t.item.kind].show && !t.sent) { t.sent = 'show'; interact.trigger(t.id); pulse(inp.side, 0.4, 40); }
+  }
+
+  /** The oversized bag in both arms: it rides between my hands. */
+  function carryBag(t, inp) {
+    if (inp.side !== t.hand) return;
+    const both = [...t.hands].map((s) => inputsBySide.get(s)?.pos).filter(Boolean);
+    if (both.length < 2) { t.off3 = null; return; }
+    const mid = _v2.copy(both[0]).add(both[1]).multiplyScalar(0.5);
+    const m = t.item.mesh;
+    if (!t.off3) t.off3 = m.getWorldPosition(new THREE.Vector3()).sub(mid);
+    m.position.copy(m.parent.worldToLocal(mid.add(t.off3)));
+    t.lifted = true;
+  }
+  /** Let go of the bag: at the ground staff it is handed over; anywhere else it goes back to the aisle. */
+  function setDownBag(t) {
+    const m = t.item.mesh;
+    const spot = cabin.items.get('bag:door')?.mesh;
+    const near = t.lifted && spot && m.getWorldPosition(_v).distanceTo(spot.getWorldPosition(_v2)) < HANDOVER_NEAR;
+    for (const s of t.hands) { const h = hands.get(s); if (h?.held === t.id) h.held = null; }
+    t.hands.clear(); t.hand = null; t.off3 = null; t.lifted = false;
+    goHome(t);
+    if (near) { interact.takeHold('bag'); interact.trigger('bag:door'); } // (the room says yes: the bag is gone)
   }
   function pressBrake(t, inp) {
     const m = t.item.mesh;
@@ -556,6 +597,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       t.hand ??= side;
       t.state = 'held';
       t.off = null;
+      if (t.item.kind === 'bag') { if (t.hands.size === 1) hud.toast('bagTwoHands', 'info'); pulse(side, 0.4, 40); return true; }
       if (t.hands.size === 1 && !interact.cart.pushing) interact.trigger(t.id);
       if (t.hands.size === 1) hud.toast('cartTwoHands', 'info');
       return true;
@@ -577,6 +619,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       t.hands.delete(side);
       t.hand = [...t.hands][0] ?? null;
       t.off = null;
+      if (t.item.kind === 'bag') { setDownBag(t); return; } // one arm off: it is too heavy, it goes down
       if (!t.hand) {
         t.state = 'home';
         if (KINDS[t.item.kind].two && interact.cart.pushing) interact.trigger(t.id); // both hands off: parked
@@ -641,6 +684,10 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     cup: () => { const t = things.get('cart:cup'); return t ? { drink: t.drink, held: t.hand } : null; },
     /** How far the brake pedal is pressed (metres). */
     pedal: () => things.get('cart:brake')?.press ?? 0,
+    /** The oversized bag: { hands, lifted } or null. */
+    bag: () => { const t = things.get('bag'); return t ? { hands: t.hands.size, lifted: !!t.lifted } : null; },
+    /** Demo props in hand: { id: { shown (s), showing } }. */
+    demo: () => Object.fromEntries([...things.values()].filter((t) => t.hand && KINDS[t.item.kind].show).map((t) => [t.id, { shown: +(t.shownT ?? 0).toFixed(2), showing: !!t.showing }])),
     /** The fire tools in hand, for tests: { id: { tool, pinOut, sprayed, poured, spraying, pouring, aimed } }. */
     tools: () => Object.fromEntries([...things.values()].filter((t) => t.hand && t.tool).map((t) => [t.id, { tool: t.tool, pinOut: !!t.pinOut, sprayed: +(t.sprayed ?? 0).toFixed(2), poured: +(t.poured ?? 0).toFixed(2), spraying: !!t.spraying, pouring: !!t.pouring, aimed: !!t.aimed, pinAt: t.pin && !t.pinOut ? t.pin.getWorldPosition(new THREE.Vector3()).toArray() : null }])),
     /** How the thing in a hand sits in it (mesh space -> grip space), or null. */
@@ -691,6 +738,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           continue;
         }
         if (t.motion?.mode === 'path') { if (!pushPath(t, inp)) release(inp.side); continue; }
+        if (t.item.kind === 'bag') { carryBag(t, inp); continue; }
         if (t.join) {
           if (t.hands.size === 2 && !t.sent) {
             const [a, b] = [...t.hands].map((s) => inputsBySide.get(s)?.pos);
@@ -700,7 +748,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         }
         // the thing follows the hand
         _m.compose(inp.pos, inp.quat, _s.set(1, 1, 1)).multiply(t.hold);
-        setWorld(t.item.mesh, _m, t.home.scale);
+        setWorld(t.item.mesh, _m, KINDS[t.item.kind].show ? _one : t.home.scale);
         t.item.mesh.updateMatrixWorld(true);
         if (t.item.kind === 'handset') {
           const st = STATION[t.item.target];
@@ -714,6 +762,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           // (carried: it only follows the hand; letting go decides)
         } else if (t.tool) {
           toolUpdate(t, inp, dt);
+        } else if (KINDS[t.item.kind].show) {
+          showProp(t, inp, dt);
         } else {
           // reading: the card in front of my eyes, close, its face toward me
           const at = t.item.mesh.getWorldPosition(_v2), to = _v.copy(at).sub(headPos);

@@ -487,6 +487,10 @@ window.game = {
   fireHands: () => hands.tools(),
   /** The cup off the cart: what is in it, and the brake pedal pressed (metres), for tests. */
   service: () => ({ cup: hands.cup(), pedal: hands.pedal(), onCart: hands.onCart() }),
+  /** The oversized bag: how many hands hold it, and whether it is lifted (in both arms). */
+  bagHands: () => hands.bag(),
+  /** A safety demo prop in my hand: seconds held up where the passengers can see it, and whether it is now. */
+  demoHands: () => hands.demo(),
   /** Turn a simulated hand so the thing it holds points its own axis (nozzle +Z; a bottle's top +Y) at a world point. */
   aimHand: (side, at, axis = [0, 0, 1]) => {
     const h = simHands.get(side), hold = hands.holdOf(side);
