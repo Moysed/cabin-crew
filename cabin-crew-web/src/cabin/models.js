@@ -265,9 +265,14 @@ export function colourBox(w, h, d, x, y, z, color) {
   return g;
 }
 
-/** An invisible hit shape for something drawn by an instance or inside a bigger model: interact.js shows its glow. */
-export function hitBox(w, h, d) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false, toneMapped: false }));
+/**
+ * An invisible hit shape for something drawn inside a bigger model: interact.js shows its glow as a soft colour.
+ * Give it the shape of the thing (a disc on a round window), or the glow reads as a box floating in the cabin.
+ * A part that an instance draws (an open bin door, a reclined back) is better as a mesh of its own: see faultMesh.
+ */
+export function hitShape(geometry) {
+  const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, visible: false, toneMapped: false }));
   m.userData.hit = true;
   return m;
 }
+export const hitBox = (w, h, d) => hitShape(new THREE.BoxGeometry(w, h, d));

@@ -126,7 +126,9 @@ export function createView(cabin) {
         if (f.kind === 'seatback') { cabin.seats.recline(f.seat, true); m.rotation.x = 0.45; }
       }
       const tag = seatTag(f.seat);
-      tag.position.y = f.kind === 'bag' ? 0.3 : 0.2;
+      // straight above the thing, whichever way the part itself is turned (an open bin door, a reclined back)
+      m.updateMatrixWorld(true);
+      tag.position.copy(m.worldToLocal(m.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, f.kind === 'bag' ? 0.3 : 0.2, 0))));
       m.add(tag);
       cabin.addItem(`fault:${id}`, 'fault', id, m);
       faults.set(id, { seat: f.seat, kind: f.kind });

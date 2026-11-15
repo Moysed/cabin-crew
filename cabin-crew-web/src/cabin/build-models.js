@@ -12,7 +12,7 @@ import {
   BIN_OPEN,
 } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
-import { MAT, matrixAt, colourBox, hitBox } from './models.js';
+import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
 import { t } from '../i18n.js';
 import { castIndex } from '../../../cabin-crew-core/src/talk.js';
 
@@ -97,11 +97,16 @@ export function buildModelCabin(lib) {
     binDoors.setMatrixAt(i, binDoorM(row, side, false));
   }
   root.add(walls, exitWalls, shades, binBodies, binDoors);
-  root.add(buildRowLabels((row, side) => binDoorM(row, side, false))); // "3 ABC" on every bin door: one mesh
+  const rowLabels = buildRowLabels((row, side) => binDoorM(row, side, false)); // "3 ABC" on every bin door: one mesh
+  root.add(rowLabels);
   shell.push(walls, exitWalls);
   const binsApi = {
-    /** A bin's door open or shut (a "bin" fault). */
-    open(row, side, on) { binDoors.setMatrixAt(wi(row, side), binDoorM(row, side, on)); binDoors.instanceMatrix.needsUpdate = true; },
+    /** A bin's door open or shut (a "bin" fault). own: the door is drawn as a mesh of its own (the instance hides). */
+    open(row, side, on, own = false) {
+      binDoors.setMatrixAt(wi(row, side), own ? ZERO : binDoorM(row, side, on));
+      binDoors.instanceMatrix.needsUpdate = true;
+      rowLabels.userData.follow(row, side, binDoorM(row, side, on)); // (the label rides on the door)
+    },
     /** A window's shade pulled down (a "shade" fault) or up out of sight. */
     shade(row, side, on) { shades.setMatrixAt(wi(row, side), on ? shadeM(row, side) : ZERO); shades.instanceMatrix.needsUpdate = true; },
   };
@@ -122,13 +127,14 @@ export function buildModelCabin(lib) {
   const seatTray = lib.instanced('seat-tray', seatIds.length);
   const seatIndex = new Map();
   const reclined = new Set(), traysDown = new Set();
+  const ownBack = new Set(), ownTray = new Set(); // drawn as meshes of their own while they are a fault: the instance hides
   const seatM = (id) => matrixAt(SEAT_X[id.slice(-1)], 0, rowZ(Number(id.slice(0, -1))), SEAT_YAW);
   const backM = (id) => seatM(id).multiply(T(SOCKET.seatBase.back)).multiply(RX(reclined.has(id) ? RECLINE : 0));
   const trayM = (id) => backM(id).multiply(T(SOCKET.seatBack.tray)).multiply(RX(traysDown.has(id) ? TRAY_DOWN : 0));
   const setSeat = (id) => {
     const i = seatIndex.get(id);
-    seatBack.setMatrixAt(i, backM(id));
-    seatTray.setMatrixAt(i, trayM(id));
+    seatBack.setMatrixAt(i, ownBack.has(id) ? ZERO : backM(id));
+    seatTray.setMatrixAt(i, ownTray.has(id) ? ZERO : trayM(id));
     seatBack.instanceMatrix.needsUpdate = seatTray.instanceMatrix.needsUpdate = true;
   };
   seatIds.forEach((id, i) => { seatIndex.set(id, i); seatBase.setMatrixAt(i, seatM(id)); setSeat(id); });
@@ -138,6 +144,13 @@ export function buildModelCabin(lib) {
     recline(seat, on) { if (!seatIndex.has(seat)) return; if (on) reclined.add(seat); else reclined.delete(seat); setSeat(seat); },
     /** Fold one seat's tray table down (it faces the row behind) or stow it. */
     tray(seat, on) { if (!seatIndex.has(seat)) return; if (on) traysDown.add(seat); else traysDown.delete(seat); setSeat(seat); },
+    /** Draw a seat's back or tray as a mesh of its own (on) or by its instance again. Returns its matrix. */
+    own(part, seat, on) {
+      const set = part === 'back' ? ownBack : ownTray;
+      if (on) set.add(seat); else set.delete(seat);
+      if (seatIndex.has(seat)) setSeat(seat);
+      return part === 'back' ? backM(seat) : trayM(seat);
+    },
   };
 
   // ------------------------------------------------------------------ doors and their stations
@@ -159,8 +172,9 @@ export function buildModelCabin(lib) {
     const handle = lib.mesh('door-handle', { own: true });
     handle.position.copy(v3(S.handle));
     group.add(handle);
-    const win = hitBox(0.2, 0.2, 0.05); // the porthole is part of the leaf: a hit shape over it
-    win.position.copy(v3(S.window));
+    // the porthole is part of the leaf: a round hit shape just in front of its ring (glass r 0.14, ring out to 0.18)
+    const win = hitShape(new THREE.CircleGeometry(0.18, 12));
+    win.position.copy(v3(S.window)).add(new THREE.Vector3(0, 0, 0.035));
     group.add(win);
     const slide = lib.mesh('slide');
     const sill = place(fr, fr.yaw, [0, 0, -0.08]);
@@ -403,29 +417,37 @@ export function buildModelCabin(lib) {
     /** The seatbelt signs lit (turbulence) or dark. */
     setSigns(on) { signGlow.color.set(on ? '#ffbf47' : '#77797c'); },
 
-    /** A cabin fault's look, and the mesh you reach (fault.kind decides). p: faultAt(fault). */
+    /**
+     * A cabin fault's look, and the mesh you reach (fault.kind decides). p: faultAt(fault).
+     * A part an instance draws (a reclined back, a tray down, a shade, an open bin door) becomes a mesh of its own
+     * while it is wrong, so it glows with the same wide outline as everything else. (A see-through box around it
+     * read as a cube floating in the cabin.)
+     */
     faultMesh(f, p) {
       const s = seatAt(f.seat);
       const side = s?.x == null ? -1 : Math.sign(s.x);
-      let m;
+      const part = (id, M) => { // that model, where its instance was (centred, so a hand reaches its middle)
+        const m = lib.mesh(id, { own: true, centred: true });
+        const c = m.userData.centre;
+        M.clone().multiply(T([c.x, c.y, c.z])).decompose(m.position, m.quaternion, m.scale);
+        return m;
+      };
       switch (f.kind) {
-        case 'seatback': seats.recline(f.seat, true); m = hitBox(0.46, 0.74, 0.34); break;
-        case 'tray': seats.tray(`${p.row}${s.letter}`, true); m = hitBox(0.38, 0.1, 0.3); break;
-        case 'shade': binsApi.shade(s.row, side, true); m = hitBox(0.12, 0.38, 0.34); break;
-        case 'bin': binsApi.open(s.row, -1, true); m = hitBox(0.4, 0.24, 0.8); break;
-        case 'belt': m = lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW); return m;
-        case 'device': m = own('laptop', { x: p.x, y: p.y - 0.1, z: p.z }, SEAT_YAW); return m;
-        default: m = own('aisle-bag', { x: p.x, y: 0, z: p.z }, side < 0 ? Math.PI / 2 : -Math.PI / 2); return m;
+        case 'seatback': seats.recline(f.seat, true); return part('seat-back', seats.own('back', f.seat, true));
+        case 'tray': { const id = `${p.row}${s.letter}`; seats.tray(id, true); return part('seat-tray', seats.own('tray', id, true)); }
+        case 'shade': return part('window-shade', shadeM(s.row, side)); // (its instance stays hidden: a shade that is up is not drawn)
+        case 'bin': binsApi.open(s.row, -1, true, true); return part('bin-door', binDoorM(s.row, -1, true));
+        case 'belt': return lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW);
+        case 'device': return own('laptop', { x: p.x, y: p.y - 0.1, z: p.z }, SEAT_YAW);
+        default: return own('aisle-bag', { x: p.x, y: 0, z: p.z }, side < 0 ? Math.PI / 2 : -Math.PI / 2);
       }
-      m.position.set(p.x, p.y, p.z);
-      return m;
     },
     /** Put back what a fixed fault changed. */
     faultUndo(f) {
       const s = seatAt(f.seat);
       if (!s) return;
-      if (f.kind === 'seatback') seats.recline(f.seat, false);
-      if (f.kind === 'tray') seats.tray(`${s.row > 1 ? s.row - 1 : s.row}${s.letter}`, false);
+      if (f.kind === 'seatback') { seats.own('back', f.seat, false); seats.recline(f.seat, false); }
+      if (f.kind === 'tray') { const id = `${s.row > 1 ? s.row - 1 : s.row}${s.letter}`; seats.own('tray', id, false); seats.tray(id, false); }
       if (f.kind === 'shade') binsApi.shade(s.row, Math.sign(s.x), false);
       if (f.kind === 'bin') binsApi.open(s.row, -1, false);
     },

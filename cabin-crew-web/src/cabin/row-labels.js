@@ -62,5 +62,15 @@ export function buildRowLabels(doorMatrix) {
   map.anisotropy = 4;
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, toneMapped: false }));
   mesh.name = 'row-labels';
+  /** Put one row's label on its door again, after the door moved (an open bin swings it up with the door). */
+  mesh.userData.follow = (row, side, m) => {
+    const at = geo.getAttribute('position'), base = ((row - 1) * 2 + (side < 0 ? 0 : 1)) * 4;
+    [[-W / 2, Y0], [W / 2, Y0], [W / 2, Y1], [-W / 2, Y1]].forEach(([x, y], k) => {
+      v.set(x, y, Z).applyMatrix4(m);
+      at.setXYZ(base + k, v.x, v.y, v.z);
+    });
+    at.needsUpdate = true;
+    geo.computeBoundingSphere();
+  };
   return mesh;
 }
