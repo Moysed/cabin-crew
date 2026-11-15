@@ -482,6 +482,15 @@ window.game = {
   hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, looking: hands.looking, things: hands.state(), calls: interact.callsOpen }),
   /** A door's lever angle now (radians about its turning axis), its handle tilt, for tests. */
   door: (id) => { const d = cabin.doors[id]; return { lever: d.leverPivot.rotation[d.leverAxis ?? 'x'], armedAt: d.leverArmed ?? null, handle: cabin.items.get(`${id}:handle`).mesh.quaternion.angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0))) }; },
+  /** Where the middle of a cabin fault's part goes as a hand puts it right (n + 1 world points, u 0 to 1), or null. */
+  faultPath: (id, n = 12) => {
+    const f = client.state?.flight?.world?.secure?.faults?.find((x) => x.id === id);
+    const m = f && cabin.models?.faultMotion?.(f);
+    if (m?.mode !== 'path') return null;
+    const out = [];
+    for (let i = 0; i <= n; i++) out.push(new THREE.Vector3().applyMatrix4(m.pose(i / n)).applyMatrix4(cabin.root.matrixWorld).toArray());
+    return out;
+  },
   /** World point of a door's lever knob with the lever turned to angle a (a test hand follows the arc with it). */
   knobAt: (id, a) => {
     const d = cabin.doors[id], ax = d.leverAxis ?? 'x';

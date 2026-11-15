@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import {
   CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
   EXIT_HATCH, EXIT_ROW, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, SOCKET, place, wallYaw, seatAt, sitAt,
-  BIN_OPEN,
+  BIN_OPEN, faultAt,
 } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
@@ -440,6 +440,41 @@ export function buildModelCabin(lib) {
         case 'belt': return lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW);
         case 'device': return own('laptop', { x: p.x, y: p.y - 0.1, z: p.z }, SEAT_YAW);
         default: return own('aisle-bag', { x: p.x, y: 0, z: p.z }, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      }
+    },
+    /**
+     * How a hand puts a cabin fault right (hands.js), for the mesh faultMesh made:
+     *   { mode: 'path', pose(u) } the part moves on its hinge or slide: pose(u) is its matrix in the cabin, u 0 = as the
+     *     fault left it, 1 = put right (seat back upright, tray stowed, bin door shut, shade up);
+     *   { mode: 'carry', done(p) } take it away: let go where done(p) says (p in the cabin) and it is stowed;
+     *   { mode: 'join' } the two belt ends, one in each hand, brought together.
+     */
+    faultMotion(f) {
+      const s = seatAt(f.seat), p = faultAt(f);
+      if (!s || !p) return null;
+      const side = s.x == null ? -1 : Math.sign(s.x);
+      const centred = (id) => { const c = lib.info(id).bounds; return T([(c.min[0] + c.max[0]) / 2, (c.min[1] + c.max[1]) / 2, (c.min[2] + c.max[2]) / 2]); };
+      switch (f.kind) {
+        case 'seatback': { // push it upright: it turns about its hinge at the seat
+          const H = seatM(f.seat).multiply(T(SOCKET.seatBase.back)), C = centred('seat-back');
+          return { mode: 'path', pose: (u) => H.clone().multiply(RX(RECLINE * (1 - u))).multiply(C) };
+        }
+        case 'tray': { // fold it up against the seat back ahead, about its hinge
+          const id = `${p.row}${s.letter}`, H = backM(id).multiply(T(SOCKET.seatBack.tray)), C = centred('seat-tray');
+          return { mode: 'path', pose: (u) => H.clone().multiply(RX(TRAY_DOWN * (1 - u))).multiply(C) };
+        }
+        case 'bin': { // swing the door down shut
+          const H = binM(s.row, -1).multiply(T(SOCKET.bin.door)), C = centred('bin-door');
+          return { mode: 'path', pose: (u) => H.clone().multiply(RX(BIN_OPEN * (1 - u))).multiply(C) };
+        }
+        case 'shade': { // slide it up into the wall above the window
+          const b = lib.info('window-shade').bounds, h = b.max[1] - b.min[1], C = centred('window-shade');
+          return { mode: 'path', pose: (u) => shadeM(s.row, side).multiply(T([0, h * 0.95 * u, 0])).multiply(C) };
+        }
+        case 'bag': return { mode: 'carry', done: (q) => q.y > BINS.y0 - 0.2 && Math.abs(q.x) > 0.7 }; // up into a bin
+        case 'device': return { mode: 'carry', done: (q) => q.y < 0.45 }; // down under the seat ahead
+        case 'belt': return { mode: 'join' };
+        default: return null;
       }
     },
     /** Put back what a fixed fault changed. */

@@ -17,12 +17,16 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 | Door arming lever | Grip the knob and swing it over along its arc (it follows your hand). At the end of its travel the door is armed; swing it back down to disarm. Let go halfway and it falls back. | `arm_door` / `disarm_door` |
 | Door handle | Grip it and lift: it swings up about one end. All the way up (your hand about 20 cm higher) opens the door (an armed door fires its slide). Let go and it drops back. | `open_door` |
 | Cross-check | Look at the other door's lever or porthole for 1 s when it is yours to check (it glows). No button. | `crosscheck_door` |
+| Reclined seat back, open tray, open bin door | Grip the part and push it along its own hinge (it moves as far as your hand takes it): upright, folded up, swung shut. 85% of the way counts. Let go before that and it goes back. | `fix_fault` |
+| Closed window shade | Grip it and slide it up. | `fix_fault` |
+| Bag in the aisle | Pick it up and let go of it up in a bin (above about 1.45 m, over the seats). Put down anywhere else and it is back in the aisle. | `fix_fault` |
+| Laptop still out | Take it off the lap and put it down low (under the seat ahead, below 0.45 m). | `fix_fault` |
+| Seat belt open (cabin check or turbulence) | Both hands: one end in each, bring your hands together (within 8 cm). | `fix_fault` / `fasten_belt` |
 
 ## Next (in this order unless Mond says otherwise)
 
-1. **Seats and bins**: tray table pushed up, seat back pushed upright, window shade slid up, armrest pulled down, bin lid pushed shut, a seat belt buckle closed.
-2. **Galley and lav**: cart latches turned, lav door pulled open.
-3. **Fire**: the extinguisher taken off the rack, the pin pulled with the other hand, aimed, the trigger squeezed (spray while aimed); water bottle tipped to pour; the fire bag held open by the device.
-4. **Service**: drinks poured from the bottle into a cup, the cup handed into the passenger's hand; blanket and sick bag handed over the same way; the cart pushed with both hands on its handle, the brake pedal pressed down.
-5. **Boarding**: the boarding pass taken from the passenger's hand and read; the big bag carried in both arms.
-6. **Safety demo**: the life vest, the mask and the belt held up where the passengers can see.
+1. **Galley and lav**: cart latches turned, lav door pulled open.
+2. **Fire**: the extinguisher taken off the rack, the pin pulled with the other hand, aimed, the trigger squeezed (spray while aimed); water bottle tipped to pour; the fire bag held open by the device.
+3. **Service**: drinks poured from the bottle into a cup, the cup handed into the passenger's hand; blanket and sick bag handed over the same way; the cart pushed with both hands on its handle, the brake pedal pressed down.
+4. **Boarding**: the boarding pass taken from the passenger's hand and read; the big bag carried in both arms.
+5. **Safety demo**: the life vest, the mask and the belt held up where the passengers can see.
