@@ -186,6 +186,44 @@
     "rotation": [-90, 0, 180]
    }
   },
+  "lavatory-shell": {
+   "file": "glb/lavatory-shell.glb",
+   "size": [1.23, 2.1, 0.7],
+   "bounds": {
+    "min": [-0.61, 0, -0.33],
+    "max": [0.62, 2.1, 0.37]
+   },
+   "tris": 216,
+   "origin": "bottom centre (as lavatory); door faces +Z",
+   "sockets": {
+    "hinge": [0.023, 0, 0.335],
+    "fold": [0.3, 0, 0.335]
+   }
+  },
+  "lav-leaf": {
+   "file": "glb/lav-leaf.glb",
+   "size": [0.28, 1.88, 0.03],
+   "bounds": {
+    "min": [0, 0.05, -0.015],
+    "max": [0.275, 1.93, 0.015]
+   },
+   "tris": 12,
+   "origin": "its hinge edge at the floor; it reaches +X; face +Z",
+   "sockets": {}
+  },
+  "lav-door-centre": {
+   "file": "glb/lav-door-centre.glb",
+   "size": [0.15, 1.84, 0.07],
+   "bounds": {
+    "min": [-0.077, 0.07, 0.004],
+    "max": [0.077, 1.91, 0.078]
+   },
+   "tris": 260,
+   "origin": "the fold line at the floor, on the door plane; face +Z",
+   "sockets": {
+    "handle": [0, 1, 0.065]
+   }
+  },
   "extinguisher": {
    "file": "glb/extinguisher.glb",
    "size": [0.11, 0.43, 0.2],

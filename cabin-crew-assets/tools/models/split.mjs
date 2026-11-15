@@ -6,7 +6,7 @@ import { shift, rotV, sub, lathe, cyl, C, GRIP_UP } from '../lib.mjs';
 
 const specs = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'specs');
 const load = (f) => JSON.parse(readFileSync(join(specs, f + '.json'), 'utf8'));
-const seat = load('seat'), door = load('door'), cart = load('cart'), ext = load('extinguisher');
+const seat = load('seat'), door = load('door'), cart = load('cart'), ext = load('extinguisher'), lav = load('lavatory');
 const pick = (spec, names) => {
   const out = spec.parts.filter((p) => names.includes(p.name));
   if (out.length !== names.length) throw new Error('missing part in ' + spec.name + ': ' + names.filter((n) => !out.some((p) => p.name === n)));
@@ -32,6 +32,12 @@ const leverN = ['lever arm', 'lever knob'];
 const handleN = ['handle bar', 'handle grip'];
 const leafParts = rest(door, [...frameN, ...leverN, ...handleN]).map((p) => (p.name === 'status lamp' ? { ...p, material: 'status-lamp' } : p));
 const inLeaf = (v) => sub(v, LEAF_O);
+
+// ---- lavatory: its bi-fold door comes out so a hand can push it open (the leaves fold in at the middle)
+const LAV_FACE = 0.335; // the door's plane (the leaves' middle)
+const LAV_HINGE = [0.0225, 0, LAV_FACE]; // the first leaf's hinge on the left post (its outer edge)
+const lavLeaf = ['door leaf'];
+const lavCentre = ['fold hinge', 'handle plate', 'handle', 'slider frame', 'slider vacant', 'no smoking disc', 'cigarette', 'cigarette tip', 'no smoking ring', 'no smoking bar'];
 
 // ---- cart
 const drinks = { water: ['water bottle', 'water cap'], juice: ['juice carton', 'juice carton top', 'juice label'], coffee: ['coffee pot', 'coffee pot band', 'coffee pot handle'] };
@@ -138,6 +144,42 @@ export const models = [
     ],
     grip: { position: [0, 0.045, 0], rotation: GRIP_UP },
     origin: 'base centre', sockets: { fill: [0, 0.07, 0] },
+  },
+  {
+    id: 'lavatory-shell', name: 'Lavatory Shell', material: lav.material,
+    desc: 'The lavatory without its door leaves and the parts on the door middle: the block, posts, head, waste flap.',
+    tags: ['lavatory', 'station', 'kitbash'],
+    // the block is hollow behind the door (a small room: walls, toilet, basin, mirror, light) so the door folds into it
+    parts: [
+      ...rest(lav, [...lavLeaf, 'door leaf 2', ...lavCentre, 'block']),
+      { name: 'block', shape: 'box', size: [0.6, 2, 0.65], position: [-0.3, 1, 0], color: '#dcd6c8' },
+      { name: 'room side', shape: 'box', size: [0.03, 2, 0.65], position: [0.585, 1, 0], color: '#dcd6c8' },
+      { name: 'room back', shape: 'box', size: [0.57, 2, 0.03], position: [0.285, 1, -0.31], color: '#cfc8b6' },
+      { name: 'room ceiling', shape: 'box', size: [0.57, 0.05, 0.62], position: [0.285, 1.975, -0.015], color: '#e9e4d8' },
+      { name: 'room floor', shape: 'box', size: [0.57, 0.02, 0.62], position: [0.285, 0.01, -0.015], color: '#8a8f96' },
+      { name: 'toilet base', shape: 'box', size: [0.28, 0.38, 0.3], position: [0.3, 0.19, -0.14], color: '#eeeeea' },
+      { name: 'toilet seat', shape: 'box', size: [0.34, 0.04, 0.36], position: [0.3, 0.4, -0.12], color: '#f6f6f2' },
+      { name: 'basin', shape: 'box', size: [0.2, 0.08, 0.16], position: [0.47, 0.85, -0.2], color: '#c8ccd2' },
+      { name: 'mirror', shape: 'box', size: [0.4, 0.35, 0.01], position: [0.3, 1.45, -0.29], color: '#b9c6cc' },
+      { name: 'room light', shape: 'box', size: [0.3, 0.02, 0.2], position: [0.3, 1.94, -0.1], color: '#fff6d8' },
+    ],
+    origin: 'bottom centre (as lavatory); door faces +Z',
+    sockets: { hinge: LAV_HINGE, fold: [0.3, 0, LAV_FACE] },
+  },
+  {
+    id: 'lav-leaf', name: 'Lavatory Door Leaf', material: lav.material,
+    desc: 'One leaf of the bi-fold lavatory door, flat (the game turns it). 0.275 x 1.88 m.',
+    tags: ['lavatory', 'door', 'prop'],
+    parts: pick(lav, lavLeaf).map((p) => ({ ...p, position: [0.1375, p.position[1], 0], rotation: [0, 0, 0] })),
+    origin: 'its hinge edge at the floor; it reaches +X; face +Z',
+  },
+  {
+    id: 'lav-door-centre', name: 'Lavatory Door Middle', material: lav.material,
+    desc: 'What sits on the fold of the lavatory door: the fold hinge, the handle and its plate, the vacant/occupied slider, the no-smoking sign.',
+    tags: ['lavatory', 'door', 'handle', 'prop'],
+    parts: shift(pick(lav, lavCentre), [-0.3, 0, -LAV_FACE]),
+    origin: 'the fold line at the floor, on the door plane; face +Z',
+    sockets: { handle: [0, 1.0, 0.065] },
   },
   {
     id: 'extinguisher', name: 'Fire Extinguisher', rawSpec: ext,

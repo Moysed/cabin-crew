@@ -1,0 +1,29 @@
+{
+  "name": "Cabin Crew Lavatory Shell",
+  "description": "The lavatory without its door leaves and the parts on the door middle: the block, posts, head, waste flap.",
+  "tags": ["cabin-crew","aircraft","lavatory","station","kitbash"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"hinge","position":[0.0225,0,0.335],"tags":["socket"]},{"kind":"point","name":"fold","position":[0.3,0,0.335],"tags":["socket"]}],
+  "parts": [
+    {"name":"cornice","shape":"box","size":[1.22,0.1,0.66],"position":[0,2.05,0],"color":"#b9b2a2"},
+    {"name":"kick strip","shape":"box","size":[1.2,0.08,0.03],"position":[0,0.04,0.315],"color":"#8d939b"},
+    {"name":"wall inset","shape":"box","size":[0.5,1.6,0.02],"position":[-0.3,1,0.325],"color":"#e9e4d8"},
+    {"name":"waste flap","shape":"box","size":[0.26,0.12,0.03],"position":[-0.3,0.92,0.337],"color":"#c8ccd2"},
+    {"name":"waste flap pull","shape":"box","size":[0.12,0.025,0.03],"position":[-0.3,0.95,0.355],"color":"#3a3f47"},
+    {"name":"door post","shape":"box","size":[0.04,1.95,0.045],"position":[0,0.975,0.33],"color":"#b9b2a2"},
+    {"name":"door post 2","shape":"box","size":[0.04,1.95,0.045],"position":[0.6,0.975,0.33],"color":"#b9b2a2"},
+    {"name":"door head","shape":"box","size":[0.64,0.05,0.045],"position":[0.3,1.95,0.33],"color":"#b9b2a2"},
+    {"name":"block","shape":"box","size":[0.6,2,0.65],"position":[-0.3,1,0],"color":"#dcd6c8"},
+    {"name":"room side","shape":"box","size":[0.03,2,0.65],"position":[0.585,1,0],"color":"#dcd6c8"},
+    {"name":"room back","shape":"box","size":[0.57,2,0.03],"position":[0.285,1,-0.31],"color":"#cfc8b6"},
+    {"name":"room ceiling","shape":"box","size":[0.57,0.05,0.62],"position":[0.285,1.975,-0.015],"color":"#e9e4d8"},
+    {"name":"room floor","shape":"box","size":[0.57,0.02,0.62],"position":[0.285,0.01,-0.015],"color":"#8a8f96"},
+    {"name":"toilet base","shape":"box","size":[0.28,0.38,0.3],"position":[0.3,0.19,-0.14],"color":"#eeeeea"},
+    {"name":"toilet seat","shape":"box","size":[0.34,0.04,0.36],"position":[0.3,0.4,-0.12],"color":"#f6f6f2"},
+    {"name":"basin","shape":"box","size":[0.2,0.08,0.16],"position":[0.47,0.85,-0.2],"color":"#c8ccd2"},
+    {"name":"mirror","shape":"box","size":[0.4,0.35,0.01],"position":[0.3,1.45,-0.29],"color":"#b9c6cc"},
+    {"name":"room light","shape":"box","size":[0.3,0.02,0.2],"position":[0.3,1.94,-0.1],"color":"#fff6d8"}
+  ]
+}

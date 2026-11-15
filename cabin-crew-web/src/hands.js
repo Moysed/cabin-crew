@@ -9,6 +9,9 @@
 //     (or, swung back down, disarmed). Let go before the end and it falls back.
 //   a door's handle: take it and lift it all the way up: the door opens (and an armed door fires its slide).
 //   the cross-check: look at the other door's lever or porthole for a moment when it is yours to check. No button.
+//   the galley latch: take it and turn your wrist a quarter turn (70 degrees counts): the carts are locked.
+//   the lavatory door: take the handle and push the door in: it folds open (18 cm in counts as checked); let go, it shuts.
+//   during the equipment check, an item on my rack: take it off and look at it for a moment, then let go (it goes back).
 //   cabin faults (build-models faultMotion): push a reclined seat back upright, fold a tray up, swing an open bin door
 //     shut, slide a shade up (each moves on its own hinge or slide as far as the hand takes it; near the end it is put
 //     right); carry a bag up into a bin or a laptop down under the seat; a seat belt takes both hands, one on each end,
@@ -29,6 +32,9 @@ const KINDS = {
   briefcard: { reach: 0.16, read: 0.5 }, // my question: a look is enough
   lever: { reach: 0.12, pull: true }, // the knob of a door's arming lever
   handle: { reach: 0.15, pull: true }, // a door's lift handle
+  galley: { reach: 0.13, pull: true }, // the galley cart latch: a twist
+  lav: { reach: 0.16, pull: true, needs: (c) => !!c.lavDoor }, // the lavatory door: a push
+  item: { reach: 0.16, read: 1.0, anyFace: true, when: (s) => (s?.flight?.runs ?? []).some((r) => r.id === 'equipment_check') }, // a rack item in the check
   fault: { reach: 0.22, motion: true }, // a cabin fault: how it moves comes from faultMotion
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
 };
@@ -42,6 +48,8 @@ const LIFT = 0.2; // metres the hand rises to lift a door handle all the way
 const LOOK = 1.0; // seconds of looking at the other door that make a cross-check
 const PATH_DONE = 0.85; // how far along its way a part must be pushed to count as put right
 const JOIN = 0.08; // the two belt ends this close together: buckled
+const TWIST = (70 * Math.PI) / 180; // the latch turned this far: locked
+const LAV_OPEN = 0.18; // the lavatory door's middle pushed in this far: open enough to see in
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export function createHands({ cabin, interact, camera, lib, hud, state = () => null, pulse = () => {} }) {
@@ -77,11 +85,14 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     return (f && cabin.models?.faultMotion?.(f)) ?? null;
   }
 
+  /** Can this kind be taken in a hand right now (some only in this cabin, some only at one moment)? */
+  const usable = (kind) => GRABBABLE.has(kind) && (!KINDS[kind].needs || KINDS[kind].needs(cabin)) && (!KINDS[kind].when || KINDS[kind].when(state()));
+
   function thing(id) {
     let t = things.get(id);
     const item = cabin.items.get(id);
     if (t && t.item === item) return t;
-    if (!item || !GRABBABLE.has(item.kind)) return null;
+    if (!item || !usable(item.kind)) return null;
     const motion = KINDS[item.kind].motion ? motionOf(item) : null;
     if (KINDS[item.kind].motion && !motion) return null;
     const m = item.mesh;
@@ -99,7 +110,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   function nearest(pos) {
     let best = null, bestD = Infinity;
     for (const it of cabin.items.values()) {
-      if (!GRABBABLE.has(it.kind) || !shown(it.mesh)) continue;
+      if (!usable(it.kind) || !shown(it.mesh)) continue;
       const t = things.get(it.id);
       if (t?.hand && !(t.join && t.hands.size < 2)) continue; // (a belt: the other hand takes the other end)
       // (a part to push or carry is taken anywhere on it: the distance to its box; the rest by their grab point)
@@ -112,6 +123,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   /** Where a hand takes hold of a thing: the lever by its knob, everything else by its middle. */
   function grabPoint(it, out) {
     if (it.kind === 'lever' && cabin.look === 'model') return it.mesh.localToWorld(out.set(...(lib?.sockets('door-lever')?.knob ?? [0, -0.16, 0.07])));
+    if (it.kind === 'lav' && cabin.lavDoor) return it.mesh.localToWorld(out.set(...(lib?.sockets('lav-door-centre')?.handle ?? [0, 1.0, 0.065])));
     return it.mesh.getWorldPosition(out);
   }
 
@@ -194,6 +206,27 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     t.u = u;
     setPath(t, u);
     if (u >= PATH_DONE && !t.sent) { t.sent = 'fix'; interact.trigger(t.id); pulse(inp.side, 0.6, 50); }
+    return true;
+  }
+
+  // ------------------------------------------------------------------ the galley latch (a twist) and the lavatory door (a push)
+  function twistLatch(t, inp) {
+    const m = t.item.mesh;
+    if (m.getWorldPosition(_v).distanceTo(inp.pos) > 0.3) return false;
+    const dq = _q.copy(inp.quat).multiply(t.q0.clone().invert());
+    const n = _v2.set(0, 0, 1).applyQuaternion(m.parent.getWorldQuaternion(new THREE.Quaternion())); // the latch faces out of the galley
+    let tw = 2 * Math.atan2(dq.x * n.x + dq.y * n.y + dq.z * n.z, dq.w);
+    if (tw > Math.PI) tw -= 2 * Math.PI;
+    if (tw < -Math.PI) tw += 2 * Math.PI;
+    m.rotation.z = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, t.base + tw));
+    if (Math.abs(m.rotation.z) >= TWIST && !t.sent) { t.sent = 'lock'; interact.trigger(t.id); pulse(inp.side, 0.7, 60); }
+    return true;
+  }
+  function pushLav(t, inp) {
+    const door = cabin.lavDoor, local = door.group.worldToLocal(_v2.copy(inp.pos));
+    if (Math.abs(local.x - 0.3) > 0.45 || Math.abs(local.y - 1.0) > 0.5) return false; // the hand slipped off
+    door.set(t.d0 + (t.z0 - local.z));
+    if (door.d >= LAV_OPEN && !t.sent) { t.sent = 'open'; interact.trigger(t.id); pulse(inp.side, 0.5, 40); }
     return true;
   }
 
@@ -280,6 +313,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     }
     if (t.item.kind === 'lever') { const d = doorOf(t.item); t.angle = d.leverPivot.rotation[d.leverAxis ?? 'x']; }
     if (t.item.kind === 'handle') { t.startY = inputsBySide.get(side)?.pos.y ?? 0; t.lift = 0; }
+    if (t.item.kind === 'galley') { t.q0 = inp.quat.clone(); t.base = t.item.mesh.rotation.z; t.item.mesh.userData.held = true; }
+    if (t.item.kind === 'lav') { t.z0 = cabin.lavDoor.group.worldToLocal(inp.pos.clone()).z; t.d0 = cabin.lavDoor.d; }
     pulse(side, 0.4, 40);
     return true;
   }
@@ -310,6 +345,13 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     }
     if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; return; } // it goes where the world says
     if (t.item.kind === 'handle') { t.state = 'returning'; return; }
+    if (t.item.kind === 'galley') { // locked stays turned; not far enough and it turns back
+      t.item.mesh.userData.held = false;
+      t.item.mesh.rotation.z = state()?.flight?.world?.secure?.galley ? Math.PI / 2 : 0;
+      t.state = 'home';
+      return;
+    }
+    if (t.item.kind === 'lav') { t.state = 'closing'; return; }
     if (ear?.id === t.id) closeLine();
     if (reading?.id === t.id) reading = null;
     const homeWorld = t.item.mesh.parent.localToWorld(t.home.pos.clone());
@@ -337,7 +379,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     /** The thing a hand holds (item id) or null. */
     holding: (side) => hands.get(side)?.held ?? null,
     /** Is this a thing you take in your hand (so a trigger on it does nothing)? */
-    grabbable: (id) => { const it = cabin.items.get(id); return !!it && GRABBABLE.has(it.kind) && (!KINDS[it.kind].motion || !!motionOf(it)); },
+    grabbable: (id) => { const it = cabin.items.get(id); return !!it && usable(it.kind) && (!KINDS[it.kind].motion || !!motionOf(it)); },
     get ear() { return ear; },
     get reading() { return reading && { ...reading }; },
     get looking() { return look.id && { ...look }; },
@@ -368,8 +410,9 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         else if (h.held && !inp.grip.held) { release(inp.side); continue; }
         const t = h.held && things.get(h.held);
         if (!t) continue;
-        if (t.item.kind === 'lever' || t.item.kind === 'handle') { // these stay on the door: they move as far as the hand takes them
-          if (!(t.item.kind === 'lever' ? pullLever(t, inp) : liftHandle(t, inp))) release(inp.side);
+        if (KINDS[t.item.kind].pull) { // these stay where they are fixed: they move as far as the hand takes them
+          const ok = { lever: pullLever, handle: liftHandle, galley: twistLatch, lav: pushLav }[t.item.kind](t, inp);
+          if (!ok) release(inp.side);
           continue;
         }
         if (t.motion?.mode === 'path') { if (!pushPath(t, inp)) release(inp.side); continue; }
@@ -399,7 +442,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           const at = t.item.mesh.getWorldPosition(_v2), to = _v.copy(at).sub(headPos);
           const dist = to.length(), facing = to.normalize().dot(headDir);
           const face = _v.set(0, 0, 1).applyQuaternion(t.item.mesh.getWorldQuaternion(_q)), towardMe = -face.dot(headDir);
-          const ok = dist > 0.12 && dist < 0.55 && facing > 0.85 && towardMe > 0.5;
+          const ok = dist > 0.12 && dist < 0.55 && facing > 0.85 && (KINDS[t.item.kind].anyFace || towardMe > 0.5);
           if (ok) {
             if (reading?.id !== t.id) reading = { id: t.id, t: 0, done: false };
             reading.t += dt;
@@ -419,6 +462,10 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           t.lift = Math.max(0, t.lift - dt * 4);
           setHandle(t, t.lift);
           if (!t.lift) t.state = 'home';
+        }
+        if (t.state === 'closing') { // the lavatory door folds shut by itself
+          cabin.lavDoor.set(cabin.lavDoor.d - dt * 0.6);
+          if (!cabin.lavDoor.d) t.state = 'home';
         }
         if (t.state === 'returning-path') { // let go before it was put right: it goes back the way it came
           t.u = Math.max(0, t.u - dt * 3);
@@ -468,6 +515,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         t.hand = null;
         if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; }
         else if (t.item.kind === 'handle') { setHandle(t, 0); t.state = 'home'; }
+        else if (t.item.kind === 'galley') { t.item.mesh.userData.held = false; t.state = 'home'; }
+        else if (t.item.kind === 'lav') { cabin.lavDoor.set(0); t.state = 'home'; }
         else if (t.motion?.mode === 'path') { setPath(t, 0); t.state = 'home'; }
         else if (t.join) { t.hands.clear(); t.state = 'home'; }
         else { t.item.mesh.visible = true; goHome(t); }

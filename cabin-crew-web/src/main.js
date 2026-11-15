@@ -482,6 +482,10 @@ window.game = {
   hands: () => ({ left: hands.holding('left'), right: hands.holding('right'), ear: hands.ear, reading: hands.reading, looking: hands.looking, things: hands.state(), calls: interact.callsOpen }),
   /** A door's lever angle now (radians about its turning axis), its handle tilt, for tests. */
   door: (id) => { const d = cabin.doors[id]; return { lever: d.leverPivot.rotation[d.leverAxis ?? 'x'], armedAt: d.leverArmed ?? null, handle: cabin.items.get(`${id}:handle`).mesh.quaternion.angleTo(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0))) }; },
+  /** The galley latch's turn (radians) and how far the lavatory door is pushed in (metres), for tests. */
+  galleyLav: () => ({ latch: cabin.latch?.rotation.z ?? null, lav: cabin.lavDoor?.d ?? null }),
+  /** Pictures: push the lavatory door in by d metres (no hand). */
+  debugLav: (d) => cabin.lavDoor?.set(d),
   /** Where the middle of a cabin fault's part goes as a hand puts it right (n + 1 world points, u 0 to 1), or null. */
   faultPath: (id, n = 12) => {
     const f = client.state?.flight?.world?.secure?.faults?.find((x) => x.id === id);

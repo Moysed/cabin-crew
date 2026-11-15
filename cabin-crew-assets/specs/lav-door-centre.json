@@ -1,0 +1,21 @@
+{
+  "name": "Cabin Crew Lavatory Door Middle",
+  "description": "What sits on the fold of the lavatory door: the fold hinge, the handle and its plate, the vacant/occupied slider, the no-smoking sign.",
+  "tags": ["cabin-crew","aircraft","lavatory","door","handle","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"handle","position":[0,1,0.065],"tags":["socket"]}],
+  "parts": [
+    {"name":"fold hinge","shape":"cylinder","radius":0.016,"height":1.84,"segments":8,"position":[0,0.99,0.02],"color":"#c8ccd2"},
+    {"name":"handle plate","shape":"box","size":[0.13,0.22,0.02],"position":[0,1.02,0.03],"color":"#3a3f47"},
+    {"name":"handle","shape":"box","size":[0.11,0.045,0.045],"position":[0,1,0.055],"color":"#c8ccd2","colorVariance":0},
+    {"name":"slider frame","shape":"box","size":[0.13,0.055,0.025],"position":[0,1.2,0.035],"color":"#2a2e36"},
+    {"name":"slider vacant","shape":"box","size":[0.055,0.032,0.012],"position":[-0.03,1.2,0.049],"color":"#4fb86a","material":"lav-sign","glow":0.8,"colorVariance":0},
+    {"name":"no smoking disc","shape":"cylinder","radius":0.075,"height":0.012,"segments":12,"position":[0,1.6,0.032],"color":"#f4f6f2","rotation":[90,0,0]},
+    {"name":"cigarette","shape":"box","size":[0.085,0.022,0.012],"position":[0,1.6,0.04],"color":"#8d939b","colorVariance":0},
+    {"name":"cigarette tip","shape":"box","size":[0.02,0.022,0.012],"position":[-0.05,1.6,0.04],"color":"#e8674a","colorVariance":0},
+    {"name":"no smoking ring","shape":"torus","radius":0.066,"tube":0.011,"segments":12,"tubeSegments":4,"position":[0,1.6,0.04],"color":"#d9483b","colorVariance":0},
+    {"name":"no smoking bar","shape":"box","size":[0.13,0.018,0.012],"position":[0,1.6,0.048],"color":"#d9483b","rotation":[0,0,-45],"colorVariance":0}
+  ]
+}

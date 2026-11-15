@@ -1,0 +1,11 @@
+{
+  "name": "Cabin Crew Lavatory Door Leaf",
+  "description": "One leaf of the bi-fold lavatory door, flat (the game turns it). 0.275 x 1.88 m.",
+  "tags": ["cabin-crew","aircraft","lavatory","door","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"door leaf","shape":"box","size":[0.275,1.88,0.03],"position":[0.1375,0.99,0],"color":"#ece6d6","rotation":[0,0,0]}
+  ]
+}

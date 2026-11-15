@@ -271,13 +271,31 @@ export function buildModelCabin(lib) {
   root.add(ice);
   interactable('galley:ice', 'pickup', 'ice', ice);
 
-  const lm = LAV.model;
-  const lavNamed = stat.add('lavatory', matrixAt(lm.x, 0, lm.z, lm.yaw));
-  const lavSign = lavNamed['lav-sign'] ?? null;
-  const lavHandle = hitBox(0.12, 0.22, 0.1);
-  lavHandle.position.set(LAV.handle.x, LAV.handle.y, LAV.handle.z);
-  root.add(lavHandle);
-  interactable('lav', 'lav', null, lavHandle);
+  // the lavatory: the shell is still; its bi-fold door folds in at the middle when it is pushed (hands.js)
+  const lm = LAV.model, lavM = matrixAt(lm.x, 0, lm.z, lm.yaw);
+  stat.add('lavatory-shell', lavM);
+  const lavGroup = new THREE.Group();
+  lavM.decompose(lavGroup.position, lavGroup.quaternion, lavGroup.scale);
+  root.add(lavGroup);
+  const leaf1 = lib.mesh('lav-leaf'), leaf2 = lib.mesh('lav-leaf'), lavMid = lib.mesh('lav-door-centre', { own: true });
+  lavGroup.add(leaf1, leaf2, lavMid);
+  const LEAF = 0.275, HINGE_X = 0.0225, FACE = 0.335;
+  const lavDoor = {
+    group: lavGroup, d: 0, max: 0.25,
+    /** Fold the door: d = how far its middle is pushed in (metres; 0 shut). Leaf 1 turns on the left post, leaf 2 on the fold, its far edge sliding along the top track. */
+    set(d) {
+      this.d = Math.max(0, Math.min(this.max, d));
+      const a = Math.asin(this.d / LEAF), fx = HINGE_X + LEAF * Math.cos(a), fz = FACE - LEAF * Math.sin(a);
+      leaf1.position.set(HINGE_X, 0, FACE); leaf1.rotation.y = a;
+      leaf2.position.set(fx, 0, fz); leaf2.rotation.y = -a;
+      lavMid.position.set(fx, 0, fz);
+      lavGroup.updateMatrixWorld(true);
+    },
+  };
+  lavDoor.set(0);
+  const lavSign = lavMid.userData.named['lav-sign'] ?? null;
+  const lavHandle = lavMid;
+  interactable('lav', 'lav', null, lavMid);
 
   const lk = LOCKER.model;
   stat.add('rear-locker', matrixAt(lk.x, lk.y, lk.z, lk.yaw));
@@ -411,6 +429,7 @@ export function buildModelCabin(lib) {
     /** The galley latch and the lavatory sign, from world.secure. */
     setSecure(sec) {
       latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
+      if (!latch.userData.held) latch.rotation.z = sec?.galley ? Math.PI / 2 : 0; // turned a quarter: the carts are locked (a hand turns it: hands.js)
       tags.set('galley', sec?.galley ? 'ok' : null, matrixAt(GALLEY.latch.x + 0.1, GALLEY.latch.y - 0.03, GALLEY.latch.z + 0.04));
       if (lavSign) lavSign.material.color.copy(sec ? (sec.lav ? COL.green : COL.amber) : COL.dim);
     },
@@ -507,7 +526,7 @@ export function buildModelCabin(lib) {
 
   return {
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
-    demoBoard: null, latch, lavHandle, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+    demoBoard: null, latch, lavHandle, lavDoor, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };
 }
 
