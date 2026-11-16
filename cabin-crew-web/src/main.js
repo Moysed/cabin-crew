@@ -208,7 +208,11 @@ interact.onCalls((c) => {
 
 const desktop = createDesktopRig({
   rig, camera, dom: renderer.domElement,
-  onTrigger: () => { const id = interact.hoveredBy('pc'); if (id) interact.trigger(id); },
+  onTrigger: () => {
+    const id = interact.hoveredBy('pc');
+    if (id) interact.trigger(id);
+    else if (client.state?.phase === 'flight') cabin.parts?.click(desktop.ray()); // any seat back, tray, bin, shade
+  },
   onKey: (e) => {
     if (!interact.callsOpen) return;
     if (e.code === 'Escape') interact.closeCalls();
@@ -302,7 +306,7 @@ client.on('state', (s) => {
   if (s.phase !== lastPhase) {
     // the flight begins in the crew room: everyone goes to their own spot at the briefing table
     if (s.phase === 'flight' && lastPhase === 'lobby') putMe(roomSpot(seatNow));
-    if (s.phase === 'lobby') { hintText.clear(); putMe(roomSpot(seatNow)); hands.reset(); } // (the first word, or after the debrief: the crew room)
+    if (s.phase === 'lobby') { hintText.clear(); putMe(roomSpot(seatNow)); hands.reset(); cabin.parts?.reset(); } // (the first word, or after the debrief: the crew room)
     lastPhase = s.phase;
   } else if (s.phase === 'lobby' && seatNow !== lastSeat && seatNow) putMe(roomSpot(seatNow)); // a new station: its spot at the table
   lastSeat = seatNow;
@@ -531,6 +535,11 @@ window.game = {
   },
   /** The same path as a real trigger on that object. */
   clickOn: (id) => interact.trigger(id),
+  /** Cabin parts (any seat back, tray, bin door, shade): where one is (0 to 1), where a hand takes it at u. */
+  part: (key) => cabin.parts?.u(key) ?? null,
+  partGrip: (key, u) => cabin.parts?.grip(key, u) ?? null,
+  /** PC: click a part along a ray from (x y z) toward (x y z). */
+  partClick: (o, d) => cabin.parts?.click({ origin: new THREE.Vector3(...o), dir: new THREE.Vector3(...d).normalize() }) ?? null,
   calls: () => (interact.callsOpen?.talk ? interact.talkList() : callsFor(client.state, interact.seat)),
   /** The passenger whose talk menu is open, or null. */
   get talkOpen() { return interact.callsOpen?.talk ?? null; },

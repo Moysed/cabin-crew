@@ -62,6 +62,7 @@ const KINDS = {
   bag: { reach: 0.3, two: true, when: (s) => s?.flight?.world?.boarding?.bag?.state === 'tagged' }, // the oversized bag, tagged: both arms
   brake: { reach: 0.12, pull: true, needs: (c) => !!c.cart }, // the cart's brake pedal
   fault: { reach: 0.22, motion: true }, // a cabin fault: how it moves comes from faultMotion
+  part: { reach: 0.22, motion: true }, // any seat back, tray, bin door or shade, any time (build-models parts): it stays where it is left
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
 };
 export const GRABBABLE = new Set(Object.keys(KINDS));
@@ -143,6 +144,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   /** How a fault or a belt is put right by hand, or null (the greybox, or a fault the world no longer has). */
   function motionOf(item) {
     if (item.kind === 'belt') return { mode: 'join' };
+    if (item.kind === 'part') return item.motion ?? null;
     if (item.kind !== 'fault') return null;
     const f = state()?.flight?.world?.secure?.faults?.find((x) => x.id === item.target);
     return (f && cabin.models?.faultMotion?.(f)) ?? null;
@@ -258,10 +260,11 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   // ------------------------------------------------------------------ cabin faults: on a path, carried, or two belt ends
   const toParent = (mesh, p) => mesh.parent.worldToLocal(_v2.copy(p));
   function startPath(t, pos) {
-    const P0 = t.motion.pose(0), L = toParent(t.item.mesh, pos).clone().applyMatrix4(P0.clone().invert());
+    const u0 = t.motion.u0 ?? 0;
+    const P0 = t.motion.pose(u0), L = toParent(t.item.mesh, pos).clone().applyMatrix4(P0.clone().invert());
     t.path = [];
     for (let i = 0; i <= 16; i++) t.path.push(L.clone().applyMatrix4(t.motion.pose(i / 16)));
-    t.u = 0;
+    t.u = u0;
   }
   function setPath(t, u) { t.motion.pose(u).decompose(t.item.mesh.position, t.item.mesh.quaternion, _s); t.item.mesh.scale.copy(t.home.scale); }
   /** The hand on the part's way: how far along (0 to 1), and how far off the way the hand is. */
@@ -281,8 +284,28 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (d > 0.3) return false; // the hand slipped off
     t.u = u;
     setPath(t, u);
+    if (t.motion.free) { if ((u < 0.02 || u > 0.98) && !t.endPulse) { t.endPulse = true; pulse(inp.side, 0.25, 25); } else if (u > 0.05 && u < 0.95) t.endPulse = false; return true; }
     if (u >= PATH_DONE && !t.sent) { t.sent = 'fix'; interact.trigger(t.id); pulse(inp.side, 0.6, 50); }
     return true;
+  }
+
+  // ------------------------------------------------------------------ any seat back, tray, bin door, shade (build-models parts)
+  /** A free cabin part at the hand: made a thing for this grab (it goes back to its instance when let go). */
+  function takePart(pos) {
+    const P = cabin.parts;
+    const key = P?.near(pos, KINDS.part.reach * 0.7);
+    if (!key) return null;
+    const { mesh, motion } = P.take(key);
+    const id = `part:${key}`;
+    cabin.addItem(id, 'part', key, mesh, { motion });
+    things.delete(id);
+    return id;
+  }
+  function leavePart(t) {
+    cabin.parts.leave(t.item.target, t.u ?? 0);
+    cabin.removeItem(t.id);
+    things.delete(t.id);
+    t.state = 'home';
   }
 
   // ------------------------------------------------------------------ the galley latch (a twist) and the lavatory door (a push)
@@ -824,6 +847,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       return;
     }
     t.hand = null;
+    if (t.item.kind === 'part') { leavePart(t); return; }
     if (t.motion?.mode === 'path') { t.state = 'returning-path'; return; } // (put right: the room swaps it back soon)
     if (t.motion?.mode === 'carry') {
       const at = toParent(t.item.mesh, t.item.mesh.getWorldPosition(_v));
@@ -951,7 +975,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         }
         const pinT = !h.held && inp.grip.pressed ? pinNear(inp.pos, inp.side) : null;
         if (pinT) { h.pin = pinT.id; pinT.pinHand = inp.side; pulse(inp.side, 0.3, 30); continue; }
-        if (!h.held && inp.grip.pressed) { const id = nearest(inp.pos); if (id) grab(inp.side, id); }
+        if (!h.held && inp.grip.pressed) { const id = nearest(inp.pos) ?? takePart(inp.pos); if (id) grab(inp.side, id); }
         else if (h.held && !inp.grip.held) { release(inp.side); continue; }
         const t = h.held && things.get(h.held);
         if (!t) continue;
@@ -1072,6 +1096,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         else if (t.item.kind === 'handle') { setHandle(t, 0); t.state = 'home'; }
         else if (t.item.kind === 'galley') { t.item.mesh.userData.held = false; t.state = 'home'; }
         else if (t.item.kind === 'lav') { cabin.lavDoor.set(0); t.state = 'home'; }
+        else if (t.item.kind === 'part') { cabin.parts.drop(t.item.target); cabin.removeItem(t.id); things.delete(t.id); }
         else if (t.motion?.mode === 'path') { setPath(t, 0); t.state = 'home'; }
         else if (t.join) { t.hands.clear(); t.state = 'home'; }
         else { t.item.mesh.visible = true; goHome(t); if (t.item.kind === 'cup') fill(t, null); restorePin(t); }

@@ -91,8 +91,12 @@ export function buildModelCabin(lib) {
   const wallM = (row, side) => matrixAt(side * W, 0, rowZ(row), wallYaw(side));
   const wi = (row, side) => (row - 1) * 2 + (side < 0 ? 0 : 1);
   const binM = (row, side) => wallM(row, side).multiply(T(SOCKET.wall.bin));
-  const binDoorM = (row, side, open) => binM(row, side).multiply(T(SOCKET.bin.door)).multiply(RX(open ? BIN_OPEN : 0));
+  // open: true / false or a share of the way (0 shut, 1 open); a shade: 1 all the way down, 0 up out of sight
+  const binDoorM = (row, side, open) => binM(row, side).multiply(T(SOCKET.bin.door)).multiply(RX(BIN_OPEN * +open));
   const shadeM = (row, side) => wallM(row, side).multiply(T(SOCKET.wall.shade));
+  let shadeH = null;
+  const shadeAt = (row, side, u) => shadeM(row, side).multiply(T([0, (shadeH ??= (() => { const b = lib.info('window-shade').bounds; return b.max[1] - b.min[1]; })()) * 0.95 * (1 - u), 0]));
+  const binU = new Map(), shadeU = new Map(); // every bin door and shade left part of the way (by hand), by "row:side"
   for (let row = 1; row <= ROWS; row++) for (const side of [-1, 1]) {
     const i = wi(row, side);
     if (row === EXIT_ROW) exitWalls.setMatrixAt(side < 0 ? 0 : 1, wallM(row, side));
@@ -107,12 +111,17 @@ export function buildModelCabin(lib) {
   const binsApi = {
     /** A bin's door open or shut (a "bin" fault). own: the door is drawn as a mesh of its own (the instance hides). */
     open(row, side, on, own = false) {
+      binU.set(`${row}:${side}`, +on);
       binDoors.setMatrixAt(wi(row, side), own ? ZERO : binDoorM(row, side, on));
       binDoors.instanceMatrix.needsUpdate = true;
       rowLabels.userData.follow(row, side, binDoorM(row, side, on)); // (the label rides on the door)
     },
-    /** A window's shade pulled down (a "shade" fault) or up out of sight. */
-    shade(row, side, on) { shades.setMatrixAt(wi(row, side), on ? shadeM(row, side) : ZERO); shades.instanceMatrix.needsUpdate = true; },
+    /** A window's shade pulled down (a "shade" fault; or a share of the way) or up out of sight. own: drawn by a mesh. */
+    shade(row, side, on, own = false) {
+      shadeU.set(`${row}:${side}`, +on);
+      shades.setMatrixAt(wi(row, side), +on && !own ? shadeAt(row, side, +on) : ZERO);
+      shades.instanceMatrix.needsUpdate = true;
+    },
   };
 
   // aisle path lights along both edges of the carpet
@@ -130,11 +139,11 @@ export function buildModelCabin(lib) {
   const seatBack = lib.instanced('seat-back', seatIds.length);
   const seatTray = lib.instanced('seat-tray', seatIds.length);
   const seatIndex = new Map();
-  const reclined = new Set(), traysDown = new Set();
+  const backU = new Map(), trayU = new Map(); // how far each seat back is reclined and each tray is down (0 to 1)
   const ownBack = new Set(), ownTray = new Set(); // drawn as meshes of their own while they are a fault: the instance hides
   const seatM = (id) => matrixAt(SEAT_X[id.slice(-1)], 0, rowZ(Number(id.slice(0, -1))), SEAT_YAW);
-  const backM = (id) => seatM(id).multiply(T(SOCKET.seatBase.back)).multiply(RX(reclined.has(id) ? RECLINE : 0));
-  const trayM = (id) => backM(id).multiply(T(SOCKET.seatBack.tray)).multiply(RX(traysDown.has(id) ? TRAY_DOWN : 0));
+  const backM = (id, u = backU.get(id) ?? 0) => seatM(id).multiply(T(SOCKET.seatBase.back)).multiply(RX(RECLINE * u));
+  const trayM = (id, u = trayU.get(id) ?? 0) => backM(id).multiply(T(SOCKET.seatBack.tray)).multiply(RX(TRAY_DOWN * u));
   const setSeat = (id) => {
     const i = seatIndex.get(id);
     seatBack.setMatrixAt(i, ownBack.has(id) ? ZERO : backM(id));
@@ -145,9 +154,9 @@ export function buildModelCabin(lib) {
   root.add(seatBase, seatBack, seatTray);
   const seats = {
     /** Recline one seat back (a "seatback" fault) or bring it upright: that instance's matrix only. */
-    recline(seat, on) { if (!seatIndex.has(seat)) return; if (on) reclined.add(seat); else reclined.delete(seat); setSeat(seat); },
+    recline(seat, on) { if (!seatIndex.has(seat)) return; backU.set(seat, +on); setSeat(seat); },
     /** Fold one seat's tray table down (it faces the row behind) or stow it. */
-    tray(seat, on) { if (!seatIndex.has(seat)) return; if (on) traysDown.add(seat); else traysDown.delete(seat); setSeat(seat); },
+    tray(seat, on) { if (!seatIndex.has(seat)) return; trayU.set(seat, +on); setSeat(seat); },
     /** Draw a seat's back or tray as a mesh of its own (on) or by its instance again. Returns its matrix. */
     own(part, seat, on) {
       const set = part === 'back' ? ownBack : ownTray;
@@ -493,6 +502,8 @@ export function buildModelCabin(lib) {
     faultMesh(f, p) {
       const s = seatAt(f.seat);
       const side = s?.x == null ? -1 : Math.sign(s.x);
+      const key = { seatback: `back:${f.seat}`, tray: s && `tray:${p.row}${s.letter}`, shade: s && `shade:${s.row}:${side}`, bin: s && `bin:${s.row}:-1` }[f.kind];
+      if (key) { faultParts.set(f.id, key); parts.drop(key); }
       const part = (id, M) => { // that model, where its instance was (centred, so a hand reaches its middle)
         const m = lib.mesh(id, { own: true, centred: true });
         const c = m.userData.centre;
@@ -502,7 +513,7 @@ export function buildModelCabin(lib) {
       switch (f.kind) {
         case 'seatback': seats.recline(f.seat, true); return part('seat-back', seats.own('back', f.seat, true));
         case 'tray': { const id = `${p.row}${s.letter}`; seats.tray(id, true); return part('seat-tray', seats.own('tray', id, true)); }
-        case 'shade': return part('window-shade', shadeM(s.row, side)); // (its instance stays hidden: a shade that is up is not drawn)
+        case 'shade': binsApi.shade(s.row, side, 1, true); return part('window-shade', shadeM(s.row, side)); // (its instance hides while the mesh draws it)
         case 'bin': binsApi.open(s.row, -1, true, true); return part('bin-door', binDoorM(s.row, -1, true));
         case 'belt': return lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW);
         case 'device': return own('laptop', { x: p.x, y: p.y - 0.1, z: p.z }, SEAT_YAW);
@@ -546,11 +557,12 @@ export function buildModelCabin(lib) {
     },
     /** Put back what a fixed fault changed. */
     faultUndo(f) {
+      faultParts.delete(f.id);
       const s = seatAt(f.seat);
       if (!s) return;
       if (f.kind === 'seatback') { seats.own('back', f.seat, false); seats.recline(f.seat, false); }
       if (f.kind === 'tray') { const id = `${s.row > 1 ? s.row - 1 : s.row}${s.letter}`; seats.own('tray', id, false); seats.tray(id, false); }
-      if (f.kind === 'shade') binsApi.shade(s.row, Math.sign(s.x), false);
+      if (f.kind === 'shade') binsApi.shade(s.row, Math.sign(s.x), 0);
       if (f.kind === 'bin') binsApi.open(s.row, -1, false);
     },
     /** The battery fire: the device on the lap, its flame, the containment bag, the passenger beside it. */
@@ -572,7 +584,105 @@ export function buildModelCabin(lib) {
     people: createPeopleDraw(lib, root),
   };
 
+  // ------------------------------------------------------------------ cabin parts any time: every seat back, tray table,
+  // bin door and window shade moves by hand (hands.js) whether it is a task or not, and stays where it is left.
+  // Keys: "back:3C", "tray:3C" (the tray on 3C's back), "bin:3:-1", "shade:3:1" (row:side). Local to this player.
+  const faultParts = new Map(); // fault id -> the part it holds (a fault's part moves by the fault's rules)
+  const PART = {
+    back: { model: 'seat-back', u: (k) => backU.get(k) ?? 0, raw: (k, u) => backM(k, u) },
+    tray: { model: 'seat-tray', u: (k) => trayU.get(k) ?? 0, raw: (k, u) => trayM(k, u) },
+    bin: { model: 'bin-door', u: (k) => binU.get(k) ?? 0, raw: (k, u) => { const [r, sd] = k.split(':').map(Number); return binDoorM(r, sd, u); } },
+    shade: { model: 'window-shade', u: (k) => shadeU.get(k) ?? 0, raw: (k, u) => { const [r, sd] = k.split(':').map(Number); return shadeAt(r, sd, u); } },
+  };
+  const split = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+  const centreOf = (model) => { const b = lib.info(model).bounds; return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2]; };
+  // where a hand takes each part (model frame): the top of a seat back, a tray's middle, a bin door's latch, a shade's pull
+  const GRIP = {
+    back: () => { const b = lib.info('seat-back').bounds; return [0, b.max[1] - 0.05, (b.min[2] + b.max[2]) / 2]; },
+    tray: () => centreOf('seat-tray'),
+    bin: () => lib.sockets('bin-door').latch ?? [0, -0.3, 0.045],
+    shade: () => lib.sockets('window-shade').pull ?? [0, -0.32, 0.03],
+  };
+  const gripAt = {};
+  const allParts = [];
+  for (const id of seatIds) allParts.push(`back:${id}`, `tray:${id}`);
+  for (let row = 1; row <= ROWS; row++) for (const side of [-1, 1]) allParts.push(`bin:${row}:${side}`, `shade:${row}:${side}`);
+  const owned = new Map(); // part key -> the mesh that draws it while a hand has it
+  const setPart = (key, u, own) => {
+    const [kind, k] = split(key);
+    if (kind === 'back') { backU.set(k, u); seats.own('back', k, own); }
+    else if (kind === 'tray') { trayU.set(k, u); seats.own('tray', k, own); }
+    else if (kind === 'bin') { const [r, sd] = k.split(':').map(Number); binsApi.open(r, sd, u, own); }
+    else { const [r, sd] = k.split(':').map(Number); binsApi.shade(r, sd, u, own); }
+  };
+  const busy = (key) => [...faultParts.values()].includes(key);
+  const parts = {
+    /** The free part whose grip point is nearest p (world = cabin frame), within reach, or null. */
+    near(p, reach = 0.15) {
+      let best = null, bd = reach;
+      const q = new THREE.Vector3();
+      for (const key of allParts) {
+        if (owned.has(key) || busy(key)) continue;
+        const [kind, k] = split(key), P = PART[kind];
+        q.fromArray(gripAt[kind] ??= GRIP[kind]()).applyMatrix4(P.raw(k, P.u(k)));
+        if (kind === 'shade' && P.u(k) < 0.05) q.y -= 0.03; // a shade that is up: its pull at the top of the window
+        const d = q.distanceTo(p);
+        if (d < bd) { bd = d; best = key; }
+      }
+      return best;
+    },
+    /** A hand takes a part: it is drawn by a mesh of its own. { mesh, motion: { mode: 'path', pose(u), u0 } } */
+    take(key) {
+      const [kind, k] = split(key), P = PART[kind];
+      const u0 = P.u(k), c = centreOf(P.model);
+      const mesh = lib.mesh(P.model, { own: true, centred: true });
+      const pose = (u) => P.raw(k, u).multiply(T(c));
+      pose(u0).decompose(mesh.position, mesh.quaternion, mesh.scale);
+      setPart(key, u0, true);
+      owned.set(key, mesh);
+      return { mesh, motion: { mode: 'path', pose, u0, free: true } };
+    },
+    /** Let go: it stays where the hand left it (near an end: at that end), drawn by its instance again. */
+    leave(key, u) {
+      if (!owned.has(key)) return;
+      owned.delete(key);
+      setPart(key, u < 0.06 ? 0 : u > 0.94 ? 1 : u, false);
+    },
+    /** A part let go when a fault or a new flight takes it over: back to its instance. */
+    drop(key) { const m = owned.get(key); if (m) { m.removeFromParent(); owned.delete(key); } },
+    /** Where a hand takes a part when it is u of the way (cabin frame, [x, y, z]), for tests. */
+    grip(key, u) {
+      const [kind, k] = split(key), P = PART[kind];
+      return new THREE.Vector3().fromArray(gripAt[kind] ??= GRIP[kind]()).applyMatrix4(P.raw(k, u ?? P.u(k))).toArray();
+    },
+    /** Where each part is (0 to 1), for tests. */
+    u: (key) => { const [kind, k] = split(key); return PART[kind]?.u(k) ?? null; },
+    /** Every part back to normal (a new flight). */
+    reset() { for (const key of allParts) if (!busy(key)) { parts.drop(key); setPart(key, 0, false); } },
+    /** PC: a click on a seat back, tray, bin door or window (the ray in the cabin frame): flip it. Returns its key. */
+    click(ray, far = 2.5) {
+      const rc = new THREE.Raycaster(ray.origin, ray.dir, 0, far);
+      const hit = rc.intersectObjects([seatBack, seatTray, binDoors, shades, walls, exitWalls], false)[0];
+      if (!hit || hit.instanceId == null) return null;
+      let key = null;
+      if (hit.object === seatBack) key = `back:${seatIds[hit.instanceId]}`;
+      else if (hit.object === seatTray) key = `tray:${seatIds[hit.instanceId]}`;
+      else if (hit.object === binDoors) key = `bin:${Math.floor(hit.instanceId / 2) + 1}:${hit.instanceId % 2 ? 1 : -1}`;
+      else if (hit.object === shades) key = `shade:${Math.floor(hit.instanceId / 2) + 1}:${hit.instanceId % 2 ? 1 : -1}`;
+      else { // a wall: its window (by the window's height, on that row)
+        const side = hit.point.x < 0 ? -1 : 1, row = Math.round((hit.point.z + 2.8) / 0.8) + 1;
+        if (row < 1 || row > ROWS || Math.abs(hit.point.y - SOCKET.wall.window[1]) > 0.25) return null;
+        key = `shade:${row}:${side}`;
+      }
+      if (owned.has(key) || busy(key)) return null;
+      const [kind, k] = split(key);
+      setPart(key, PART[kind].u(k) > 0.5 ? 0 : 1, false);
+      return key;
+    },
+  };
+
   return {
+    parts,
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
     demoBoard: null, latch, lavHandle, lavDoor, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };
