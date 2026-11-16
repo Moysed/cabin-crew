@@ -308,7 +308,6 @@ export function createCrewRoom(cabin, lib, parent) {
       for (const st of STATIONS) drawCard(st, s);
       const b = s?.flight?.world?.briefing;
       const phase = s?.phase === 'lobby' ? 'lobby' : s?.flight?.phase?.id ?? null;
-      const before = phase === 'lobby' || (phase === 'briefing' && !b?.go);
       for (const x of s?.seats ?? []) helpers[x.station].visible = false; // (no helper crew: an empty spot stays empty)
       arrows.visible = phase === 'briefing' && !!b?.go;
     },
