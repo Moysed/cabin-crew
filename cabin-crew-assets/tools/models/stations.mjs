@@ -1,5 +1,5 @@
 // Group 3: stations and service areas.
-import { C, box, cyl, cone, lathe, tube, ext, tor, GRIP_UP } from '../lib.mjs';
+import { C, box, cyl, cone, lathe, tube, ext, tor, GRIP_UP, shift } from '../lib.mjs';
 
 const doorGrey = '#d6dade';
 
@@ -52,6 +52,58 @@ const galleyUpper = [
   box('locker door', [0.34, 0.37, 0.02], [-0.36, 0.2, 0.385], doorGrey, { repeat: { count: [3, 2, 1], step: [0.36, 0.4, 0] } }),
   box('locker latch', [0.07, 0.035, 0.03], [-0.36, 0.34, 0.398], C.mDark, { repeat: { count: [3, 2, 1], step: [0.36, 0.4, 0] } }),
   box('bottom lip', [1.1, 0.03, 0.04], [0, 0.015, 0.38], C.mMid),
+];
+
+// ---- the galley split into the pieces a hand moves (the game builds the galley from these, not from 'galley')
+const OVEN_Y = [0.82, 0.53];
+const ovenDoorN = (i) => [`oven ${i}`, `oven window ${i}`, `oven handle ${i}`];
+const galleyMoving = [...ovenDoorN(1), ...ovenDoorN(2), 'drawer', 'drawer pull', 'coffee jug', 'coffee in jug'];
+const galleyShell = [
+  ...galley.filter((p) => !galleyMoving.includes(p.name)),
+  ...OVEN_Y.map((y, i) => box(`oven inside ${i + 1}`, [0.3, 0.23, 0.01], [0.36, y, GF - 0.01], '#2b2e33')), // seen when its door is down
+  box('drawer slots', [0.34, 0.31, 0.01], [0.36, 0.22, GF - 0.01], '#2b2e33'),
+];
+const pick = (list, names) => list.filter((p) => names.includes(p.name));
+// an oven door: origin on its hinge, the bottom edge on the door plane; it opens by turning on X (top out, +Z)
+const ovenDoor = shift(pick(galley, ovenDoorN(1)), [-0.36, -(OVEN_Y[0] - 0.135), -GF]);
+// a drawer: its front and pull, and the box behind that comes out with it; origin: the back of its front, in the middle
+const one = (p) => { const q = structuredClone(p); delete q.repeat; return q; };
+const galleyDrawer = shift([
+  ...pick(galley, ['drawer', 'drawer pull']).map(one),
+  box('drawer box', [0.32, 0.08, 0.3], [0.36, 0.11, GF - 0.152], C.mLight),
+  box('drawer cups', [0.26, 0.05, 0.22], [0.36, 0.14, GF - 0.15], C.paper),
+], [-0.36, -0.115, -GF]);
+// an overhead locker door: origin on its hinge (the left edge, at the door's back, half way up); it opens by turning on Y
+const lockerDoor = shift(pick(galleyUpper, ['locker door', 'locker latch']).map(one), [0.53, -0.2, -0.375]);
+const galleyUpperShell = [
+  ...galleyUpper.filter((p) => !['locker door', 'locker latch'].includes(p.name)),
+  box('locker inside', [0.32, 0.35, 0.01], [-0.36, 0.2, 0.37], '#2b2e33', { repeat: { count: [3, 2, 1], step: [0.36, 0.4, 0] } }),
+];
+const coffeeJug = shift(pick(galley, ['coffee jug']), [-0.33, -1.064, 0.06]);
+
+// ---- the service from scratch: what is loaded onto the cart in the galley (all origin base centre, front +Z)
+const drinksPack = [
+  box('basket floor', [0.3, 0.012, 0.2], [0, 0.006, 0], C.mMid),
+  ...[[-1, 0], [1, 0]].map(([sx]) => box(`basket end ${sx}`, [0.012, 0.08, 0.2], [sx * 0.144, 0.04, 0], C.mMid)),
+  ...[-1, 1].map((sz) => box(`basket side ${sz}`, [0.3, 0.06, 0.012], [0, 0.03, sz * 0.094], C.mMid)),
+  box('basket handle', [0.3, 0.02, 0.02], [0, 0.2, 0], C.mDark),
+  ...[-1, 1].map((sx) => box(`handle post ${sx}`, [0.016, 0.2, 0.016], [sx * 0.14, 0.1, 0], C.mDark)),
+  ...[-0.09, -0.03].map((x, i) => cyl(`water ${i + 1}`, 0.028, 0.17, [x, 0.097, -0.04], C.glass, { segments: 8 })),
+  ...[-0.09, -0.03].map((x, i) => cyl(`water cap ${i + 1}`, 0.014, 0.02, [x, 0.19, -0.04], C.navy, { segments: 6 })),
+  ...[0.04, 0.1].map((x, i) => box(`juice ${i + 1}`, [0.05, 0.16, 0.05], [x, 0.092, 0.035], C.juice)),
+  ...[0.04, 0.1].map((x, i) => box(`juice top ${i + 1}`, [0.05, 0.025, 0.02], [x, 0.18, 0.035], C.white, { taper: [1, 0.3] })),
+];
+const mealBox = [
+  box('carrier', [0.26, 0.15, 0.2], [0, 0.075, 0], C.alu),
+  box('carrier lid', [0.27, 0.02, 0.21], [0, 0.16, 0], C.mMid),
+  box('carrier band', [0.262, 0.03, 0.202], [0, 0.1, 0], C.coral, { colorVariance: 0 }),
+  box('carrier handle', [0.12, 0.022, 0.03], [0, 0.182, 0], C.mDark),
+  box('carrier latch', [0.05, 0.04, 0.012], [0, 0.12, 0.105], C.mDark),
+];
+const meal = [
+  box('meal dish', [0.15, 0.035, 0.11], [0, 0.0175, 0], C.white, { taper: [1, 0.9] }),
+  box('meal foil', [0.152, 0.008, 0.112], [0, 0.038, 0], C.mLight),
+  box('meal tab', [0.03, 0.004, 0.02], [0.06, 0.044, 0.04], C.coral, { colorVariance: 0 }),
 ];
 
 // ---- ice bucket (held), origin at base
@@ -196,6 +248,36 @@ export const models = [
   { id: 'galley-upper', name: 'Galley Upper', tags: ['galley', 'station', 'kitbash'], parts: galleyUpper,
     desc: 'Overhead galley lockers: six compartment doors with latches under a navy header. Hangs with its bottom at 1.35 m.',
     origin: 'bottom back edge centre; front faces +Z', sockets: {} },
+  { id: 'galley-shell', name: 'Galley Shell', tags: ['galley', 'station', 'kitbash'], parts: galleyShell,
+    desc: 'The galley without the parts a hand moves (oven doors, drawers, the coffee jug); dark insides behind the oven doors and drawers.',
+    origin: 'floor centre; front faces +Z (as galley)',
+    sockets: { latch: [-0.19, 0.85, 0.29], bay: [-0.37, 0, 0.275], bay2: [-0.01, 0, 0.275], water: [-0.27, 1.19, -0.1], ice: [0.02, 1.04, 0.1], worktop: [0.02, 1.04, 0.0], coffee: [0.33, 1.064, -0.06],
+      oven1: [0.36, OVEN_Y[0] - 0.135, GF], oven2: [0.36, OVEN_Y[1] - 0.135, GF], drawer1: [0.36, 0.115, GF], drawer2: [0.36, 0.22, GF], drawer3: [0.36, 0.325, GF],
+      tap: [-0.27, 1.21, -0.1], tapKnob: [-0.2, 1.06, -0.22], brew: [0.33, 1.285, 0.0] } },
+  { id: 'galley-oven-door', name: 'Galley Oven Door', tags: ['galley', 'prop'], parts: ovenDoor,
+    desc: 'One oven door with its window and handle. Origin on the hinge (bottom edge); turns on X to open (top comes out).',
+    origin: 'hinge line centre at the bottom of the door', sockets: { handle: [0, 0.23, 0.03] } },
+  { id: 'galley-drawer', name: 'Galley Drawer', tags: ['galley', 'prop'], parts: galleyDrawer,
+    desc: 'One galley drawer: front, pull, and the box behind it (with a stack of cups). Slides out along +Z.',
+    origin: 'back of the drawer front, middle', sockets: { pull: [0, 0.015, 0.025] } },
+  { id: 'galley-locker-door', name: 'Galley Locker Door', tags: ['galley', 'prop'], parts: lockerDoor,
+    desc: 'One overhead galley compartment door with its latch. Origin on the hinge (left edge, back face, half way up); turns on Y.',
+    origin: 'hinge line, half way up', sockets: { latch: [0.17, 0.14, 0.025] } },
+  { id: 'galley-upper-shell', name: 'Galley Upper Shell', tags: ['galley', 'station', 'kitbash'], parts: galleyUpperShell,
+    desc: 'The overhead galley lockers without their doors (dark insides behind them).',
+    origin: 'as galley-upper', sockets: { door1: [-0.53, 0.2, 0.375] } },
+  { id: 'coffee-jug', name: 'Coffee Jug', tags: ['galley', 'held', 'coffee'], parts: coffeeJug,
+    desc: 'The glass jug of the coffee maker, empty (the game draws the coffee in it).',
+    origin: 'base centre', sockets: { top: [0, 0.12, 0] } },
+  { id: 'drinks-pack', name: 'Drinks Pack', tags: ['galley', 'service', 'held', 'grab'], parts: drinksPack,
+    desc: 'A wire basket of two water bottles and two juice cartons, kept in a galley locker and loaded onto the cart.',
+    grip: { position: [0, 0.2, 0], rotation: GRIP_UP }, origin: 'base centre', sockets: { handle: [0, 0.2, 0] } },
+  { id: 'meal-box', name: 'Meal Carrier', tags: ['galley', 'service', 'held', 'grab'], parts: mealBox,
+    desc: 'An insulated carrier for the hot meals: into the oven to heat, then onto the cart.',
+    grip: { position: [0, 0.182, 0], rotation: GRIP_UP }, origin: 'base centre', sockets: { handle: [0, 0.182, 0] } },
+  { id: 'meal', name: 'Hot Meal', tags: ['service', 'held', 'grab'], parts: meal,
+    desc: 'One hot meal in its dish under foil, handed to a passenger.',
+    grip: { position: [0, 0.03, 0], rotation: GRIP_UP }, origin: 'base centre' },
   { id: 'ice-bucket', name: 'Ice Bucket', tags: ['galley', 'held', 'grab'], parts: iceBucket,
     desc: 'A steel ice bucket with ice cubes and tongs. 0.18 m across.',
     grip: { position: [0.095, 0.125, 0], rotation: GRIP_UP }, origin: 'base centre', sockets: { scoop: [0, 0.16, 0] } },

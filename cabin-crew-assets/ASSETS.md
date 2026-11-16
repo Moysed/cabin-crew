@@ -70,6 +70,12 @@ Sizes are width (x), height (y), depth (z) in metres. "Cabin position" is where 
 |---|---|---|
 | `galley` | 1.1 x 1.05 x 0.55 | the front galley counter seen from the cabin: two cart bays with doors (one is the drinks cart's bay), oven fronts, a drawer bank, a coffee maker and a sink on top, a red latch bar across the cart bays at y 0.85; sockets `latch`, `bay`, `water`, `ice` |
 | `galley-upper` | 1.1 x 0.9 x 0.4 | overhead galley lockers that hang above the counter (bottom at y 1.35 in the cabin); origin at its bottom back edge centre |
+| `galley-shell` | 1.1 x 1.3 x 0.56 | the galley without the parts a hand moves (oven doors, drawers, coffee jug), dark insides behind them; the game builds both galleys from this; sockets as `galley` plus `oven1`, `oven2`, `drawer1..3` (hinge / slide origins), `tap`, `tapKnob`, `brew` |
+| `galley-oven-door` | 0.34 x 0.27 x 0.05 | one oven door, origin on its bottom hinge, turns on X (top out); socket `handle` |
+| `galley-drawer` | 0.34 x 0.1 x 0.34 | one drawer: front, pull and the box behind with cups; slides out along +Z; socket `pull` |
+| `galley-locker-door` | 0.34 x 0.37 x 0.04 | one overhead galley compartment door, origin on its left hinge half way up, turns on Y; socket `latch` |
+| `galley-upper-shell` | 1.1 x 0.9 x 0.4 | the overhead galley lockers without their doors (dark insides) |
+| `coffee-jug` | 0.11 x 0.12 x 0.12 | the coffee maker's glass jug, empty (the game draws the coffee) |
 | `ice-bucket` | 0.18 | steel bucket with ice cubes and tongs; held |
 | `lavatory` | 1.2 x 2.1 x 0.65 | the lavatory block seen from the cabin: a bifold door, a handle at x 0.3, y 1.0, an occupied/vacant slider above it, a small no-smoking pictogram made of shapes; sockets `handle`, `sign` |
 | `rear-locker` | 0.5 x 0.6 x 0.3 | a small wall cabinet with two open pigeonholes for the blanket and the sick bags; sockets `blanket`, `sickbag` |

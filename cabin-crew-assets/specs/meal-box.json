@@ -1,0 +1,17 @@
+{
+  "name": "Cabin Crew Meal Carrier",
+  "description": "An insulated carrier for the hot meals: into the oven to heat, then onto the cart.",
+  "tags": ["cabin-crew","aircraft","galley","service","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.182,0],"rotation":[-90,0,180]},
+  "markers": [{"kind":"point","name":"handle","position":[0,0.182,0],"tags":["socket"]}],
+  "parts": [
+    {"name":"carrier","shape":"box","size":[0.26,0.15,0.2],"position":[0,0.075,0],"color":"#c3c8ce"},
+    {"name":"carrier lid","shape":"box","size":[0.27,0.02,0.21],"position":[0,0.16,0],"color":"#8d939b"},
+    {"name":"carrier band","shape":"box","size":[0.262,0.03,0.202],"position":[0,0.1,0],"color":"#e8674a","colorVariance":0},
+    {"name":"carrier handle","shape":"box","size":[0.12,0.022,0.03],"position":[0,0.182,0],"color":"#3a3f47"},
+    {"name":"carrier latch","shape":"box","size":[0.05,0.04,0.012],"position":[0,0.12,0.105],"color":"#3a3f47","colorVariance":0}
+  ]
+}

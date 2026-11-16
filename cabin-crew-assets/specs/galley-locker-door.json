@@ -1,0 +1,13 @@
+{
+  "name": "Cabin Crew Galley Locker Door",
+  "description": "One overhead galley compartment door with its latch. Origin on the hinge (left edge, back face, half way up); turns on Y.",
+  "tags": ["cabin-crew","aircraft","galley","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"latch","position":[0.17,0.14,0.025],"tags":["socket"]}],
+  "parts": [
+    {"name":"locker door","shape":"box","size":[0.34,0.37,0.02],"position":[0.17,0,0.01],"color":"#d6dade"},
+    {"name":"locker latch","shape":"box","size":[0.07,0.035,0.03],"position":[0.17,0.14,0.023],"color":"#3a3f47","colorVariance":0}
+  ]
+}

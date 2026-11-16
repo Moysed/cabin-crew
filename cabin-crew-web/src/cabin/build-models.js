@@ -42,6 +42,7 @@ export const paxLook = (key, { standing = false, child = false } = {}) =>
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 const T = (p) => new THREE.Matrix4().makeTranslation(p[0], p[1], p[2]);
 const RX = (a) => new THREE.Matrix4().makeRotationX(a);
+const RY = (a) => new THREE.Matrix4().makeRotationY(a);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export function buildModelCabin(lib) {
@@ -277,8 +278,79 @@ export function buildModelCabin(lib) {
 
   // ------------------------------------------------------------------ galley, lavatory, rear locker, demo stand
   const gm = GALLEY.model;
-  stat.add('galley', matrixAt(gm.x, 0, gm.z).multiply(new THREE.Matrix4().makeScale(gm.mirror ? -1 : 1, 1, 1)));
-  stat.add('galley-upper', matrixAt(GALLEY.upper.x, GALLEY.upper.y, GALLEY.upper.z));
+  // Both galleys (front F, aft A): the still shells merge with the cabin; the oven doors, drawers, locker doors and the
+  // coffee jug are one merged mesh per galley (2 draws), rebuilt when a hand lets go of one (a held one is its own mesh).
+  const ag = AFT_GALLEY.model;
+  const GAL = {
+    F: { M: matrixAt(gm.x, 0, gm.z).multiply(new THREE.Matrix4().makeScale(gm.mirror ? -1 : 1, 1, 1)), U: matrixAt(GALLEY.upper.x, GALLEY.upper.y, GALLEY.upper.z) },
+    A: { M: matrixAt(ag.x, 0, ag.z, ag.yaw), U: matrixAt(ag.x, GALLEY.upper.y, CABIN.rear, ag.yaw) },
+  };
+  const GS = lib.sockets('galley-shell');
+  const OVEN_OPEN = 1.45, DRAWER_OUT = 0.28, LOCKER_OPEN = -1.65;
+  const galU = new Map(), galOwn = new Set();
+  /** Where a galley part is when it is u of the way open (cabin frame). Keys: "oven:F:1", "drawer:A:3", "locker:F:6". */
+  const galM = (kind, k, u) => {
+    const [g, n] = k.split(':'), G = GAL[g], i = +n;
+    if (kind === 'oven') return G.M.clone().multiply(T(GS[`oven${i}`])).multiply(RX(OVEN_OPEN * u));
+    if (kind === 'drawer') return G.M.clone().multiply(T(GS[`drawer${i}`])).multiply(T([0, 0, DRAWER_OUT * u]));
+    const col = (i - 1) % 3, row = Math.floor((i - 1) / 3);
+    return G.U.clone().multiply(T([-0.53 + col * 0.36, 0.2 + row * 0.4, 0.375])).multiply(RY(LOCKER_OPEN * u));
+  };
+  const GAL_MODEL = { oven: 'galley-oven-door', drawer: 'galley-drawer', locker: 'galley-locker-door' };
+  const galKeys = [];
+  for (const g of ['F', 'A']) {
+    stat.add('galley-shell', GAL[g].M);
+    stat.add('galley-upper-shell', GAL[g].U);
+    for (let i = 1; i <= 2; i++) galKeys.push(`oven:${g}:${i}`);
+    for (let i = 1; i <= 3; i++) galKeys.push(`drawer:${g}:${i}`);
+    for (let i = 1; i <= 6; i++) galKeys.push(`locker:${g}:${i}`);
+  }
+  const galMeshes = { F: [], A: [] };
+  function rebuildGalley(g) {
+    for (const m of galMeshes[g]) { m.removeFromParent(); m.geometry.dispose(); }
+    const b = lib.batch(MAT.base);
+    for (const key of galKeys) {
+      const [kind, gg, n] = key.split(':');
+      if (gg !== g || galOwn.has(key)) continue;
+      b.add(GAL_MODEL[kind], galM(kind, `${gg}:${n}`, galU.get(key) ?? 0));
+    }
+    if (!galley.F?.jugHeld || g !== 'F') b.add('coffee-jug', GAL[g].M.clone().multiply(T(GS.coffee)));
+    galMeshes[g] = b.build();
+    for (const m of galMeshes[g]) { m.userData.galley = g; root.add(m); }
+  }
+  // the sink tap (water runs a few seconds) and the coffee maker (brew: its light goes amber, the jug fills)
+  const galley = {};
+  for (const g of ['F', 'A']) {
+    const M = GAL[g].M, at = (s) => new THREE.Vector3(...s).applyMatrix4(M);
+    const tap = hitBox(0.08, 0.1, 0.1); tap.position.copy(at(GS.tap));
+    const knob = hitBox(0.06, 0.05, 0.06); knob.position.copy(at(GS.tapKnob));
+    const brew = hitBox(0.1, 0.06, 0.08); brew.position.copy(at(GS.brew));
+    const waterMat = new THREE.MeshLambertMaterial({ color: '#9fd3ea', transparent: true, opacity: 0.75 });
+    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.16, 6), waterMat);
+    stream.position.copy(at([-0.27, 1.13, -0.1])); stream.visible = false;
+    // (the jug is frosted glass: the coffee is a band just outside it, so it reads through)
+    const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.0615, 0.0565, 0.07, 10), new THREE.MeshLambertMaterial({ color: '#4a3426' }));
+    coffee.position.copy(at([GS.coffee[0], GS.coffee[1] + 0.037, GS.coffee[2]])); coffee.visible = false;
+    const light = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.026, 0.022), new THREE.MeshBasicMaterial({ color: PALETTE.green, toneMapped: false }));
+    light.position.copy(at([0.33, 1.285, 0.002]));
+    root.add(tap, knob, brew, stream, coffee, light);
+    let t1 = 0, t2 = 0;
+    galley[g] = {
+      tap() { stream.visible = true; clearTimeout(t1); t1 = setTimeout(() => { stream.visible = false; }, 3000); },
+      brew() {
+        if (galley[g].brewing) return;
+        galley[g].brewing = true; light.material.color.set('#e8a33d');
+        clearTimeout(t2); t2 = setTimeout(() => { galley[g].brewing = false; galley[g].coffee = 1; coffee.visible = true; light.material.color.set(PALETTE.green); }, galley.BREW_S * 1000);
+      },
+      brewing: false, coffee: 0,
+      get running() { return stream.visible; },
+    };
+    interactable(`gtap:${g}`, 'fixture', g, tap, { use: galley[g].tap });
+    interactable(`gknob:${g}`, 'fixture', g, knob, { use: galley[g].tap });
+    interactable(`brew:${g}`, 'fixture', g, brew, { use: galley[g].brew });
+  }
+  galley.BREW_S = 8;
+  rebuildGalley('F'); rebuildGalley('A');
   // the latch: a handle block on the red latch bar, coloured by the room's state (as the greybox latch)
   const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.05), new THREE.MeshLambertMaterial({ color: PALETTE.metal }));
   latch.position.set(GALLEY.latch.x, GALLEY.latch.y, GALLEY.latch.z + 0.02);
@@ -372,10 +444,6 @@ export function buildModelCabin(lib) {
     interactable(`tap:${k}`, 'fixture', k, lav.tap, { use: lav.fx.tap });
     interactable(`flush:${k}`, 'fixture', k, lav.flush, { use: lav.fx.flush });
   }
-  // the aft galley across the rear bulkhead
-  const ag = AFT_GALLEY.model;
-  stat.add('galley', matrixAt(ag.x, 0, ag.z, ag.yaw));
-  stat.add('galley-upper', matrixAt(ag.x, GALLEY.upper.y, CABIN.rear, ag.yaw));
   const lavSign = lavMid.userData.named['lav-sign'] ?? null;
   const lavHandle = lavMid;
   interactable('lav', 'lav', null, lavMid, { door: lavDoor });
@@ -642,6 +710,7 @@ export function buildModelCabin(lib) {
     tray: { model: 'seat-tray', u: (k) => trayU.get(k) ?? 0, raw: (k, u) => trayM(k, u) },
     bin: { model: 'bin-door', u: (k) => binU.get(k) ?? 0, raw: (k, u) => { const [r, sd] = k.split(':').map(Number); return binDoorM(r, sd, u); } },
     shade: { model: 'window-shade', u: (k) => shadeU.get(k) ?? 0, raw: (k, u) => { const [r, sd] = k.split(':').map(Number); return shadeAt(r, sd, u); } },
+    ...Object.fromEntries(Object.entries(GAL_MODEL).map(([kind, model]) => [kind, { model, u: (k) => galU.get(`${kind}:${k}`) ?? 0, raw: (k, u) => galM(kind, k, u) }])),
   };
   const split = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
   const centreOf = (model) => { const b = lib.info(model).bounds; return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2]; };
@@ -651,17 +720,22 @@ export function buildModelCabin(lib) {
     tray: () => centreOf('seat-tray'),
     bin: () => lib.sockets('bin-door').latch ?? [0, -0.3, 0.045],
     shade: () => lib.sockets('window-shade').pull ?? [0, -0.32, 0.03],
+    oven: () => lib.sockets('galley-oven-door').handle,
+    drawer: () => lib.sockets('galley-drawer').pull,
+    locker: () => lib.sockets('galley-locker-door').latch,
   };
   const gripAt = {};
   const allParts = [];
   for (const id of seatIds) allParts.push(`back:${id}`, `tray:${id}`);
   for (let row = 1; row <= ROWS; row++) for (const side of [-1, 1]) allParts.push(`bin:${row}:${side}`, `shade:${row}:${side}`);
+  allParts.push(...galKeys);
   const owned = new Map(); // part key -> the mesh that draws it while a hand has it
   const setPart = (key, u, own) => {
     const [kind, k] = split(key);
     if (kind === 'back') { backU.set(k, u); seats.own('back', k, own); }
     else if (kind === 'tray') { trayU.set(k, u); seats.own('tray', k, own); }
     else if (kind === 'bin') { const [r, sd] = k.split(':').map(Number); binsApi.open(r, sd, u, own); }
+    else if (GAL_MODEL[kind]) { galU.set(key, u); if (own) galOwn.add(key); else galOwn.delete(key); rebuildGalley(k.split(':')[0]); }
     else { const [r, sd] = k.split(':').map(Number); binsApi.shade(r, sd, u, own); }
   };
   const busy = (key) => [...faultParts.values()].includes(key);
@@ -711,10 +785,19 @@ export function buildModelCabin(lib) {
     /** PC: a click on a seat back, tray, bin door or window (the ray in the cabin frame): flip it. Returns its key. */
     click(ray, far = 2.5) {
       const rc = new THREE.Raycaster(ray.origin, ray.dir, 0, far);
-      const hit = rc.intersectObjects([seatBack, seatTray, binDoors, shades, walls, exitWalls], false)[0];
-      if (!hit || hit.instanceId == null) return null;
+      const hit = rc.intersectObjects([seatBack, seatTray, binDoors, shades, walls, exitWalls, ...galMeshes.F, ...galMeshes.A], false)[0];
+      if (!hit) return null;
       let key = null;
-      if (hit.object === seatBack) key = `back:${seatIds[hit.instanceId]}`;
+      if (hit.object.userData.galley) { // the nearest oven door, drawer or locker door of that galley
+        let bd = 0.3;
+        for (const k2 of galKeys) {
+          if (k2.split(':')[1] !== hit.object.userData.galley) continue;
+          const d = new THREE.Vector3().fromArray(parts.grip(k2)).distanceTo(hit.point);
+          if (d < bd) { bd = d; key = k2; }
+        }
+        if (!key) return null;
+      } else if (hit.instanceId == null) return null;
+      else if (hit.object === seatBack) key = `back:${seatIds[hit.instanceId]}`;
       else if (hit.object === seatTray) key = `tray:${seatIds[hit.instanceId]}`;
       else if (hit.object === binDoors) key = `bin:${Math.floor(hit.instanceId / 2) + 1}:${hit.instanceId % 2 ? 1 : -1}`;
       else if (hit.object === shades) key = `shade:${Math.floor(hit.instanceId / 2) + 1}:${hit.instanceId % 2 ? 1 : -1}`;
@@ -733,7 +816,7 @@ export function buildModelCabin(lib) {
   return {
     parts,
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
-    demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+    galley, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };
 }
 

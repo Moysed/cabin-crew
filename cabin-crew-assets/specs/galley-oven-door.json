@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Galley Oven Door",
+  "description": "One oven door with its window and handle. Origin on the hinge (bottom edge); turns on X to open (top comes out).",
+  "tags": ["cabin-crew","aircraft","galley","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"handle","position":[0,0.23,0.03],"tags":["socket"]}],
+  "parts": [
+    {"name":"oven 1","shape":"box","size":[0.34,0.27,0.025],"position":[0,0.135,0.004],"color":"#d6dade"},
+    {"name":"oven window 1","shape":"box","size":[0.24,0.12,0.012],"position":[0,0.115,0.02],"color":"#2a2e36"},
+    {"name":"oven handle 1","shape":"box","size":[0.26,0.025,0.03],"position":[0,0.23,0.03],"color":"#c8ccd2"}
+  ]
+}

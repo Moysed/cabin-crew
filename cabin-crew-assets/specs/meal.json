@@ -1,0 +1,14 @@
+{
+  "name": "Cabin Crew Hot Meal",
+  "description": "One hot meal in its dish under foil, handed to a passenger.",
+  "tags": ["cabin-crew","aircraft","service","held","grab"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "grip": {"position":[0,0.03,0],"rotation":[-90,0,180]},
+  "parts": [
+    {"name":"meal dish","shape":"box","size":[0.15,0.035,0.11],"position":[0,0.0175,0],"color":"#f4f6f2","taper":[1,0.9]},
+    {"name":"meal foil","shape":"box","size":[0.152,0.008,0.112],"position":[0,0.038,0],"color":"#c8ccd2"},
+    {"name":"meal tab","shape":"box","size":[0.03,0.004,0.02],"position":[0.06,0.044,0.04],"color":"#e8674a","colorVariance":0}
+  ]
+}

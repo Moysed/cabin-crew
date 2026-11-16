@@ -70,6 +70,37 @@ export default async function (page) {
   await json(`game.partClick([0, 1.6, ${rowZ(5)}], [-1, 0.42, 0])`);
   check((await part('bin:5:-1')) === 0, `clicked again: shut: ${await part('bin:5:-1')}`);
 
+  // ---------------------------------------------------------------- the galleys: an oven door down, a drawer out, a locker door
+  await view(0.15, -3.75, 0, -0.4);
+  await move('oven:F:1', 1);
+  check((await part('oven:F:1')) === 1, `the front oven door is down: ${await part('oven:F:1')}`);
+  await move('drawer:F:1', 0.7);
+  const dr = await part('drawer:F:1');
+  check(dr > 0.6 && dr < 0.8, `a drawer pulled most of the way stays there: ${dr}`);
+  await move('locker:F:5', 1);
+  check((await part('locker:F:5')) === 1, 'an overhead galley locker door is open');
+  await view(0.1, -3.7, 0, 0.3);
+  await page.shot('parts-4-galley');
+  await view(-0.15, 4.85, Math.PI, -0.4);
+  await move('oven:A:2', 1);
+  check((await part('oven:A:2')) === 1, 'the aft galley oven opens too');
+  check((await json(`game.partClick([0.05, 1.55, 4.6], [0, 0, 1])`)) !== null, 'a click on the aft galley moves one of its parts');
+
+  // ---------------------------------------------------------------- the galley tap and the coffee maker
+  await view(0.15, -3.75, 0, -0.4);
+  const tap = await json('game.itemNow("gtap:F")');
+  await hand('right', { pos: tap, grip: false }); await page.wait(80);
+  await hand('right', { pos: tap, grip: true }); await page.wait(150);
+  check((await json('game.galleys()')).F.tap === true, 'the galley tap runs');
+  await hand('right', null);
+  await json('game.clickOn("brew:F")');
+  check((await json('game.galleys()')).F.brewing === true, 'the coffee maker brews');
+  await page.wait(8500);
+  const gal = (await json('game.galleys()')).F;
+  check(!gal.brewing && gal.coffee === 1, `brewed: the jug is full: ${JSON.stringify(gal)}`);
+  await view(0.05, -3.95, 0.3, -0.75);
+  await page.shot('parts-5-coffee');
+
   const e = await json('window.__errors');
   if (e?.length) fail('page errors: ' + e.join(' | '));
   page.log('OFFLINE PARTS BY HAND TEST PASSED');

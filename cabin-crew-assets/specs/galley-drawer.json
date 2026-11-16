@@ -1,0 +1,15 @@
+{
+  "name": "Cabin Crew Galley Drawer",
+  "description": "One galley drawer: front, pull, and the box behind it (with a stack of cups). Slides out along +Z.",
+  "tags": ["cabin-crew","aircraft","galley","prop"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "markers": [{"kind":"point","name":"pull","position":[0,0.015,0.025],"tags":["socket"]}],
+  "parts": [
+    {"name":"drawer","shape":"box","size":[0.34,0.095,0.025],"position":[0,0,0.004],"color":"#d6dade"},
+    {"name":"drawer pull","shape":"box","size":[0.12,0.022,0.03],"position":[0,0.015,0.022],"color":"#3a3f47"},
+    {"name":"drawer box","shape":"box","size":[0.32,0.08,0.3],"position":[0,-0.005,-0.152],"color":"#c8ccd2"},
+    {"name":"drawer cups","shape":"box","size":[0.26,0.05,0.22],"position":[0,0.025,-0.15],"color":"#f4f1e8"}
+  ]
+}
