@@ -56,8 +56,15 @@ export default async function (page) {
   page.log('seed world:', JSON.stringify({ unfit: fw.exitRow.unfit, mixup: fw.mixup, bag: fw.bag, calls: fw.calls, turbulence: fw.turbulence, fireAt: fw.fire.at }));
 
   // ---------------------------------------------------------------- passengers are drawn
+  // they walk on one at a time through door L1 (world.boarding.arrive), then sit: at first only a few are in
+  await page.wait(300);
+  const pIn = await pax();
+  check(pIn.drawn >= 1 && pIn.drawn < 10 && pIn.standing >= 1, `boarding begins: a few walk on: ${JSON.stringify({ drawn: pIn.drawn, seated: pIn.seated, standing: pIn.standing })}`);
+  await jumpTo(T.boarding + 110); // (everyone is in and seated by then; the mix-up is still open, its clock is 90 s)
+  await page.waitFor('game.passengers().seated >= 30', 5000);
   const p0 = await pax();
-  check(p0.drawn === 30 && p0.seated === 30 && p0.standing === 0, `30 seated passengers drawn: ${JSON.stringify({ drawn: p0.drawn, seated: p0.seated, standing: p0.standing })}`);
+  // (standing 1: the seat mix-up's second passenger, if they have turned up by now)
+  check(p0.seated === 30 && p0.drawn === 30 + p0.standing && p0.standing <= 1, `30 seated passengers drawn: ${JSON.stringify({ drawn: p0.drawn, seated: p0.seated, standing: p0.standing })}`);
   check((await json('game.state.flight.passengers')).every((s) => p0.at[s] === s), 'everyone sits in their own seat');
 
   // ---------------------------------------------------------------- the exit row

@@ -222,6 +222,8 @@ export function createView(cabin) {
 
     /** What I carry (local), for things drawn differently while I carry them (the bag). */
     setHold(h) { people.setHold(h); },
+    /** The flight clock (seconds): passengers walk on by it while boarding. */
+    setClock(fn) { people.setClock(fn); },
     markUpset(target) { people.markUpset(target); },
     people: () => people.info(),
     speakers: () => people.speakers(),

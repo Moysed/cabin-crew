@@ -149,11 +149,35 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   };
   const people = makePassengers(rand, world.fire.at, load);
   if (people.peak) world.fire.at = people.peak.at;
+  people.boardAt = boardingOrder(seed, people);
   return { ...world, ...people, ...makeStory(seed, doors, people.passengers.length) };
 }
 
 export const EXIT_ROW = 5; // the overwing exits
 const PASSENGERS = 30; // of 48 seats
+
+/**
+ * Boarding, one passenger at a time through door L1: seconds into the boarding phase when each one steps in.
+ * The exit row comes first (their briefing opens once they sit), then the passenger whose seat gets mixed up
+ * (seated before the second one turns up with the same seat), then the rest by zones from the back, the way
+ * airlines board a single aisle so nobody waits behind someone stowing a bag further forward.
+ * Its own dice (from the seed), so the flight's other dice stay what they were.
+ */
+export const BOARD_GAP = 2.3;
+function boardingOrder(seed, people) {
+  let x = (seed ^ 0x9e3779b9) >>> 0 || 1;
+  const rand = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  const shuffled = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const first = [...people.exitRow.seats, people.mixup.seat];
+  const rest = people.passengers.filter((s) => !first.includes(s));
+  const zone = (s) => { const row = parseInt(s, 10); return row >= 6 ? 0 : row >= 3 ? 1 : 2; }; // back, middle, front
+  const order = [...first, ...[0, 1, 2].flatMap((z) => shuffled(rest.filter((s) => zone(s) === z)))];
+  return Object.fromEntries(order.map((s, i) => [s, +(i * BOARD_GAP).toFixed(1)]));
+}
 
 // The busy part of the cruise, by the number of real players. With one player the troubles come one at a
 // time. With more they land on top of the fire, more with every player, so a team has to split up and
@@ -196,7 +220,7 @@ function makePassengers(rand, fireAt, load = 1) {
       seats: exitSeats,
       unfit: [{ seat: unfitSeat, kind: any(['child', 'unwilling', 'injured']), to: free[0] }],
     },
-    mixup: { seat: mixSeat, wrong, to: free[1], at: 15 + Math.floor(rand() * 50) },
+    mixup: { seat: mixSeat, wrong, to: free[1], at: 30 + Math.floor(rand() * 50) }, // (from 30: the first one has walked on and sat by then)
     bag: { seat: pick(1)[0], at: 85 + Math.floor(rand() * 35) },
     service: { orders, meals: orders.slice(0, 3).map((o) => o.seat) }, // (the first three orders also get a hot meal: no new dice, seeds stay)
     calls,
@@ -235,7 +259,7 @@ function makePlan(world, crew) {
       ctx: { equipment: world.equipment, defects: world.defects.map((d) => d.item), ownerOf: world.ownerOf, names: world.equipmentNames },
     },
     {
-      key: 'exit_row', phase: 'boarding', at: 5, def: exitRowBriefing,
+      key: 'exit_row', phase: 'boarding', at: 15, def: exitRowBriefing, // (once the exit row has walked on and sat down)
       ctx: {
         exitRow: world.exitRow.seats,
         unfit: world.exitRow.unfit.map((u) => u.seat),

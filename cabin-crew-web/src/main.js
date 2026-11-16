@@ -20,7 +20,7 @@ import { createHud } from './hud.js';
 import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
 import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
-import { mySeat, callsFor, stepWords } from './my-hints.js';
+import { mySeat, callsFor, stepWords, flightNow } from './my-hints.js';
 import { t, L, lang } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
@@ -68,6 +68,7 @@ cabin ??= buildCabin();
 scene.add(cabin.root);
 cabin.root.updateMatrixWorld(true);
 const view = createView(cabin);
+view.setClock(() => (client ? flightNow(client.state, client.now()) : 0));
 const room = createCrewRoom(cabin, lib, scene); // before the flight: the crew room at the gate and the jet bridge
 // where a crew member stands before the flight: their spot at the briefing table (or by the door, with no station yet)
 const ROOM_DOOR = { x: -8.9, z: -4.2, yaw: Math.PI / 2 };

@@ -297,6 +297,7 @@ export class CrewSession {
       demo: [],
       fire: null,
       boarding: {
+        arrive: w.boardAt, // seat -> seconds into boarding when they step in at door L1 (boardingOrder in flight.js)
         exitRow: w.exitRow.seats.map((seat) => ({ seat, briefed: false, unfit: null, moved: false, to: null, upset: false })),
         mixup: null,
         bag: null,
@@ -347,7 +348,7 @@ export class CrewSession {
         if (e.run === 'safety_demo') this.world.demo = [];
         if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
         const fw = this.flight.world;
-        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
+        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, since: this.flight.t, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
         if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
         if (e.run === 'cart_service') {
           this.world.service = {
@@ -590,7 +591,7 @@ export class CrewSession {
         startedAt: this.startedAt,
         skipped: this.skipped,
         speed: this.speed,
-        phase: f.phase ? { id: f.phase.id, title: f.phase.title, endsAt: f.phaseStart[f.phase.id] + f.phase.s } : null,
+        phase: f.phase ? { id: f.phase.id, title: f.phase.title, startsAt: f.phaseStart[f.phase.id], endsAt: f.phaseStart[f.phase.id] + f.phase.s } : null,
         criticals: f.criticals.length,
         runs: f.entries.filter((e) => e.state === 'open').map((e) => ({
           key: e.key,

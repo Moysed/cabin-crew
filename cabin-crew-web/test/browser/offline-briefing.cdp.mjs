@@ -115,7 +115,8 @@ export default async function (page) {
   await json('game.send({ t: "skip" })');
   await page.waitFor('game.state.flight.phase.id === "boarding"', 3000);
   await page.wait(400);
-  check((await json('game.passengers()')).drawn >= 30, 'the passengers are on board at boarding');
+  await page.waitFor('game.passengers().standing >= 1', 4000); // (they walk on one at a time through door L1)
+  check((await json('game.passengers()')).drawn >= 1, 'the passengers come on board at boarding');
 
   // ---------------------------------------------------------------- a crew member who stays behind is taken to their station
   for (let i = 0; i < 8 && await ev('game.state.phase') !== 'debrief'; i++) { await json('game.send({ t: "skip" })'); await page.wait(150); }

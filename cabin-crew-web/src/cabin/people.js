@@ -43,6 +43,36 @@ export function figuresOf(flight) {
   return out;
 }
 
+// ---------------------------------------------------------------- boarding: one at a time through door L1
+// world.boarding.arrive says when each passenger steps in (seconds into boarding, the same on every screen). They
+// walk the jet bridge, turn into the aisle and walk aft; at their row they stop to put their bag up, then sit. Nobody
+// walks through anybody: a passenger keeps a step behind the one ahead, so a bag being stowed holds up the queue
+// behind it, as it does on a real flight. Played forward from the start of boarding in small steps, so a screen
+// that joins late, or a skipped clock, still shows who is where.
+const WALK = 0.9; // m/s
+const STEP_BEHIND = 0.75; // m to the back of the one ahead
+const STOW = 1.6; // s at the row: the bag up, then sit
+const DOOR_IN = [-2.5, -4.2], AISLE_IN = [0, -3.75]; // in the jet bridge, outside door L1; the aisle by the galley
+function walkPath(seat) {
+  const a = standAt(seat);
+  return a ? [DOOR_IN, AISLE_IN, [0, a.z]] : null;
+}
+const legLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const pathLen = (p) => p.slice(1).reduce((n, q, i) => n + legLen(p[i], q), 0);
+/** Where along a path (metres from its start) someone is, and which way they face (yaw: the models face +Z). */
+function along(p, s) {
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], l = legLen(a, b);
+    if (s <= l || i === p.length - 1) {
+      const k = l ? Math.min(1, Math.max(0, s / l)) : 1;
+      return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    }
+    s -= l;
+  }
+  return null;
+}
+const bob = (s) => 0.02 * Math.abs(Math.sin((s * Math.PI) / 0.65)); // a step every 65 cm
+
 export function createPeople(cabin) {
   // the model look draws people with the passenger models (build-models.js); the greybox with a box and a ball
   const draw = cabin.models?.people ?? null;
@@ -74,6 +104,66 @@ export function createPeople(cabin) {
   let upsetTarget = null; // who was moved by mistake in the mix-up (the room's state only says that someone was)
   let figures = new Map();
   let info = { drawn: 0, seated: 0, standing: 0 };
+  let clock = () => 0; // flight seconds now (main.js: the room's clock)
+  let board = null; // { start, t, walkers: [{ seat, at, path, len, s, stow, seated }] } while boarding plays
+  let boardSig = ''; // who is on board and who has sat: a change redraws everything (labels, specials, talk)
+  let lastOpts = {};
+
+  /** Play boarding forward to the flight clock (null: not boarding, everyone sits as the snapshot says). */
+  function boardStep(f) {
+    const arrive = f?.world?.boarding?.arrive;
+    if (!arrive || f.phase?.id !== 'boarding' || f.phase.startsAt == null) { board = null; return null; }
+    const target = Math.max(0, clock() - f.phase.startsAt);
+    if (!board || board.start !== f.phase.startsAt || target < board.t - 0.5) {
+      board = {
+        start: f.phase.startsAt, t: 0,
+        walkers: Object.entries(arrive).sort((a, b) => a[1] - b[1]).map(([seat, at]) => {
+          const path = walkPath(seat);
+          return { seat, at, path, len: path ? pathLen(path) : 0, s: 0, stow: STOW, seated: !path };
+        }),
+      };
+    }
+    for (let guard = 0; board.t < target && guard < 4000; guard++) {
+      const dt = Math.min(0.1, target - board.t);
+      board.t += dt;
+      let ahead = null;
+      for (const w of board.walkers) {
+        if (w.seated) continue;
+        if (board.t < w.at) break; // (in order: nobody after them is in yet either)
+        if (w.s < w.len) {
+          const limit = ahead ? Math.min(w.len, ahead.s - STEP_BEHIND) : w.len;
+          w.s = Math.max(w.s, Math.min(limit, w.s + WALK * dt));
+        } else if ((w.stow -= dt) <= 0) { w.seated = true; continue; }
+        ahead = w;
+      }
+    }
+    return board;
+  }
+  /** The snapshot's figures, with boarding on top: not in yet (gone), walking on (standing, their own way). */
+  function withBoarding(f, figs) {
+    const b = boardStep(f);
+    if (b) {
+      for (const w of b.walkers) {
+        if (w.seated || !figs.has(w.seat)) continue;
+        if (b.t < w.at) { figs.delete(w.seat); continue; }
+        const moving = w.s < w.len;
+        const at = moving ? along(w.path, w.s) : { ...along(w.path, w.len), yaw: Math.atan2(Math.sign(sitAt(w.seat)?.x ?? 1), 0) };
+        figs.set(w.seat, { x: at.x, z: at.z, yaw: at.yaw, y: moving && w.s > 0 ? bob(w.s) : 0, standing: true, walking: true, seat: null });
+      }
+    }
+    // the second passenger of the seat mix-up turns up late: they walk on too, to the row where they find it taken
+    const m = f?.world?.boarding?.mixup;
+    const key = m ? `stand:${m.seat}` : null;
+    if (key && figs.has(key) && m.since != null && !m.resolved) {
+      const path = walkPath(m.seat), len = path ? pathLen(path) : 0, s = (clock() - m.since) * WALK;
+      if (path && s < len) {
+        const at = along(path, Math.max(0, s));
+        figs.set(key, { x: at.x, z: at.z, yaw: at.yaw, y: bob(s), standing: true, walking: true, seat: null });
+      }
+    }
+    return figs;
+  }
+  const sigOfBoard = () => [...figures].map(([k, f]) => `${k}${f.walking ? 'w' : f.standing ? 's' : ''}`).join(',');
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
 
@@ -249,6 +339,34 @@ export function createPeople(cabin) {
     bag.mesh.visible = !(want.state === 'tagged' && localHold === 'bag'); // I am carrying it
   }
 
+  /** Everyone not drawn as their own mesh: the instanced bodies (again each frame while people walk on). */
+  function drawFigures(hideSeat) {
+    const special = new Set([...specials.values()].map((x) => x.key));
+    let i = 0, seated = 0, standing = 0;
+    draw?.begin();
+    for (const [key, fig] of figures) {
+      if (hideSeat && fig.seat === hideSeat) continue;
+      const h = fig.standing ? PAX.stand : PAX.sit;
+      if (fig.standing) standing++; else seated++;
+      const hh = hash(key);
+      if (i >= CAP) break;
+      if (draw) { if (!special.has(key)) draw.add(lookOf(key, fig), fig); i++; continue; } // a special body is its own mesh
+      // a special body is its own mesh: the instance shrinks to nothing (its head stays)
+      sc.set(1, special.has(key) ? 1e-4 : h.bodyH, special.has(key) ? 1e-4 : 1);
+      bodies.setMatrixAt(i, m4.compose(v.set(fig.x, h.bodyY, fig.z), q.identity(), sc));
+      bodies.setColorAt(i, c.set(SHIRTS[hh % SHIRTS.length]));
+      heads.setMatrixAt(i, m4.compose(v.set(fig.x, h.headY, fig.z), q.identity(), sc.set(1, 1, 1)));
+      heads.setColorAt(i, c.set(SKIN[hh % SKIN.length]));
+      i++;
+    }
+    draw?.end();
+    bodies.count = heads.count = draw ? 0 : i;
+    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+    if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+    info = { drawn: i, seated, standing };
+  }
+
   let lastSnap = null;
 
   const api = {
@@ -257,7 +375,9 @@ export function createPeople(cabin) {
       lastSnap = snap;
       const f = snap?.flight ?? null;
       const w = f?.world ?? null;
-      figures = figuresOf(f);
+      lastOpts = { hideSeat };
+      figures = withBoarding(f, figuresOf(f));
+      boardSig = sigOfBoard();
       children = new Set((w?.boarding?.exitRow ?? []).filter((e) => e.unfit === 'child').map((e) => e.seat));
       const runs = new Set((f?.runs ?? []).map((r) => r.id));
       const wantPax = new Map(); // pax:... -> { key, target }
@@ -374,30 +494,7 @@ export function createPeople(cabin) {
       syncSet(talks, wantTalk, 'talk');
 
       // everyone else: instanced
-      const special = new Set([...specials.values()].map((x) => x.key));
-      let i = 0, seated = 0, standing = 0;
-      draw?.begin();
-      for (const [key, fig] of figures) {
-        if (hideSeat && fig.seat === hideSeat) continue;
-        const h = fig.standing ? PAX.stand : PAX.sit;
-        if (fig.standing) standing++; else seated++;
-        const hh = hash(key);
-        if (i >= CAP) break;
-        if (draw) { if (!special.has(key)) draw.add(lookOf(key, fig), fig); i++; continue; } // a special body is its own mesh
-        // a special body is its own mesh: the instance shrinks to nothing (its head stays)
-        sc.set(1, special.has(key) ? 1e-4 : h.bodyH, special.has(key) ? 1e-4 : 1);
-        bodies.setMatrixAt(i, m4.compose(v.set(fig.x, h.bodyY, fig.z), q.identity(), sc));
-        bodies.setColorAt(i, c.set(SHIRTS[hh % SHIRTS.length]));
-        heads.setMatrixAt(i, m4.compose(v.set(fig.x, h.headY, fig.z), q.identity(), sc.set(1, 1, 1)));
-        heads.setColorAt(i, c.set(SKIN[hh % SKIN.length]));
-        i++;
-      }
-      draw?.end();
-      bodies.count = heads.count = draw ? 0 : i;
-      bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
-      if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
-      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
-      info = { drawn: i, seated, standing };
+      drawFigures(hideSeat);
     },
 
     /** What I carry (local): a bag I carry is not in the aisle. */
@@ -409,7 +506,17 @@ export function createPeople(cabin) {
     /** A mix-up move that the room called a mistake (the snapshot says "upset" but not who). */
     markUpset(target) { upsetTarget = target; if (lastSnap) api.apply(lastSnap); },
 
+    /** The flight clock (seconds), for passengers walking on. */
+    setClock(fn) { clock = fn; },
+
     update(dt, time) {
+      // boarding: move the ones walking on; when someone comes in or sits, everything is drawn again
+      if (lastSnap?.flight?.phase?.id === 'boarding' || board) {
+        const f = lastSnap?.flight ?? null;
+        figures = withBoarding(f, figuresOf(f));
+        if (sigOfBoard() !== boardSig) api.apply(lastSnap, lastOpts);
+        else drawFigures(lastOpts.hideSeat);
+      }
       const s = 1 + 0.35 * (0.5 + 0.5 * Math.sin(time * 6));
       for (const l of lights.values()) l.scale.setScalar(s);
     },

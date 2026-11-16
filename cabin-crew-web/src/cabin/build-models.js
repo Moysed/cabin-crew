@@ -1014,7 +1014,7 @@ export function buildModelCabin(lib) {
 
 /** Passengers: one instanced mesh per look, and single meshes for the ones you can reach. */
 function createPeopleDraw(lib, root) {
-  const CAP = { 'passenger-child-seated': 4, 'passenger-standing-a': 4, 'passenger-standing-b': 4 };
+  const CAP = { 'passenger-child-seated': 4, 'passenger-standing-a': 8, 'passenger-standing-b': 8 }; // (boarding: a queue in the aisle)
   const looks = [...PAX_LOOKS, 'passenger-child-seated', ...STAND_LOOKS];
   const ims = new Map(looks.map((id) => [id, lib.instanced(id, CAP[id] ?? 40)]));
   for (const im of ims.values()) { im.count = 0; im.visible = false; root.add(im); }
@@ -1025,7 +1025,7 @@ function createPeopleDraw(lib, root) {
     add(look, fig) {
       const im = ims.get(look), i = n.get(look) ?? 0;
       if (!im || i >= im.instanceMatrix.count) return;
-      im.setMatrixAt(i, matrixAt(fig.x, 0, fig.z, SEAT_YAW, 0, 1, m4));
+      im.setMatrixAt(i, matrixAt(fig.x, fig.y ?? 0, fig.z, fig.yaw ?? SEAT_YAW, 0, 1, m4)); // (a passenger walking on: their own way)
       n.set(look, i + 1);
     },
     end() { for (const [id, im] of ims) { im.count = n.get(id) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; } },
