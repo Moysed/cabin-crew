@@ -142,7 +142,14 @@ export default async function (page) {
     for (let i = 0; i < 30 && !bo.state?.flight?.world?.down?.['locker:blanket']; i++) await page.wait(100);
     const there = bo.state?.flight?.world?.down?.['locker:blanket'];
     check(there && Math.abs(there[3] - b1[2]) < 0.1, `set down again: Bo's room has it there: ${JSON.stringify(there)}`);
-    // Bo puts it back in the locker
+    // Bo puts it back in the locker, once it has come to rest on the tab (while it still settles the tab tells the
+    // room each new spot, and a spot told after Bo's word would lay it down again)
+    for (let i = 0, last = null, still = 0; i < 40 && still < 5; i++) {
+      const p = JSON.stringify(await json('game.downThings()["locker:blanket"]'));
+      still = p === last ? still + 1 : 0;
+      last = p;
+      await page.wait(100);
+    }
     check((await ask({ t: 'put', id: 'locker:blanket', at: null })).ok, 'Bo puts the blanket away');
     await waitFor('!game.downThings()["locker:blanket"]', 3000, 'back in the locker on the tab');
 

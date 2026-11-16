@@ -503,7 +503,7 @@
           0.335
         ]
       },
-      "v": "ca7f86e077"
+      "v": "75b652de37"
     },
     "lav-leaf": {
       "file": "glb/lav-leaf.glb",
@@ -888,12 +888,12 @@
       ],
       "bounds": {
         "min": [
-          -0.4,
+          -0.401,
           -0.01,
           -0.004
         ],
         "max": [
-          0.4,
+          0.401,
           0.4,
           0.804
         ]
@@ -937,7 +937,7 @@
           0.74
         ]
       },
-      "v": "69132cdd6c"
+      "v": "a9f53414cb"
     },
     "bin-door": {
       "file": "glb/bin-door.glb",
@@ -948,12 +948,12 @@
       ],
       "bounds": {
         "min": [
-          -0.39,
-          -0.36,
+          -0.392,
+          -0.361,
           -0.023
         ],
         "max": [
-          0.39,
+          0.392,
           0,
           0.045
         ]
@@ -967,7 +967,7 @@
           0.045
         ]
       },
-      "v": "194cac8ec7"
+      "v": "0b53eb5cff"
     },
     "call-light": {
       "file": "glb/call-light.glb",
@@ -1665,7 +1665,7 @@
           0
         ]
       },
-      "v": "c011b34047"
+      "v": "2315c0a9dc"
     },
     "jump-seat": {
       "file": "glb/jump-seat.glb",
@@ -1868,7 +1868,7 @@
         ]
       },
       "note": "slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf",
-      "v": "88a7be6255"
+      "v": "4c8b4947ed"
     },
     "status-tag-ok": {
       "file": "glb/status-tag-ok.glb",
@@ -3142,7 +3142,7 @@
           -90
         ]
       },
-      "v": "2e6c9d8f79"
+      "v": "3a92156618"
     },
     "smoke-hood": {
       "file": "glb/smoke-hood.glb",

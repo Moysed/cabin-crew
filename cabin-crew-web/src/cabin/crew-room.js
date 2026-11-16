@@ -62,7 +62,8 @@ export function createCrewRoom(cabin, lib, parent) {
   for (const s of [-1, 1]) add(0.06, R.door.height, 0.05, R.x1 - 0.02, R.door.height / 2, dz + s * (R.door.width / 2 + 0.025), '#b9b2a2');
 
   // ------------------------------------------------------------------ the jet bridge
-  const bx = (B.x0 + B.x1) / 2, bl = B.x1 - B.x0, bh = B.height, bw = B.z1 - B.z0;
+  // (it starts behind the crew room wall, not on its face: two faces in one plane flicker)
+  const BX0 = B.x0 + T, bx = (BX0 + B.x1) / 2, bl = B.x1 - BX0, bh = B.height, bw = B.z1 - B.z0;
   add(bl, 0.02, bw + 2 * T, bx, -0.01, dz, '#4f555d');
   add(bl, 0.006, 0.9, bx, 0.003, dz, '#3c424a');
   add(bl, 0.02, bw + 2 * T, bx, bh + 0.01, dz, '#dcd8cf');
@@ -77,8 +78,9 @@ export function createCrewRoom(cabin, lib, parent) {
   add(bl - 0.4, 0.02, 0.18, bx, bh - 0.005, dz, '#ffffff'); // the light strip
   // where it meets the aircraft: a rubber canopy, then the side of the aircraft in the airline's colours with the
   // door open, and the warm light of the cabin in it
-  for (const s of [-1, 1]) add(0.3, bh, 0.12, B.x1 - 0.15, bh / 2, s < 0 ? B.z0 - 0.06 : B.z1 + 0.06, '#2a2e36');
-  add(0.3, 0.12, bw + 0.24, B.x1 - 0.15, bh + 0.06, dz, '#2a2e36');
+  // (the canopy stands 1 cm proud of the bridge's walls and ceiling, not flush with them)
+  for (const s of [-1, 1]) add(0.3, bh, 0.13, B.x1 - 0.15, bh / 2, s < 0 ? B.z0 - 0.055 : B.z1 + 0.055, '#2a2e36');
+  add(0.3, 0.13, bw + 0.24, B.x1 - 0.15, bh + 0.055, dz, '#2a2e36');
   add(0.5, 0.012, bw, B.x1 - 0.25, 0.006, dz, '#f0b23a'); // the yellow edge at the aircraft
   const skin = B.x1 + 0.03, dw = 0.9, dh = 1.9;
   add(0.06, bh + 0.2, (bw - dw) / 2, skin, (bh + 0.2) / 2, B.z0 + (bw - dw) / 4, '#ece6d6');
@@ -86,8 +88,8 @@ export function createCrewRoom(cabin, lib, parent) {
   add(0.06, bh + 0.2 - dh, dw, skin, dh + (bh + 0.2 - dh) / 2, dz, '#ece6d6');
   add(0.07, 0.16, bw, skin - 0.005, 0.75, dz, NAVY); // the cheat line
   add(0.07, 0.04, bw, skin - 0.005, 0.64, dz, CORAL);
-  for (const s of [-1, 1]) add(0.1, dh, 0.06, skin - 0.02, dh / 2, dz + s * (dw / 2 + 0.03), '#b9b2a2'); // the door frame
-  add(0.1, 0.06, dw + 0.12, skin - 0.02, dh + 0.03, dz, '#b9b2a2');
+  for (const s of [-1, 1]) add(0.11, dh, 0.06, skin - 0.025, dh / 2, dz + s * (dw / 2 + 0.03), '#b9b2a2'); // the door frame (1 cm proud of the cheat line)
+  add(0.11, 0.06, dw + 0.12, skin - 0.025, dh + 0.03, dz, '#b9b2a2');
   const glowDoor = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false }));
   glowDoor.position.set(skin + 0.04, dh / 2, dz);
   glowDoor.rotation.y = -Math.PI / 2;
@@ -121,15 +123,16 @@ export function createCrewRoom(cabin, lib, parent) {
     else stubBoxes.push(colourBox(w, h, d, x, y, z, color));
   };
   const SX0 = B.x1 - 2.6, SX1 = B.x1 + 0.02, sx = (SX0 + SX1) / 2, sl = SX1 - SX0;
-  sadd(sl, 0.02, bw + 2 * T, sx, -0.01, dz, '#4f555d');
+  sadd(sl, 0.02, bw + 2 * T, sx, -0.012, dz, '#4f555d'); // (2 mm under the cabin floor where they overlap at the sill)
   sadd(sl, 0.006, 0.9, sx, 0.003, dz, '#3c424a');
-  sadd(sl, 0.02, bw + 2 * T, sx, bh + 0.01, dz, '#dcd8cf');
+  sadd(sl, 0.02, bw + 2 * T, sx, bh + 0.012, dz, '#dcd8cf');
+  sadd(0.3, 0.13, bw + 0.24, B.x1 - 0.15, bh + 0.055, dz, '#2a2e36');
   for (const s2 of [-1, 1]) {
     const z = s2 < 0 ? B.z0 - T / 2 : B.z1 + T / 2;
     sadd(sl, 0.95, T, sx, 0.475, z, '#d3cfc5');
     sadd(sl, 0.45, T, sx, bh - 0.225, z, '#d3cfc5');
     sadd(sl, bh - 1.4, 0.02, sx, 0.95 + (bh - 1.4) / 2, z, '#9fc8e6');
-    sadd(0.3, bh, 0.12, B.x1 - 0.15, bh / 2, s2 < 0 ? B.z0 - 0.06 : B.z1 + 0.06, '#2a2e36');
+    sadd(0.3, bh, 0.13, B.x1 - 0.15, bh / 2, s2 < 0 ? B.z0 - 0.055 : B.z1 + 0.055, '#2a2e36');
   }
   sadd(sl - 0.3, 0.02, 0.18, sx, bh - 0.005, dz, '#ffffff');
   sadd(0.5, 0.012, bw, B.x1 - 0.25, 0.006, dz, '#f0b23a');

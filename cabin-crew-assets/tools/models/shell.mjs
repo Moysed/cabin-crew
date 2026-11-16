@@ -60,7 +60,7 @@ const binParts = [
   box('bin top', [0.8, 0.04, 0.81], [0, 0.33, 0.4], C.panel, { rotation: [-7.1, 0, 0] }),
   ext('bin end', [[0, 0], [0.8, 0], [0.8, 0.4], [0, 0.3]], 0.02, [0.39, 0, 0], C.panel, { rotation: [0, -90, 0] }),
   ext('bin end (other side)', [[0, 0], [0.8, 0], [0.8, 0.4], [0, 0.3]], 0.02, [-0.39, 0, 0], C.panel, { rotation: [0, -90, 0] }),
-  box('bin front rail', [0.8, 0.05, 0.04], [0, 0.055, 0.78], C.trim),
+  box('bin front rail', [0.802, 0.052, 0.042], [0, 0.055, 0.781], C.trim), // (1 mm proud of the shelf: shared faces flicker)
   box('psu panel', [0.6, 0.03, 0.26], [0, 0.025, 0.52], C.pack),
   cyl('reading light ring', 0.042, 0.016, [0.12, 0.012, 0.5], C.mDark, { mirror: true }),
   cyl('reading light lens', 0.03, 0.016, [0.12, 0.004, 0.5], C.paper, { mirror: true }),
@@ -76,7 +76,7 @@ for (let k = 0; k <= 4; k++) doorProfile.push([bow(k / 4), -0.36 * (k / 4)]);
 for (let k = 4; k >= 0; k--) doorProfile.push([bow(k / 4) - 0.028, -0.36 * (k / 4)]);
 const doorParts = [
   ext('door', doorProfile, 0.78, [0, 0, 0], C.wall, { rotation: [0, -90, 0] }),
-  box('door lower lip', [0.78, 0.03, 0.045], [0, -0.345, 0.0], C.trim),
+  box('door lower lip', [0.784, 0.032, 0.047], [0, -0.345, 0.0], C.trim), // (1 mm proud of the door panel)
   box('latch', [0.2, 0.05, 0.03], [0, -0.3, 0.02], C.mDark),
   box('latch bar', [0.14, 0.02, 0.02], [0, -0.3, 0.035], C.alu),
 ];

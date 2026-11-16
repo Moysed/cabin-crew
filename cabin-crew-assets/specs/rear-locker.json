@@ -7,15 +7,15 @@
   "material": {"roughness":0.85,"metalness":0},
   "markers": [{"kind":"point","name":"blanket","position":[-0.08,0.025,0],"tags":["socket"]},{"kind":"point","name":"sickbag","position":[0.165,0.025,0],"tags":["socket"]}],
   "parts": [
-    {"name":"back","shape":"box","size":[0.5,0.6,0.02],"position":[0,0.3,-0.14],"color":"#b9b2a2"},
+    {"name":"back","shape":"box","size":[0.46,0.56,0.02],"position":[0,0.3,-0.14],"color":"#b9b2a2"},
     {"name":"side","shape":"box","size":[0.02,0.6,0.3],"position":[0.24,0.3,0],"color":"#dcd6c8","mirror":true},
-    {"name":"top","shape":"box","size":[0.5,0.02,0.3],"position":[0,0.59,0],"color":"#dcd6c8"},
-    {"name":"bottom","shape":"box","size":[0.5,0.025,0.3],"position":[0,0.0125,0],"color":"#dcd6c8"},
+    {"name":"top","shape":"box","size":[0.46,0.02,0.3],"position":[0,0.59,0],"color":"#dcd6c8"},
+    {"name":"bottom","shape":"box","size":[0.46,0.025,0.3],"position":[0,0.0125,0],"color":"#dcd6c8"},
     {"name":"shelf","shape":"box","size":[0.46,0.02,0.3],"position":[0,0.29,0],"color":"#dcd6c8"},
     {"name":"divider","shape":"box","size":[0.02,0.28,0.3],"position":[0.08,0.15,0],"color":"#dcd6c8"},
     {"name":"hole liner","shape":"box","size":[0.46,0.25,0.01],"position":[0,0.155,-0.128],"color":"#a8a192"},
     {"name":"locker door","shape":"box","size":[0.46,0.27,0.02],"position":[0,0.44,0.14],"color":"#e9e4d8"},
     {"name":"locker latch","shape":"box","size":[0.08,0.035,0.03],"position":[0,0.54,0.155],"color":"#3a3f47","colorVariance":0},
-    {"name":"front lip","shape":"box","size":[0.46,0.04,0.02],"position":[0,0.04,0.14],"color":"#b9b2a2"}
+    {"name":"front lip","shape":"box","size":[0.46,0.04,0.02],"position":[0,0.045,0.141],"color":"#b9b2a2"}
   ]
 }

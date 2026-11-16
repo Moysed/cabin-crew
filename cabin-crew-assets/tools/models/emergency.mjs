@@ -48,7 +48,7 @@ export const models = [
     parts: [
       lathe('horn', [[0, 0], [0.036, 0], [0.042, 0.05], [0.06, 0.12], [0.086, 0.18], [0.086, 0.19], [0, 0.19]], [0, 0.125, -0.02], white, { rotation: [90, 0, 0], segments: 10 }),
       cyl('horn mouth', 0.064, 0.012, [0, 0.125, 0.172], C.mDark, { rotation: [90, 0, 0], segments: 10 }),
-      cyl('horn rim', 0.088, 0.02, [0, 0.125, 0.16], C.navy, { rotation: [90, 0, 0], segments: 10, colorVariance: 0 }),
+      cyl('horn rim', 0.088, 0.02, [0, 0.125, 0.164], C.navy, { rotation: [90, 0, 0], segments: 10, colorVariance: 0 }), // (4 mm proud of the horn's end)
       cyl('body', 0.048, 0.13, [0, 0.125, -0.085], C.coral, { rotation: [90, 0, 0], segments: 10, colorVariance: 0 }),
       cyl('back cap', 0.052, 0.025, [0, 0.125, -0.155], C.mDark, { rotation: [90, 0, 0], segments: 10 }),
       box('grip', [0.036, 0.1, 0.046], [0, 0.05, -0.07], C.mDark, { rotation: [14, 0, 0] }),

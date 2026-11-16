@@ -13,7 +13,7 @@
     {"name":"bin top","shape":"box","size":[0.8,0.04,0.81],"position":[0,0.33,0.4],"color":"#dcd6c8","rotation":[-7.1,0,0]},
     {"name":"bin end","shape":"extrude","points":[[0,0],[0.8,0],[0.8,0.4],[0,0.3]],"depth":0.02,"position":[0.39,0,0],"color":"#dcd6c8","rotation":[0,-90,0],"colorVariance":0},
     {"name":"bin end (other side)","shape":"extrude","points":[[0,0],[0.8,0],[0.8,0.4],[0,0.3]],"depth":0.02,"position":[-0.39,0,0],"color":"#dcd6c8","rotation":[0,-90,0],"colorVariance":0},
-    {"name":"bin front rail","shape":"box","size":[0.8,0.05,0.04],"position":[0,0.055,0.78],"color":"#b9b2a2"},
+    {"name":"bin front rail","shape":"box","size":[0.802,0.052,0.042],"position":[0,0.055,0.781],"color":"#b9b2a2"},
     {"name":"psu panel","shape":"box","size":[0.6,0.03,0.26],"position":[0,0.025,0.52],"color":"#cfc9bb"},
     {"name":"reading light ring","shape":"cylinder","radius":0.042,"height":0.016,"segments":10,"position":[0.12,0.012,0.5],"color":"#3a3f47","mirror":true,"colorVariance":0},
     {"name":"reading light lens","shape":"cylinder","radius":0.03,"height":0.016,"segments":10,"position":[0.12,0.004,0.5],"color":"#f4f1e8","mirror":true,"colorVariance":0},

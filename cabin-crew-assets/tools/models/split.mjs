@@ -155,8 +155,9 @@ export const models = [
       { name: 'block', shape: 'box', size: [0.6, 2, 0.65], position: [-0.3, 1, 0], color: '#dcd6c8' },
       { name: 'room side', shape: 'box', size: [0.03, 2, 0.65], position: [0.585, 1, 0], color: '#dcd6c8' },
       { name: 'room back', shape: 'box', size: [0.57, 2, 0.03], position: [0.285, 1, -0.31], color: '#cfc8b6' },
-      { name: 'room ceiling', shape: 'box', size: [0.57, 0.05, 0.62], position: [0.285, 1.975, -0.015], color: '#e9e4d8' },
-      { name: 'room floor', shape: 'box', size: [0.57, 0.02, 0.62], position: [0.285, 0.01, -0.015], color: '#8a8f96' },
+      // (ceiling and floor stop at the room back's inner face: flush with its outer face they flickered)
+      { name: 'room ceiling', shape: 'box', size: [0.57, 0.05, 0.59], position: [0.285, 1.975, 0], color: '#e9e4d8' },
+      { name: 'room floor', shape: 'box', size: [0.57, 0.02, 0.59], position: [0.285, 0.01, 0], color: '#8a8f96' },
       { name: 'toilet base', shape: 'box', size: [0.28, 0.38, 0.3], position: [0.3, 0.19, -0.14], color: '#eeeeea' },
       { name: 'toilet seat', shape: 'box', size: [0.34, 0.04, 0.36], position: [0.3, 0.4, -0.12], color: '#f6f6f2' },
       { name: 'basin', shape: 'box', size: [0.2, 0.08, 0.16], position: [0.47, 0.85, -0.2], color: '#c8ccd2' },

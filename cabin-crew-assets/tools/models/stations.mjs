@@ -147,16 +147,17 @@ const lavatory = [
 
 // ---- rear locker: wall cabinet, back at z = -0.15
 const rearLocker = [
-  box('back', [0.5, 0.6, 0.02], [0, 0.3, -0.14], C.trim),
+  // (back, top, bottom and lip sit between the sides, not flush with their outer faces: flush faces flicker)
+  box('back', [0.46, 0.56, 0.02], [0, 0.3, -0.14], C.trim),
   box('side', [0.02, 0.6, 0.3], [0.24, 0.3, 0], C.panel, { mirror: true }),
-  box('top', [0.5, 0.02, 0.3], [0, 0.59, 0], C.panel),
-  box('bottom', [0.5, 0.025, 0.3], [0, 0.0125, 0], C.panel),
+  box('top', [0.46, 0.02, 0.3], [0, 0.59, 0], C.panel),
+  box('bottom', [0.46, 0.025, 0.3], [0, 0.0125, 0], C.panel),
   box('shelf', [0.46, 0.02, 0.3], [0, 0.29, 0], C.panel),
   box('divider', [0.02, 0.28, 0.3], [0.08, 0.15, 0], C.panel),
   box('hole liner', [0.46, 0.25, 0.01], [0, 0.155, -0.128], '#a8a192'),
   box('locker door', [0.46, 0.27, 0.02], [0, 0.44, 0.14], C.wall),
   box('locker latch', [0.08, 0.035, 0.03], [0, 0.54, 0.155], C.mDark),
-  box('front lip', [0.46, 0.04, 0.02], [0, 0.04, 0.14], C.trim),
+  box('front lip', [0.46, 0.04, 0.02], [0, 0.045, 0.141], C.trim),
 ];
 
 // ---- jump seat: origin floor centre, wall plate back at z = -0.21
@@ -204,9 +205,10 @@ const RW = 0.52;
 const SH = [0.3, 0.86, 1.22];
 const SLOTS = [[-0.12, SH[0]], [0.12, SH[0]], [0, SH[1]], [0, SH[2]]];
 const rack = [
-  box('back plate', [RW, 1.7, 0.02], [0, 0.85, -0.1], C.panel),
+  // (back plate and plinth fit between the uprights: flush with their outer faces they flickered)
+  box('back plate', [RW - 0.06, 1.7, 0.02], [0, 0.85, -0.1], C.panel),
   box('upright', [0.03, 1.7, 0.22], [RW / 2 - 0.015, 0.85, 0], C.trim, { mirror: true }),
-  box('plinth', [RW, 0.08, 0.22], [0, 0.04, 0], C.mMid),
+  box('plinth', [RW - 0.06, 0.08, 0.22], [0, 0.04, 0], C.mMid),
   box('header bar', [RW + 0.02, 0.12, 0.23], [0, 1.64, 0.005], C.navy),
   box('header stripe', [RW + 0.022, 0.02, 0.232], [0, 1.57, 0.005], C.coral, { colorVariance: 0 }),
   ...SH.flatMap((y, i) => [

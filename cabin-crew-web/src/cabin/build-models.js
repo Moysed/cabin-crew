@@ -66,14 +66,19 @@ export function buildModelCabin(lib) {
 
   // ------------------------------------------------------------------ the shell: floor, ceiling, wall modules, fillers
   statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, (F + R) / 2, '#4d5669')); // cabin carpet (navy grey)
-  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, (F + R) / 2, '#5a6378')); // the aisle runner
+  { // the aisle runner: between the door areas only (under their hard floor it fought it for the top)
+    const r0 = rowZ(1) - 0.62, r1 = rowZ(ROWS) + 0.62;
+    statShell.addGeometry(colourBox(0.62, 0.006, r1 - r0, 0, 0.003, (r0 + r1) / 2, '#5a6378'));
+  }
   for (const [z0, z1] of [[F, rowZ(1) - 0.62], [rowZ(ROWS) + 0.62, R]]) // door areas: hard floor, not carpet
     statShell.addGeometry(colourBox(W * 2, 0.008, z1 - z0, 0, 0.004, (z0 + z1) / 2, '#9a9c9f'));
   statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, H + 0.01, (F + R) / 2, '#f6f3ec'));
   for (const end of [-1, 1]) statShell.addGeometry(colourBox(W * 2 + 0.12, H, 0.06, 0, H / 2, (end < 0 ? F : R) + end * 0.03, '#e9e4d8'));
   const rows0 = rowZ(1) - 0.4, rows1 = rowZ(ROWS) + 0.4; // the wall modules cover the seat rows
   // the arched ceiling is part of each wall module; where it ends the door areas' flat ceiling takes over
-  for (const z of [rows0, rows1]) statShell.add('ceiling-end', matrixAt(0, 0, z));
+  // (the panel is 3 cm deep, centred on its origin. It stands just outside the rows, 4 mm clear of the arched
+  // ceiling's ends and of the lav blocks' backs: a panel cutting into the ceiling or flush with a face flickers)
+  for (const [z, s] of [[rows0, -1], [rows1, 1]]) statShell.add('ceiling-end', matrixAt(0, 0, z + s * 0.019));
   for (const side of [-1, 1]) {
     const x = side * (W + 0.03);
     const seg = (z0, z1, y0 = 0, y1 = H) => statShell.addGeometry(colourBox(0.06, y1 - y0, z1 - z0, x, (y0 + y1) / 2, (z0 + z1) / 2, '#e9e4d8'));

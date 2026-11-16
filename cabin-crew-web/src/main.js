@@ -538,6 +538,11 @@ renderer.setAnimationLoop((now) => {
 
 // ------------------------------------------------------------------ debug handle for tests
 window.game = {
+  /** Surfaces that z-fight (same plane, overlapping): see src/debug/zfight.js. */
+  zfight: async (o) => (await import('./debug/zfight.js')).findZFighting(scene, o),
+  facesAt: async (p, o) => (await import('./debug/zfight.js')).facesAt(scene, p, o),
+  /** Pixels that flicker as the camera moves a hair (z-fighting as seen): see src/debug/flicker.js. */
+  flicker: async (o) => (await import('./debug/flicker.js')).findFlicker(renderer, scene, camera, o),
   client,
   /** The other players the SDK is drawing (online only). */
   others: () => (players ? [...players.remotes.values()].map((r) => ({ id: r.id, name: r.name, seen: r.seen, shown: r.avatar.root.visible })) : null),
