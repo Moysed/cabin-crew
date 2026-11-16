@@ -83,24 +83,24 @@ export default async function (page) {
   check(Math.abs((await json('game.galleyLav()')).latch) > 1.4, 'locked: it stays turned');
 
   const lavH = await json('(() => { const it = game.three.cabin.getObjectByName ? null : null; return game.itemNow("lav"); })()');
-  const lav = [lavH[0], 1.0, lavH[2] - 0.06]; // the handle, a metre up on the door's fold
-  await ev(`game.teleport(${lav[0] - 0.2}, ${lav[2] - 0.9}, Math.PI); game.look(Math.PI, -0.15)`);
+  const lav = [lavH[0], 1.0, lavH[2] + 0.06]; // the handle, a metre up on the door's fold
+  await ev(`game.teleport(${lav[0] - 0.2}, ${lav[2] + 0.9}, 0); game.look(0, -0.15)`); // lav D: behind row 8 on the left, its door faces aft
   await page.wait(200);
   await take(lav);
   check((await json('game.hands()')).right === 'lav', 'the hand takes the lavatory door handle');
-  await hand({ pos: [lav[0], lav[1], lav[2] + 0.1], grip: true }); // pushed in a little (the lavatory is at the rear: in is +Z)
+  await hand({ pos: [lav[0], lav[1], lav[2] - 0.1], grip: true }); // pushed in a little (the door faces aft: in is -Z)
   await page.wait(150);
   let gl = await json('game.galleyLav()');
   check(gl.lav > 0.08 && !(await ev('game.state.flight.world.secure.lav')), `pushed a little: it folds a little: ${gl.lav}`);
   await hide();
   await page.shot('galley-3-lav-folding');
-  await hand({ pos: [lav[0], lav[1], lav[2] + 0.22], grip: true });
+  await hand({ pos: [lav[0], lav[1], lav[2] - 0.22], grip: true });
   await page.waitFor('game.state.flight.world.secure.lav', 2000);
-  await ev('game.teleport(-0.8, 3.35, Math.PI + 0.45); game.look(Math.PI + 0.45, -0.2)'); // from the open side: into the lavatory
+  await ev(`game.teleport(${lav[0] + 0.5}, ${lav[2] + 0.75}, -0.45); game.look(-0.45, -0.2)`); // from the open side: into the lavatory
   await page.wait(150);
   await hide();
   await page.shot('galley-4-lav-open');
-  await hand({ pos: [lav[0], lav[1], lav[2] + 0.22], grip: false });
+  await hand({ pos: [lav[0], lav[1], lav[2] - 0.22], grip: false });
   await page.wait(700);
   gl = await json('game.galleyLav()');
   check(gl.lav === 0, `let go: the door folds shut: ${gl.lav}`);

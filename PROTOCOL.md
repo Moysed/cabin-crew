@@ -138,7 +138,7 @@ The cabin frame: metres, +Y up, aisle along Z, the nose at −Z, origin on the f
 |---|---|---|
 | Front door area | −5.0 to −3.4 | Doors L1 (x −1.8) and R1 (x +1.8) at z −4.2, front galley, Purser panel |
 | Seat rows 1 to 8 | −3.2 to 3.2 | Row r is centred at z = −2.8 + (r−1) × 0.8. Seats A B C at x −1.55 −1.05 −0.55, D E F at x 0.55 1.05 1.55. Aisle 0.5 m wide. |
-| Rear door area | 3.4 to 5.0 | Doors L2 and R2 at z 4.2, rear galley, lavatory |
+| Rear area | 3.2 to 5.6 | As on a classic A320 [verify]: lavatory D (x −1.95 to −0.75, the one the crew checks) and lavatory E (mirror image, x 0.75 to 1.95) from z 3.2 to 3.85, doors facing aft, rear locker on lav D's aisle side; doors L2 and R2 at z 4.55; the aft galley across the rear bulkhead (z 5.04 to 5.6) between the two jump seats |
 | Jet bridge (own scene) | x −7.7 to −2.0, z −5.0 to −3.4 | A glass tube from the crew room to door L1, 2.3 m high. Walking into the aircraft door at its end (x > −2.6) fades the screen to black and puts you at your station in the cabin, once the Purser has said go |
 | Crew room (own scene) | x −12.9 to −7.7, z −6.8 to −1.6 | The gate crew room, 2.6 m high: briefing screen on the far wall (x −12.9), the high table at x −10.3, lockers, clock. Crew stand at the table: L1/R1 at x −10.95, L2/R2 at x −9.65, z −4.2 ± 0.75, facing the screen |
 

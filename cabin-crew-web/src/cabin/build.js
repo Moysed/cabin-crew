@@ -84,16 +84,17 @@ export function buildCabin() {
     for (let z = 0.2; z < R - F; z += 0.5) { ctx.fillRect(px(W - 0.33), px(z), 4, px(0.12)); ctx.fillRect(px(W + 0.31), px(z), 4, px(0.12)); }
   });
   floor.mesh.rotation.x = -Math.PI / 2;
+  floor.mesh.position.z = (F + R) / 2;
   shell.push(floor.mesh);
   root.add(floor.mesh);
 
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, R - F), mat(PALETTE.ceiling, { emissive: '#8a867e' }));
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.y = H;
+  ceiling.position.set(0, H, (F + R) / 2);
   shell.push(ceiling);
   root.add(ceiling);
 
-  // side walls: solid segments around the door openings (doors are 0.9 m wide, 1.9 m tall, centred at z +-4.2)
+  // side walls: solid segments around the door openings (doors are 0.9 m wide, 1.9 m tall, centred at z -4.2 and +4.55)
   const wallMat = mat(PALETTE.wall);
   const seg = (side, z0, z1, y0 = 0, y1 = H) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, y1 - y0, z1 - z0), wallMat);

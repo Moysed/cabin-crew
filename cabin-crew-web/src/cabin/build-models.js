@@ -7,7 +7,7 @@
 import { buildRowLabels } from './row-labels.js';
 import * as THREE from 'three';
 import {
-  CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
+  CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, LAV2, AFT_GALLEY, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
   EXIT_HATCH, EXIT_ROW, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, SOCKET, place, wallYaw, seatAt, sitAt,
   BIN_OPEN, faultAt,
 } from './layout.js';
@@ -63,11 +63,11 @@ export function buildModelCabin(lib) {
   const own = (id, o, yaw = 0, opts = {}) => lib.put(lib.mesh(id, { own: true, centred: true, ...opts }), o, yaw);
 
   // ------------------------------------------------------------------ the shell: floor, ceiling, wall modules, fillers
-  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, 0, '#4d5669')); // cabin carpet (navy grey)
-  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, 0, '#5a6378')); // the aisle runner
+  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, (F + R) / 2, '#4d5669')); // cabin carpet (navy grey)
+  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, (F + R) / 2, '#5a6378')); // the aisle runner
   for (const [z0, z1] of [[F, rowZ(1) - 0.62], [rowZ(ROWS) + 0.62, R]]) // door areas: hard floor, not carpet
     statShell.addGeometry(colourBox(W * 2, 0.008, z1 - z0, 0, 0.004, (z0 + z1) / 2, '#9a9c9f'));
-  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, H + 0.01, 0, '#f6f3ec'));
+  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, H + 0.01, (F + R) / 2, '#f6f3ec'));
   for (const end of [-1, 1]) statShell.addGeometry(colourBox(W * 2 + 0.12, H, 0.06, 0, H / 2, (end < 0 ? F : R) + end * 0.03, '#e9e4d8'));
   const rows0 = rowZ(1) - 0.4, rows1 = rowZ(ROWS) + 0.4; // the wall modules cover the seat rows
   // the arched ceiling is part of each wall module; where it ends the door areas' flat ceiling takes over
@@ -307,6 +307,17 @@ export function buildModelCabin(lib) {
     },
   };
   lavDoor.set(0);
+  // lav E, the mirror image of lav D across the aisle: shell and shut door merged with the still models
+  const l2 = LAV2.model, lav2M = matrixAt(l2.x, 0, l2.z, l2.yaw).multiply(new THREE.Matrix4().makeScale(l2.mirror ? -1 : 1, 1, 1));
+  stat.add('lavatory-shell', lav2M);
+  stat.add('lav-leaf', lav2M.clone().multiply(T([HINGE_X, 0, FACE])));
+  stat.add('lav-leaf', lav2M.clone().multiply(T([HINGE_X + LEAF, 0, FACE])));
+  const lav2Sign = stat.add('lav-door-centre', lav2M.clone().multiply(T([HINGE_X + LEAF, 0, FACE])))['lav-sign'];
+  lav2Sign?.material.color.set(PALETTE.green);
+  // the aft galley across the rear bulkhead
+  const ag = AFT_GALLEY.model;
+  stat.add('galley', matrixAt(ag.x, 0, ag.z, ag.yaw));
+  stat.add('galley-upper', matrixAt(ag.x, GALLEY.upper.y, CABIN.rear, ag.yaw));
   const lavSign = lavMid.userData.named['lav-sign'] ?? null;
   const lavHandle = lavMid;
   interactable('lav', 'lav', null, lavMid);
@@ -415,7 +426,7 @@ export function buildModelCabin(lib) {
 
   // ------------------------------------------------------------------ EXIT signs over the aisle: between each door pair
   // and at the overwing exits (lit; on in every phase). The doors keep their own green arrow boards.
-  for (const z of [-4.05, 4.05]) stat.add('exit-sign', matrixAt(0, H, z));
+  for (const z of [-4.05, STATION.L2.door.z]) stat.add('exit-sign', matrixAt(0, H, z));
   stat.add('exit-sign', matrixAt(0, 2.28, EXIT_HATCH.z - 0.3));
 
   // ------------------------------------------------------------------ the static models, merged

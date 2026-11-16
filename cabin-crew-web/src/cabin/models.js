@@ -98,7 +98,7 @@ function flipWinding(g) {
  * Returns the model library (see createLib).
  */
 export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
-  const res = await fetch(`${base}manifest.json`);
+  const res = await fetch(`${base}manifest.json`, { cache: 'no-cache' }); // (always the newest: it names each GLB's version)
   if (!res.ok) throw new Error(`manifest.json: HTTP ${res.status}`);
   const manifest = await res.json();
   const loader = new GLTFLoader();
@@ -106,7 +106,7 @@ export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
   await Promise.all(ids.map(async (id) => {
     const m = manifest.models[id];
     if (!m) throw new Error(`${id} is not in the manifest`);
-    const gltf = await loader.loadAsync(base + m.file);
+    const gltf = await loader.loadAsync(base + m.file + (m.v ? `?v=${m.v}` : ''));
     const b = bake(gltf.scene);
     // a passenger: the shader breathes, blinks and turns their head (pax-life.js)
     if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: PAX_POSE[id].kind });

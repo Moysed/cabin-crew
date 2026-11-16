@@ -115,7 +115,7 @@ export default async function (page) {
     const steps = [
       ['front', 'left', [-0.45, -0.1, 0.05], [-1.8, 1.0, -4.2]], // behind me, over my shoulder
       ['wings', 'right', [0.45, -0.1, -0.2], [1.95, 1.12, 0.4]],
-      ['rear', 'right', [0.3, -0.1, -0.45], [1.8, 1.0, 4.2]],
+      ['rear', 'right', [0.3, -0.1, -0.45], [1.8, 1.0, 4.55]],
       ['floor', 'left', [-0.2, -0.5, -0.35], [0, 0, headZ + 2.5]],
     ];
     for (const [g, side, off, at] of steps) {

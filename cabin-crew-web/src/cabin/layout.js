@@ -6,7 +6,7 @@
 export const CABIN = {
   halfWidth: 1.95, // inner face of the side walls
   front: -5.0, // inner face of the forward bulkhead
-  rear: 5.0, // inner face of the aft bulkhead
+  rear: 5.6, // inner face of the aft bulkhead (the aft end as on a classic A320: lavatories, then doors 2, then the aft galley)
   height: 2.3,
   eye: 1.6,
 };
@@ -58,13 +58,17 @@ export function place(o, yaw, p) {
 export const wallYaw = (side) => -side * Math.PI / 2;
 
 export const STATIONS = ['L1', 'R1', 'L2', 'R2'];
+// The aft end, after a classic A320 [verify]: behind the last row a lavatory on each side of the aisle (doors facing aft),
+// then doors L2 and R2, then the aft galley across the rear bulkhead with a jump seat each side of it.
+const LAV_Z0 = 3.2, LAV_FACE = LAV_Z0 + 0.65; // lavatory blocks: from the end of the seat rows to their door face
+const DOOR2_Z = 4.55;
 const SIDE = { L: -1, R: 1 }; // -1 = left (-X)
 
 /** One door station: the door itself, its parts and the crew things around it. */
 function station(id) {
   const side = SIDE[id[0]];
   const end = id[1] === '1' ? -1 : 1; // -1 = front, +1 = rear
-  const z = 4.2 * end;
+  const z = end < 0 ? -4.2 : DOOR2_Z;
   const wallZ = end < 0 ? CABIN.front : CABIN.rear;
   // the door: door-frame in the side wall (cabin side toward the aisle), door-leaf on the frame's hinge socket.
   // Both sides use the same model turned to face the aisle, so the L leaf hinges on its aft edge and the R leaf on its
@@ -78,7 +82,8 @@ function station(id) {
   const js = { x: side * 1.3, y: 0, z: wallZ - end * 0.21, yaw: byaw }; // jump-seat: origin floor centre, back plate (z -0.21) on the bulkhead
   const cardAt = { x: side * 1.62, y: 1.0, z: wallZ - end * 0.013, yaw: byaw }; // review-card: origin bottom centre
   const cradle = { x: side * 0.85, y: 1.095, z: wallZ - end * 0.03, yaw: byaw }; // handset-cradle: back on the bulkhead
-  const rack = { x: side * (CABIN.halfWidth - 0.111), y: 0, z: end * 3.32, yaw }; // equipment-rack: back on the side wall
+  // equipment-rack: at the front its back is on the side wall; at the rear on the aft face of the lavatory, beside its door
+  const rack = end < 0 ? { x: side * (CABIN.halfWidth - 0.111), y: 0, z: -3.32, yaw } : { x: side * 1.66, y: 0, z: LAV_FACE + 0.111, yaw: 0 };
   return {
     id, side, end,
     door: { x: side * 1.8, z, width: 0.9, height: 1.9, frame, leaf }, // the door panel sits in the side wall
@@ -92,7 +97,7 @@ function station(id) {
     board: { x: side * 1.15, y: 1.78, z: wallZ - end * 0.03 }, // the 3D HUD board (MR)
     // on the side wall between the door frame and row 1 / row 8; shelves: the shelf top under each kit item, in rack order
     rack: { ...rack, width: 0.52, shelves: SOCKET.rack.slots.map(([, y]) => y) },
-    stand: { x: side * 0.8, z: end * 3.95, yaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 }, // where the crew member stands, facing their door
+    stand: { x: side * 0.8, z: z - end * 0.25, yaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 }, // where the crew member stands, facing their door
   };
 }
 export const STATION = Object.fromEntries(STATIONS.map((s) => [s, station(s)]));
@@ -123,9 +128,15 @@ export const GALLEY = {
   tag: { x: -0.35, y: 1.03, z: -4.425 }, // a spare bag tag hanging from the worktop edge (its loop: the hang point)
   water: { ...gal(SOCKET.galley.water), y: 1.045 + 0.111, base: 1.045 }, ice: { ...gal(SOCKET.galley.ice), y: 1.04 + 0.12, base: 1.04 },
 };
-// The lavatory block against the rear bulkhead, its door toward the nose (the model turned round)
-const LAV_AT = { x: 0, y: 0, z: CABIN.rear - 0.33, yaw: Math.PI };
-export const LAV = { x0: -0.62, x1: 0.62, z0: 4.35, z1: CABIN.rear, height: 2.1, model: LAV_AT, handle: place(LAV_AT, Math.PI, SOCKET.lavatory.handle) };
+// The two aft lavatories, outboard behind the last row, doors facing aft toward doors 2. The left one (lav D) is the one
+// the crew checks (its door folds in); the right one (lav E) is its mirror image and stays shut.
+const LAV_AT = { x: -1.35, y: 0, z: LAV_Z0 + 0.325, yaw: 0 };
+export const LAV = { x0: -1.95, x1: -0.75, z0: LAV_Z0, z1: LAV_FACE, height: 2.1, model: LAV_AT, handle: place(LAV_AT, 0, SOCKET.lavatory.handle) };
+export const LAV2 = { x0: 0.75, x1: 1.95, z0: LAV_Z0, z1: LAV_FACE, height: 2.1, model: { x: 1.35, y: 0, z: LAV_Z0 + 0.325, yaw: 0, mirror: true } };
+// The aft galley: the galley model across the rear bulkhead between the jump seats (still: nothing in it is used yet)
+export const AFT_GALLEY = { x0: -0.565, x1: 0.565, z0: CABIN.rear - 0.56, z1: CABIN.rear, model: { x: 0, y: 0, z: CABIN.rear - 0.275, yaw: Math.PI } };
+/** The solid blocks a body or the cart cannot pass through. */
+export const BLOCKS = [GALLEY, LAV, LAV2, AFT_GALLEY];
 // Overhead bins over each seat block, |x| from inner to the wall: the bin-module on its wall-module socket
 export const BINS = { y0: 1.65, y1: 2.05, inner: 1.21 };
 
@@ -279,10 +290,10 @@ export function clampCart(p) {
   const hx = CART.w / 2, hz = CART.l / 2;
   p.x = Math.max(-CABIN.halfWidth + hx + 0.05, Math.min(CABIN.halfWidth - hx - 0.05, p.x));
   p.z = Math.max(CABIN.front + hz + 0.02, Math.min(CABIN.rear - hz - 0.02, p.z));
-  for (const b of [GALLEY, LAV]) {
+  for (const b of BLOCKS) {
     if (p.x + hx <= b.x0 || p.x - hx >= b.x1) continue;
     if (b === GALLEY && p.z - hz < b.z1) p.z = b.z1 + hz;
-    if (b === LAV && p.z + hz > b.z0) p.z = b.z0 - hz;
+    else if (b !== GALLEY && p.z + hz > b.z0 && p.z - hz < b.z1) p.z = b.z0 - hz;
   }
   // the seat rows: among them it stays in the aisle; outside the aisle it stops against the first (or last) row.
   // (pushed out the shorter way: a cart in the aisle pushed sideways stays in the aisle)
@@ -296,12 +307,11 @@ export function clampCart(p) {
 }
 
 // The rear galley locker: blankets and sick bags (call bells)
-// The rear-locker hangs on the lavatory's left side wall, its pigeonholes toward the L2 door (x y z: its middle; the
-// bulkhead between the lavatory and the L2 jump seat is too narrow for it)
-const LOCKER_AT = { x: -0.62 - 0.15, y: 0.45, z: 4.62, yaw: -Math.PI / 2 };
+// The rear-locker hangs on lav D's side wall that faces the aisle, its pigeonholes toward the aisle (x y z: its middle)
+const LOCKER_AT = { x: -0.75 + 0.15, y: 0.45, z: 3.52, yaw: Math.PI / 2 };
 const lockerAt = (k, h) => { const p = place(LOCKER_AT, LOCKER_AT.yaw, SOCKET.locker[k]); return { ...p, y: p.y + h / 2, base: p.y }; };
 export const LOCKER = {
-  x: -0.78, y: 0.75, z: 4.62, w: 0.32, h: 0.6, d: 0.5, model: LOCKER_AT,
+  x: -0.6, y: 0.75, z: 3.52, w: 0.32, h: 0.6, d: 0.5, model: LOCKER_AT,
   blanket: lockerAt('blanket', 0.078), sickbag: lockerAt('sickbag', 0.191),
 };
 

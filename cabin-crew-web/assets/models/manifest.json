@@ -1,1355 +1,3429 @@
 {
- "models": {
-  "seat-base": {
-   "file": "glb/seat-base.glb",
-   "size": [0.52, 0.59, 0.48],
-   "bounds": {
-    "min": [-0.262, 0, -0.23],
-    "max": [0.262, 0.587, 0.255]
-   },
-   "tris": 176,
-   "origin": "floor centre; front faces +Z",
-   "sockets": {
-    "back": [0, 0.4, -0.19],
-    "sit": [0, 0.43, 0],
-    "belt": [0, 0.453, 0.1]
-   }
-  },
-  "seat-back": {
-   "file": "glb/seat-back.glb",
-   "size": [0.42, 0.71, 0.21],
-   "bounds": {
-    "min": [-0.21, 0, -0.159],
-    "max": [0.21, 0.709, 0.05]
-   },
-   "tris": 144,
-   "origin": "recline hinge (seat-base socket back); rotate about local X to recline",
-   "sockets": {
-    "tray": [0, 0.297, -0.113]
-   }
-  },
-  "seat-tray": {
-   "file": "glb/seat-tray.glb",
-   "size": [0.34, 0.25, 0.06],
-   "bounds": {
-    "min": [-0.17, -0.002, -0.046],
-    "max": [0.17, 0.247, 0.011]
-   },
-   "tris": 24,
-   "origin": "lower edge centre = hinge (seat-back socket tray); rotate about local X to lower it",
-   "sockets": {}
-  },
-  "door-frame": {
-   "file": "glb/door-frame.glb",
-   "size": [1.24, 2.23, 0.2],
-   "bounds": {
-    "min": [-0.62, 0, -0.08],
-    "max": [0.62, 2.235, 0.12]
-   },
-   "tris": 84,
-   "origin": "floor centre; cabin side faces +Z",
-   "sockets": {
-    "leaf": [-0.53, 0, 0],
-    "sign": [0, 2.16, 0.045]
-   }
-  },
-  "door-leaf": {
-   "file": "glb/door-leaf.glb",
-   "size": [1.06, 1.93, 0.28],
-   "bounds": {
-    "min": [0, 0.038, -0.052],
-    "max": [1.06, 1.97, 0.233]
-   },
-   "tris": 416,
-   "origin": "floor on the hinge edge (door-frame socket leaf); swing about local Y",
-   "sockets": {
-    "lamp": [0.53, 1.24, 0.11],
-    "lever": [0.86, 0.56, 0.1],
-    "handle": [0.53, 1, 0.15],
-    "window": [0.53, 1.5, 0.08]
-   },
-   "recolour": {
-    "status-lamp": "the red status lamp (material name status-lamp)"
-   }
-  },
-  "door-lever": {
-   "file": "glb/door-lever.glb",
-   "size": [0.07, 0.21, 0.07],
-   "bounds": {
-    "min": [-0.035, -0.195, 0],
-    "max": [0.035, 0.015, 0.07]
-   },
-   "tris": 44,
-   "origin": "pivot (door-leaf socket lever); rotate about local Z, 180 deg = armed (up, red side)",
-   "sockets": {
-    "knob": [0, -0.16, 0.07]
-   }
-  },
-  "door-handle": {
-   "file": "glb/door-handle.glb",
-   "size": [0.56, 0.08, 0.08],
-   "bounds": {
-    "min": [-0.28, -0.038, -0.038],
-    "max": [0.28, 0.038, 0.038]
-   },
-   "tris": 64,
-   "origin": "bar centre (door-leaf socket handle)",
-   "sockets": {
-    "grab": [0, 0, 0]
-   }
-  },
-  "cart-body": {
-   "file": "glb/cart-body.glb",
-   "size": [0.32, 1.03, 0.84],
-   "bounds": {
-    "min": [-0.161, 0, -0.416],
-    "max": [0.161, 1.035, 0.422]
-   },
-   "tris": 504,
-   "origin": "floor centre; brake end faces +Z",
-   "sockets": {
-    "water": [0, 0.925, 0.2],
-    "juice": [0, 0.925, 0],
-    "coffee": [0, 0.925, -0.2],
-    "brake": [-0.07, 0.07, 0.385],
-    "release": [0.07, 0.07, 0.385],
-    "cups": [-0.09, 1.035, 0.02],
-    "push": [0, 0.99, 0.4],
-    "pushBack": [0, 0.99, -0.4]
-   }
-  },
-  "water-bottle": {
-   "file": "glb/water-bottle.glb",
-   "size": [0.08, 0.22, 0.08],
-   "bounds": {
-    "min": [-0.038, 0, -0.038],
-    "max": [0.038, 0.222, 0.038]
-   },
-   "tris": 128,
-   "origin": "base centre",
-   "sockets": {
-    "pour": [0, 0.222, 0]
-   },
-   "grip": {
-    "position": [0, 0.1, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "juice-carton": {
-   "file": "glb/juice-carton.glb",
-   "size": [0.08, 0.21, 0.08],
-   "bounds": {
-    "min": [-0.039, 0, -0.038],
-    "max": [0.039, 0.21, 0.038]
-   },
-   "tris": 36,
-   "origin": "base centre",
-   "sockets": {
-    "pour": [0, 0.21, 0]
-   },
-   "grip": {
-    "position": [0, 0.09, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "coffee-pot": {
-   "file": "glb/coffee-pot.glb",
-   "size": [0.17, 0.19, 0.11],
-   "bounds": {
-    "min": [-0.055, 0, -0.055],
-    "max": [0.112, 0.185, 0.055]
-   },
-   "tris": 192,
-   "origin": "base centre; handle on +X",
-   "sockets": {
-    "pour": [-0.05, 0.17, 0]
-   },
-   "grip": {
-    "position": [0.1, 0.085, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "cup": {
-   "file": "glb/cup.glb",
-   "size": [0.07, 0.09, 0.07],
-   "bounds": {
-    "min": [-0.034, 0, -0.036],
-    "max": [0.034, 0.09, 0.036]
-   },
-   "tris": 140,
-   "origin": "base centre",
-   "sockets": {
-    "fill": [0, 0.07, 0]
-   },
-   "grip": {
-    "position": [0, 0.045, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "lavatory-shell": {
-   "file": "glb/lavatory-shell.glb",
-   "size": [1.23, 2.1, 0.7],
-   "bounds": {
-    "min": [-0.61, 0, -0.33],
-    "max": [0.62, 2.1, 0.37]
-   },
-   "tris": 216,
-   "origin": "bottom centre (as lavatory); door faces +Z",
-   "sockets": {
-    "hinge": [0.023, 0, 0.335],
-    "fold": [0.3, 0, 0.335]
-   }
-  },
-  "lav-leaf": {
-   "file": "glb/lav-leaf.glb",
-   "size": [0.28, 1.88, 0.03],
-   "bounds": {
-    "min": [0, 0.05, -0.015],
-    "max": [0.275, 1.93, 0.015]
-   },
-   "tris": 12,
-   "origin": "its hinge edge at the floor; it reaches +X; face +Z",
-   "sockets": {}
-  },
-  "lav-door-centre": {
-   "file": "glb/lav-door-centre.glb",
-   "size": [0.15, 1.84, 0.07],
-   "bounds": {
-    "min": [-0.077, 0.07, 0.004],
-    "max": [0.077, 1.91, 0.078]
-   },
-   "tris": 260,
-   "origin": "the fold line at the floor, on the door plane; face +Z",
-   "sockets": {
-    "handle": [0, 1, 0.065]
-   }
-  },
-  "extinguisher-body": {
-   "file": "glb/extinguisher-body.glb",
-   "size": [0.11, 0.43, 0.2],
-   "bounds": {
-    "min": [-0.057, 0, -0.105],
-    "max": [0.057, 0.429, 0.095]
-   },
-   "tris": 296,
-   "origin": "base centre; nozzle points +Z",
-   "sockets": {
-    "nozzle": [0, 0.35, 0.095],
-    "pin": [0.03, 0.392, 0.01]
-   },
-   "grip": {
-    "position": [0, 0.375, -0.035],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "ext-pin": {
-   "file": "glb/ext-pin.glb",
-   "size": [0.01, 0.05, 0.05],
-   "bounds": {
-    "min": [-0.005, -0.025, -0.025],
-    "max": [0.005, 0.025, 0.025]
-   },
-   "tris": 64,
-   "origin": "the pin ring centre",
-   "sockets": {}
-  },
-  "demo-belt-l": {
-   "file": "glb/demo-belt-l.glb",
-   "size": [0.21, 0.02, 0.05],
-   "bounds": {
-    "min": [-0.215, -0.01, -0.027],
-    "max": [-0.01, 0.01, 0.027]
-   },
-   "tris": 24,
-   "origin": "as demo-belt (the middle of the fastened belt)",
-   "sockets": {
-    "tip": [-0.01, 0, 0],
-    "buckle": [0.03, 0, 0]
-   },
-   "grip": {
-    "position": [-0.16, 0, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "demo-belt-r": {
-   "file": "glb/demo-belt-r.glb",
-   "size": [0.24, 0.07, 0.08],
-   "bounds": {
-    "min": [-0.055, -0.014, -0.04],
-    "max": [0.185, 0.054, 0.04]
-   },
-   "tris": 48,
-   "origin": "the buckle middle",
-   "sockets": {
-    "slot": [-0.055, 0, 0]
-   }
-  },
-  "extinguisher": {
-   "file": "glb/extinguisher.glb",
-   "size": [0.11, 0.43, 0.2],
-   "bounds": {
-    "min": [-0.057, 0, -0.105],
-    "max": [0.057, 0.429, 0.095]
-   },
-   "tris": 360,
-   "origin": "base centre; nozzle points +Z",
-   "sockets": {
-    "nozzle": [0, 0.35, 0.095],
-    "pin": [0.03, 0.392, 0.01]
-   },
-   "grip": {
-    "position": [0, 0.375, -0.035],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "wall-module": {
-   "file": "glb/wall-module.glb",
-   "size": [0.8, 2.33, 2.14],
-   "bounds": {
-    "min": [-0.4, 0, -0.16],
-    "max": [0.4, 2.331, 1.98]
-   },
-   "tris": 536,
-   "origin": "floor, centre of the row; inner face at z = 0, wall goes back to z = -0.16; tile along X every 0.8 m",
-   "sockets": {
-    "window": [0, 1.13, -0.126],
-    "shade": [0, 1.3, -0.1],
-    "bin": [0, 1.65, -0.066],
-    "ledge": [0, 0.69, -0.05]
-   }
-  },
-  "wall-module-exit": {
-   "file": "glb/wall-module-exit.glb",
-   "size": [0.8, 2.33, 2.14],
-   "bounds": {
-    "min": [-0.4, 0, -0.16],
-    "max": [0.4, 2.331, 1.98]
-   },
-   "tris": 684,
-   "origin": "as wall-module",
-   "sockets": {
-    "window": [0, 1.13, -0.126],
-    "shade": [0, 1.3, -0.1],
-    "bin": [0, 1.65, -0.066],
-    "ledge": [0, 0.69, -0.05],
-    "hatchHandle": [0, 1.425, -0.032]
-   }
-  },
-  "window-shade": {
-   "file": "glb/window-shade.glb",
-   "size": [0.27, 0.35, 0.04],
-   "bounds": {
-    "min": [-0.135, -0.35, -0.01],
-    "max": [0.135, 0, 0.027]
-   },
-   "tris": 48,
-   "origin": "top edge centre (wall-module socket shade); open = move up 0.34",
-   "sockets": {
-    "pull": [0, -0.32, 0.03]
-   }
-  },
-  "bin-module": {
-   "file": "glb/bin-module.glb",
-   "size": [0.8, 0.41, 0.81],
-   "bounds": {
-    "min": [-0.4, -0.01, -0.004],
-    "max": [0.4, 0.4, 0.804]
-   },
-   "tris": 336,
-   "origin": "lower back edge centre (wall-module socket bin); opening faces +Z",
-   "sockets": {
-    "door": [0, 0.4, 0.82],
-    "bag": [0, 0.095, 0.42],
-    "call": [0.24, 0.01, 0.5],
-    "light1": [0.12, 0, 0.5],
-    "light2": [-0.12, 0, 0.5],
-    "vent": [-0.24, 0, 0.5],
-    "sign": [0, 0.035, 0.74]
-   }
-  },
-  "bin-door": {
-   "file": "glb/bin-door.glb",
-   "size": [0.78, 0.36, 0.07],
-   "bounds": {
-    "min": [-0.39, -0.36, -0.023],
-    "max": [0.39, 0, 0.045]
-   },
-   "tris": 72,
-   "origin": "top edge = hinge (bin-module socket door); rotate about local X (negative = swing up and open)",
-   "sockets": {
-    "latch": [0, -0.3, 0.045]
-   }
-  },
-  "call-light": {
-   "file": "glb/call-light.glb",
-   "size": [0.07, 0.03, 0.07],
-   "bounds": {
-    "min": [-0.034, -0.034, -0.034],
-    "max": [0.034, 0, 0.034]
-   },
-   "tris": 96,
-   "origin": "top centre (mount); the dome hangs down -Y",
-   "sockets": {},
-   "recolour": {
-    "call-light": "the dome"
-   }
-  },
-  "seatbelt-sign": {
-   "file": "glb/seatbelt-sign.glb",
-   "size": [0.5, 0.23, 0.08],
-   "bounds": {
-    "min": [-0.25, -0.23, -0.039],
-    "max": [0.25, 0, 0.039]
-   },
-   "tris": 184,
-   "origin": "top of the hanger rods (bin-module socket sign or the ceiling)",
-   "sockets": {}
-  },
-  "ceiling-end": {
-   "file": "glb/ceiling-end.glb",
-   "size": [3.92, 0.42, 0.03],
-   "bounds": {
-    "min": [-1.96, 1.92, -0.015],
-    "max": [1.96, 2.335, 0.015]
-   },
-   "tris": 56,
-   "origin": "floor, cabin middle, at the end of the bin rows; spans the cabin width (3.9 m)",
-   "sockets": {}
-  },
-  "exit-sign": {
-   "file": "glb/exit-sign.glb",
-   "size": [0.25, 0.12, 0.06],
-   "bounds": {
-    "min": [-0.125, -0.12, -0.029],
-    "max": [0.125, 0, 0.029]
-   },
-   "tris": 304,
-   "origin": "top of the hanger rods (on the ceiling); faces +Z and -Z",
-   "sockets": {}
-  },
-  "floor-light": {
-   "file": "glb/floor-light.glb",
-   "size": [0.12, 0.02, 0.3],
-   "bounds": {
-    "min": [-0.06, 0, -0.15],
-    "max": [0.06, 0.02, 0.15]
-   },
-   "tris": 24,
-   "origin": "floor centre; long axis Z",
-   "sockets": {}
-  },
-  "galley": {
-   "file": "glb/galley.glb",
-   "size": [1.13, 1.32, 0.56],
-   "bounds": {
-    "min": [-0.565, 0, -0.275],
-    "max": [0.56, 1.32, 0.288]
-   },
-   "tris": 644,
-   "origin": "floor centre; front faces +Z",
-   "sockets": {
-    "latch": [-0.19, 0.85, 0.29],
-    "bay": [-0.37, 0, 0.275],
-    "bay2": [-0.01, 0, 0.275],
-    "water": [-0.27, 1.19, -0.1],
-    "ice": [0.02, 1.04, 0.1],
-    "worktop": [0.02, 1.04, 0],
-    "coffee": [0.33, 1.064, -0.06]
-   },
-   "note": "bay = floor at the front of the drinks cart bay (cart end flush here, cart runs in along -Z)"
-  },
-  "galley-upper": {
-   "file": "glb/galley-upper.glb",
-   "size": [1.11, 0.9, 0.41],
-   "bounds": {
-    "min": [-0.556, 0, -0.001],
-    "max": [0.556, 0.9, 0.413]
-   },
-   "tris": 192,
-   "origin": "bottom back edge centre; front faces +Z",
-   "sockets": {}
-  },
-  "ice-bucket": {
-   "file": "glb/ice-bucket.glb",
-   "size": [0.2, 0.24, 0.17],
-   "bounds": {
-    "min": [-0.102, 0, -0.087],
-    "max": [0.102, 0.241, 0.087]
-   },
-   "tris": 312,
-   "origin": "base centre",
-   "sockets": {
-    "scoop": [0, 0.16, 0]
-   },
-   "grip": {
-    "position": [0.095, 0.125, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "lavatory": {
-   "file": "glb/lavatory.glb",
-   "size": [1.23, 2.1, 0.74],
-   "bounds": {
-    "min": [-0.61, 0, -0.33],
-    "max": [0.62, 2.1, 0.412]
-   },
-   "tris": 392,
-   "origin": "floor centre; front faces +Z (door face at z 0.325)",
-   "sockets": {
-    "handle": [0.3, 1, 0.413],
-    "sign": [0.27, 1.2, 0.39],
-    "door": [0.3, 0, 0.34]
-   },
-   "recolour": {
-    "lav-sign": "the slider block (green vacant / red occupied)"
-   }
-  },
-  "rear-locker": {
-   "file": "glb/rear-locker.glb",
-   "size": [0.5, 0.6, 0.32],
-   "bounds": {
-    "min": [-0.25, 0, -0.15],
-    "max": [0.25, 0.6, 0.17]
-   },
-   "tris": 132,
-   "origin": "bottom centre; back at z = -0.15, opening faces +Z",
-   "sockets": {
-    "blanket": [-0.08, 0.025, 0],
-    "sickbag": [0.165, 0.025, 0]
-   }
-  },
-  "jump-seat": {
-   "file": "glb/jump-seat.glb",
-   "size": [0.45, 1.25, 0.4],
-   "bounds": {
-    "min": [-0.225, 0, -0.21],
-    "max": [0.225, 1.25, 0.19]
-   },
-   "tris": 204,
-   "origin": "floor centre; wall plate back at z = -0.21; faces +Z",
-   "sockets": {
-    "sit": [0, 0.505, 0.02],
-    "buckle": [0, 0.79, -0.075]
-   }
-  },
-  "review-card": {
-   "file": "glb/review-card.glb",
-   "size": [0.16, 0.23, 0.04],
-   "bounds": {
-    "min": [-0.08, 0, -0.013],
-    "max": [0.08, 0.232, 0.022]
-   },
-   "tris": 96,
-   "origin": "bottom centre; front faces +Z",
-   "sockets": {
-    "clip": [0, 0.205, 0]
-   }
-  },
-  "handset-cradle": {
-   "file": "glb/handset-cradle.glb",
-   "size": [0.12, 0.32, 0.06],
-   "bounds": {
-    "min": [-0.06, 0, -0.03],
-    "max": [0.06, 0.315, 0.027]
-   },
-   "tris": 156,
-   "origin": "bottom centre; back at z = -0.03",
-   "sockets": {
-    "handset": [0, 0.205, 0.025]
-   }
-  },
-  "handset": {
-   "file": "glb/handset.glb",
-   "size": [0.06, 0.22, 0.05],
-   "bounds": {
-    "min": [-0.03, -0.111, -0.025],
-    "max": [0.03, 0.111, 0.03]
-   },
-   "tris": 72,
-   "origin": "centre",
-   "sockets": {
-    "ear": [0, 0.083, 0.03],
-    "mouth": [0, -0.083, 0.03]
-   },
-   "grip": {
-    "position": [0, 0, -0.01],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "equipment-rack": {
-   "file": "glb/equipment-rack.glb",
-   "size": [0.54, 1.7, 0.23],
-   "bounds": {
-    "min": [-0.271, 0, -0.111],
-    "max": [0.271, 1.7, 0.121]
-   },
-   "tris": 168,
-   "origin": "floor centre; back at z = -0.11; faces +Z",
-   "sockets": {
-    "shelf1": [0, 0.3, 0],
-    "shelf2": [0, 0.86, 0],
-    "shelf3": [0, 1.22, 0],
-    "slot1": [-0.12, 0.3, 0],
-    "slot2": [0.12, 0.3, 0],
-    "slot3": [0, 0.86, 0],
-    "slot4": [0, 1.22, 0]
-   },
-   "note": "slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf"
-  },
-  "status-tag-ok": {
-   "file": "glb/status-tag-ok.glb",
-   "size": [0.1, 0.08, 0.03],
-   "bounds": {
-    "min": [-0.05, -0.07, -0.014],
-    "max": [0.05, 0.009, 0.014]
-   },
-   "tris": 96,
-   "origin": "hang loop (top centre)",
-   "sockets": {}
-  },
-  "status-tag-bad": {
-   "file": "glb/status-tag-bad.glb",
-   "size": [0.1, 0.08, 0.03],
-   "bounds": {
-    "min": [-0.05, -0.07, -0.014],
-    "max": [0.05, 0.009, 0.014]
-   },
-   "tris": 100,
-   "origin": "hang loop (top centre)",
-   "sockets": {}
-  },
-  "demo-stand": {
-   "file": "glb/demo-stand.glb",
-   "size": [0.6, 1.7, 0.3],
-   "bounds": {
-    "min": [-0.3, 0, -0.15],
-    "max": [0.3, 1.7, 0.15]
-   },
-   "tris": 432,
-   "origin": "floor centre; faces +Z",
-   "sockets": {
-    "peg1": [-0.16, 1.45, 0.085],
-    "peg2": [-0.16, 1.15, 0.085],
-    "peg3": [-0.16, 0.85, 0.085],
-    "peg4": [0.16, 1.45, 0.085],
-    "peg5": [0.16, 1.15, 0.085],
-    "peg6": [0.16, 0.85, 0.085]
-   },
-   "note": "peg1-3 left column top to bottom, peg4-6 right column"
-  },
-  "passenger-seated-a": {
-   "file": "glb/passenger-seated-a.glb",
-   "size": [0.5, 1.33, 0.8],
-   "bounds": {
-    "min": [-0.248, 0, -0.287],
-    "max": [0.248, 1.326, 0.511]
-   },
-   "tris": 1111,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.19, 0.901, -0.131],
-    "elbowL": [0.196, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-seated-b": {
-   "file": "glb/passenger-seated-b.glb",
-   "size": [0.45, 1.33, 0.74],
-   "bounds": {
-    "min": [-0.225, 0, -0.233],
-    "max": [0.225, 1.326, 0.511]
-   },
-   "tris": 1123,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.172, 0.901, -0.131],
-    "elbowL": [0.178, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-seated-c": {
-   "file": "glb/passenger-seated-c.glb",
-   "size": [0.45, 1.38, 0.76],
-   "bounds": {
-    "min": [-0.225, 0, -0.252],
-    "max": [0.225, 1.378, 0.511]
-   },
-   "tris": 1107,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.172, 0.901, -0.131],
-    "elbowL": [0.178, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-seated-d": {
-   "file": "glb/passenger-seated-d.glb",
-   "size": [0.5, 1.39, 0.77],
-   "bounds": {
-    "min": [-0.248, 0, -0.261],
-    "max": [0.248, 1.392, 0.511]
-   },
-   "tris": 1135,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.19, 0.901, -0.131],
-    "elbowL": [0.196, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-seated-e": {
-   "file": "glb/passenger-seated-e.glb",
-   "size": [0.5, 1.33, 0.75],
-   "bounds": {
-    "min": [-0.248, 0, -0.241],
-    "max": [0.248, 1.326, 0.511]
-   },
-   "tris": 1255,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.19, 0.901, -0.131],
-    "elbowL": [0.196, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-seated-f": {
-   "file": "glb/passenger-seated-f.glb",
-   "size": [0.46, 1.33, 0.86],
-   "bounds": {
-    "min": [-0.228, 0, -0.353],
-    "max": [0.228, 1.326, 0.511]
-   },
-   "tris": 1259,
-   "origin": "seat floor centre (drops straight into seat-base); faces +Z",
-   "sockets": {
-    "lap": [0, 0.6, 0.12],
-    "head": [0, 1.132, -0.085],
-    "handL": [0.1, 0.64, 0.22],
-    "handR": [-0.1, 0.64, 0.22],
-    "shoulderL": [0.172, 0.901, -0.131],
-    "elbowL": [0.178, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "passenger-child-seated": {
-   "file": "glb/passenger-child-seated.glb",
-   "size": [0.38, 1, 0.55],
-   "bounds": {
-    "min": [-0.189, 0.12, -0.237],
-    "max": [0.189, 1.123, 0.315]
-   },
-   "tris": 1131,
-   "origin": "seat floor centre; faces +Z",
-   "sockets": {
-    "lap": [0, 0.552, 0.033],
-    "head": [0, 0.935, -0.114],
-    "handL": [0.072, 0.581, 0.105],
-    "handR": [-0.072, 0.581, 0.105],
-    "shoulderL": [0.124, 0.769, -0.147],
-    "elbowL": [0.128, 0.585, -0.086],
-    "wristL": [0.081, 0.571, 0.069]
-   }
-  },
-  "passenger-standing-a": {
-   "file": "glb/passenger-standing-a.glb",
-   "size": [0.53, 1.73, 0.46],
-   "bounds": {
-    "min": [-0.263, 0, -0.136],
-    "max": [0.263, 1.726, 0.322]
-   },
-   "tris": 999,
-   "origin": "floor centre; faces +Z",
-   "sockets": {
-    "hand": [0.165, 1.16, 0.25],
-    "head": [0, 1.522, 0.004]
-   }
-  },
-  "passenger-standing-b": {
-   "file": "glb/passenger-standing-b.glb",
-   "size": [0.48, 1.72, 0.46],
-   "bounds": {
-    "min": [-0.241, 0, -0.137],
-    "max": [0.241, 1.716, 0.322]
-   },
-   "tris": 1023,
-   "origin": "floor centre; faces +Z",
-   "sockets": {
-    "hand": [0.165, 1.16, 0.25],
-    "head": [0, 1.522, 0.004]
-   }
-  },
-  "ground-staff": {
-   "file": "glb/ground-staff.glb",
-   "size": [0.64, 1.72, 0.32],
-   "bounds": {
-    "min": [-0.263, 0, -0.136],
-    "max": [0.381, 1.722, 0.181]
-   },
-   "tris": 1191,
-   "origin": "floor centre; faces +Z",
-   "sockets": {
-    "head": [0, 1.522, 0.004]
-   }
-  },
-  "crew-seated": {
-   "file": "glb/crew-seated.glb",
-   "size": [0.45, 1.38, 0.76],
-   "bounds": {
-    "min": [-0.225, 0, -0.252],
-    "max": [0.225, 1.378, 0.511]
-   },
-   "tris": 1231,
-   "origin": "seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z",
-   "sockets": {
-    "head": [0, 1.132, -0.085],
-    "shoulderL": [0.172, 0.901, -0.131],
-    "elbowL": [0.178, 0.645, -0.045],
-    "wristL": [0.112, 0.626, 0.17]
-   }
-  },
-  "crew-body": {
-   "file": "glb/crew-body.glb",
-   "size": [0.45, 1.44, 0.3],
-   "bounds": {
-    "min": [-0.226, 0, -0.118],
-    "max": [0.226, 1.442, 0.181]
-   },
-   "tris": 492,
-   "origin": "floor centre; faces +Z",
-   "sockets": {
-    "neck": [0, 1.4, 0]
-   }
-  },
-  "crew-head": {
-   "file": "glb/crew-head.glb",
-   "size": [0.27, 0.36, 0.3],
-   "bounds": {
-    "min": [-0.136, -0.145, -0.282],
-    "max": [0.136, 0.211, 0.023]
-   },
-   "tris": 539,
-   "origin": "between the eyes (where the headset is); faces +Z",
-   "sockets": {}
-  },
-  "crew-hand": {
-   "file": "glb/crew-hand.glb",
-   "size": [0.13, 0.11, 0.21],
-   "bounds": {
-    "min": [-0.055, -0.055, -0.099],
-    "max": [0.077, 0.055, 0.112]
-   },
-   "tris": 100,
-   "origin": "the palm; fingers toward -Z, cuff toward +Z",
-   "sockets": {}
-  },
-  "boarding-pass": {
-   "file": "glb/boarding-pass.glb",
-   "size": [0.15, 0.09, 0.01],
-   "bounds": {
-    "min": [-0.075, -0.045, -0.006],
-    "max": [0.075, 0.045, 0.006]
-   },
-   "tris": 96,
-   "origin": "centre",
-   "sockets": {},
-   "grip": {
-    "position": [-0.05, -0.01, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "big-bag": {
-   "file": "glb/big-bag.glb",
-   "size": [0.41, 0.56, 0.29],
-   "bounds": {
-    "min": [-0.205, 0, -0.145],
-    "max": [0.205, 0.561, 0.145]
-   },
-   "tris": 280,
-   "origin": "floor centre; front faces +Z",
-   "sockets": {
-    "tag": [0.09, 0.535, -0.1]
-   },
-   "grip": {
-    "position": [0, 0.545, -0.1],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "bag-tag": {
-   "file": "glb/bag-tag.glb",
-   "size": [0.06, 0.14, 0.01],
-   "bounds": {
-    "min": [-0.03, -0.14, -0.005],
-    "max": [0.03, 0.004, 0.005]
-   },
-   "tris": 172,
-   "origin": "top of the loop (hang point)",
-   "sockets": {}
-  },
-  "blanket": {
-   "file": "glb/blanket.glb",
-   "size": [0.3, 0.08, 0.22],
-   "bounds": {
-    "min": [-0.152, 0, -0.112],
-    "max": [0.152, 0.078, 0.11]
-   },
-   "tris": 92,
-   "origin": "base centre",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.035, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "sick-bag": {
-   "file": "glb/sick-bag.glb",
-   "size": [0.12, 0.19, 0.06],
-   "bounds": {
-    "min": [-0.062, 0, -0.031],
-    "max": [0.062, 0.191, 0.032]
-   },
-   "tris": 36,
-   "origin": "base centre",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.16, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "belt-open": {
-   "file": "glb/belt-open.glb",
-   "size": [0.31, 0.16, 0.06],
-   "bounds": {
-    "min": [-0.157, -0.094, -0.023],
-    "max": [0.157, 0.061, 0.034]
-   },
-   "tris": 96,
-   "origin": "the lap point between the ends (put it on a seated passenger socket lap)",
-   "sockets": {}
-  },
-  "laptop": {
-   "file": "glb/laptop.glb",
-   "size": [0.3, 0.21, 0.27],
-   "bounds": {
-    "min": [-0.15, 0, -0.168],
-    "max": [0.15, 0.211, 0.105]
-   },
-   "tris": 60,
-   "origin": "base centre",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.01, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "aisle-bag": {
-   "file": "glb/aisle-bag.glb",
-   "size": [0.36, 0.28, 0.22],
-   "bounds": {
-    "min": [-0.181, 0, -0.101],
-    "max": [0.181, 0.28, 0.115]
-   },
-   "tris": 144,
-   "origin": "floor centre",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.27, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "fire-device": {
-   "file": "glb/fire-device.glb",
-   "size": [0.15, 0.03, 0.08],
-   "bounds": {
-    "min": [-0.074, 0, -0.035],
-    "max": [0.077, 0.029, 0.041]
-   },
-   "tris": 156,
-   "origin": "base centre",
-   "sockets": {
-    "hot": [0.06, 0.02, 0.025]
-   },
-   "grip": {
-    "position": [-0.02, 0.01, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "containment-bag": {
-   "file": "glb/containment-bag.glb",
-   "size": [0.29, 0.24, 0.27],
-   "bounds": {
-    "min": [-0.145, 0, -0.125],
-    "max": [0.145, 0.241, 0.143]
-   },
-   "tris": 180,
-   "origin": "floor centre; front faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.23, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "slide": {
-   "file": "glb/slide.glb",
-   "size": [1.01, 0.43, 3.24],
-   "bounds": {
-    "min": [-0.504, 0.001, -3.228],
-    "max": [0.504, 0.429, 0.01]
-   },
-   "tris": 840,
-   "origin": "door sill, floor level, centre; the slide runs out along -Z",
-   "sockets": {
-    "sill": [0, 0, 0],
-    "foot": [0, 0, -3.2]
-   }
-  },
-  "flame": {
-   "file": "glb/flame.glb",
-   "size": [0.16, 0.3, 0.19],
-   "bounds": {
-    "min": [-0.073, 0, -0.105],
-    "max": [0.088, 0.3, 0.082]
-   },
-   "tris": 240,
-   "origin": "base centre; the bright tongues face +Z",
-   "sockets": {}
-  },
-  "oxygen-bottle": {
-   "file": "glb/oxygen-bottle.glb",
-   "size": [0.13, 0.41, 0.14],
-   "bounds": {
-    "min": [-0.063, 0, -0.053],
-    "max": [0.064, 0.412, 0.084]
-   },
-   "tris": 468,
-   "origin": "base centre",
-   "sockets": {
-    "mask": [0, 0.1, 0.085]
-   },
-   "grip": {
-    "position": [0, 0.2, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "first-aid-kit": {
-   "file": "glb/first-aid-kit.glb",
-   "size": [0.3, 0.23, 0.11],
-   "bounds": {
-    "min": [-0.152, 0, -0.05],
-    "max": [0.152, 0.231, 0.056]
-   },
-   "tris": 120,
-   "origin": "base centre; cross faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.22, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "megaphone": {
-   "file": "glb/megaphone.glb",
-   "size": [0.17, 0.22, 0.35],
-   "bounds": {
-    "min": [-0.084, -0.004, -0.168],
-    "max": [0.084, 0.213, 0.178]
-   },
-   "tris": 304,
-   "origin": "base (bottom of the grip)",
-   "sockets": {
-    "mouth": [0, 0.125, 0.18]
-   },
-   "grip": {
-    "position": [0, 0.035, -0.072],
-    "rotation": [-90, 0, -90]
-   }
-  },
-  "smoke-hood": {
-   "file": "glb/smoke-hood.glb",
-   "size": [0.22, 0.29, 0.1],
-   "bounds": {
-    "min": [-0.11, 0, -0.045],
-    "max": [0.11, 0.29, 0.054]
-   },
-   "tris": 164,
-   "origin": "base centre; pictogram faces +Z",
-   "sockets": {
-    "tab": [0.07, 0.25, 0]
-   },
-   "grip": {
-    "position": [0, 0.12, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "fire-bag": {
-   "file": "glb/fire-bag.glb",
-   "size": [0.3, 0.34, 0.09],
-   "bounds": {
-    "min": [-0.15, 0, -0.038],
-    "max": [0.15, 0.338, 0.057]
-   },
-   "tris": 152,
-   "origin": "base centre; pictogram faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.3, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "aed": {
-   "file": "glb/aed.glb",
-   "size": [0.31, 0.27, 0.11],
-   "bounds": {
-    "min": [-0.153, 0, -0.053],
-    "max": [0.153, 0.271, 0.062]
-   },
-   "tris": 148,
-   "origin": "base centre; pictogram faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.26, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "torch": {
-   "file": "glb/torch.glb",
-   "size": [0.05, 0.2, 0.05],
-   "bounds": {
-    "min": [-0.026, 0, -0.026],
-    "max": [0.026, 0.202, 0.027]
-   },
-   "tris": 220,
-   "origin": "base (tail) centre; lens points +Y",
-   "sockets": {
-    "beam": [0, 0.2, 0]
-   },
-   "grip": {
-    "position": [0, 0.08, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "life-vests": {
-   "file": "glb/life-vests.glb",
-   "size": [0.32, 0.25, 0.22],
-   "bounds": {
-    "min": [-0.16, 0, -0.11],
-    "max": [0.16, 0.247, 0.11]
-   },
-   "tris": 192,
-   "origin": "base centre; open side faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, 0.235, -0.1],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "fire-kit": {
-   "file": "glb/fire-kit.glb",
-   "size": [0.34, 0.26, 0.21],
-   "bounds": {
-    "min": [-0.172, 0, -0.11],
-    "max": [0.172, 0.265, 0.102]
-   },
-   "tris": 304,
-   "origin": "base centre",
-   "sockets": {
-    "extinguisher": [-0.09, 0.02, -0.035],
-    "gloves": [0.06, 0.17, 0.02],
-    "bag": [0.07, 0.145, -0.02]
-   },
-   "grip": {
-    "position": [0, 0.25, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "demo-belt": {
-   "file": "glb/demo-belt.glb",
-   "size": [0.43, 0.07, 0.08],
-   "bounds": {
-    "min": [-0.215, -0.014, -0.04],
-    "max": [0.215, 0.054, 0.04]
-   },
-   "tris": 72,
-   "origin": "centre",
-   "sockets": {
-    "buckle": [0.03, 0.02, 0]
-   },
-   "grip": {
-    "position": [-0.16, 0, 0],
-    "rotation": [0, 90, 90]
-   }
-  },
-  "demo-exits": {
-   "file": "glb/demo-exits.glb",
-   "size": [0.3, 0.2, 0.02],
-   "bounds": {
-    "min": [-0.15, -0.1, -0.012],
-    "max": [0.15, 0.1, 0.012]
-   },
-   "tris": 60,
-   "origin": "centre; arrow faces +Z and points +X",
-   "sockets": {},
-   "grip": {
-    "position": [-0.13, 0, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "demo-mask": {
-   "file": "glb/demo-mask.glb",
-   "size": [0.17, 0.41, 0.17],
-   "bounds": {
-    "min": [-0.084, -0.209, -0.139],
-    "max": [0.084, 0.201, 0.03]
-   },
-   "tris": 344,
-   "origin": "centre of the mask cup",
-   "sockets": {
-    "face": [0, 0, 0.03]
-   },
-   "grip": {
-    "position": [0.05, 0.18, -0.04],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "demo-vest": {
-   "file": "glb/demo-vest.glb",
-   "size": [0.46, 0.53, 0.11],
-   "bounds": {
-    "min": [-0.23, -0.292, -0.03],
-    "max": [0.23, 0.235, 0.077]
-   },
-   "tris": 292,
-   "origin": "centre",
-   "sockets": {
-    "toggleL": [-0.13, -0.27, 0.045],
-    "toggleR": [0.13, -0.27, 0.045],
-    "mouthTube": [0.11, 0.2, 0.062]
-   },
-   "grip": {
-    "position": [0, 0.22, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "demo-card": {
-   "file": "glb/demo-card.glb",
-   "size": [0.27, 0.22, 0.05],
-   "bounds": {
-    "min": [-0.136, -0.11, -0.008],
-    "max": [0.136, 0.11, 0.045]
-   },
-   "tris": 204,
-   "origin": "centre (the spine)",
-   "sockets": {},
-   "grip": {
-    "position": [0, -0.09, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "demo-devices": {
-   "file": "glb/demo-devices.glb",
-   "size": [0.08, 0.16, 0.03],
-   "bounds": {
-    "min": [-0.042, -0.08, -0.011],
-    "max": [0.042, 0.08, 0.016]
-   },
-   "tris": 104,
-   "origin": "centre; screen faces +Z",
-   "sockets": {},
-   "grip": {
-    "position": [0, -0.03, 0],
-    "rotation": [-90, 0, 180]
-   }
-  },
-  "briefing-table": {
-   "file": "glb/briefing-table.glb",
-   "size": [1.82, 1.11, 0.82],
-   "bounds": {
-    "min": [-0.911, 0, -0.411],
-    "max": [0.911, 1.11, 0.411]
-   },
-   "tris": 372,
-   "origin": "floor centre; long side along X",
-   "sockets": {
-    "top": [0, 1.02, 0]
-   }
-  },
-  "briefing-screen": {
-   "file": "glb/briefing-screen.glb",
-   "size": [1.7, 1, 0.09],
-   "bounds": {
-    "min": [-0.85, -0.5, 0],
-    "max": [0.85, 0.5, 0.088]
-   },
-   "tris": 60,
-   "origin": "back centre on the wall; front faces +Z",
-   "sockets": {
-    "face": [0, 0, 0.09]
-   },
-   "note": "the drawn face is 1.6 x 0.9 m at socket face"
-  },
-  "crew-trolley": {
-   "file": "glb/crew-trolley.glb",
-   "size": [0.4, 1.03, 0.27],
-   "bounds": {
-    "min": [-0.2, 0, -0.125],
-    "max": [0.2, 1.028, 0.147]
-   },
-   "tris": 208,
-   "origin": "floor centre; front pocket +Z",
-   "sockets": {}
-  },
-  "crew-lockers": {
-   "file": "glb/crew-lockers.glb",
-   "size": [1.62, 1.93, 0.55],
-   "bounds": {
-    "min": [-0.81, 0, -0.26],
-    "max": [0.81, 1.93, 0.29]
-   },
-   "tris": 372,
-   "origin": "floor centre; doors face +Z",
-   "sockets": {}
-  },
-  "wall-clock": {
-   "file": "glb/wall-clock.glb",
-   "size": [0.42, 0.42, 0.07],
-   "bounds": {
-    "min": [-0.208, -0.208, 0],
-    "max": [0.208, 0.208, 0.07]
-   },
-   "tris": 340,
-   "origin": "back centre on the wall; face +Z",
-   "sockets": {}
-  },
-  "question-card": {
-   "file": "glb/question-card.glb",
-   "size": [0.22, 0.19, 0.06],
-   "bounds": {
-    "min": [-0.11, 0, -0.03],
-    "max": [0.11, 0.186, 0.03]
-   },
-   "tris": 48,
-   "origin": "base centre; card faces +Z",
-   "sockets": {
-    "face": [0, 0.115, 0.006]
-   }
+  "models": {
+    "seat-base": {
+      "file": "glb/seat-base.glb",
+      "size": [
+        0.52,
+        0.59,
+        0.48
+      ],
+      "bounds": {
+        "min": [
+          -0.262,
+          0,
+          -0.23
+        ],
+        "max": [
+          0.262,
+          0.587,
+          0.255
+        ]
+      },
+      "tris": 176,
+      "origin": "floor centre; front faces +Z",
+      "sockets": {
+        "back": [
+          0,
+          0.4,
+          -0.19
+        ],
+        "sit": [
+          0,
+          0.43,
+          0
+        ],
+        "belt": [
+          0,
+          0.453,
+          0.1
+        ]
+      },
+      "v": "5ed83da8f8"
+    },
+    "seat-back": {
+      "file": "glb/seat-back.glb",
+      "size": [
+        0.42,
+        0.71,
+        0.21
+      ],
+      "bounds": {
+        "min": [
+          -0.21,
+          0,
+          -0.159
+        ],
+        "max": [
+          0.21,
+          0.709,
+          0.05
+        ]
+      },
+      "tris": 144,
+      "origin": "recline hinge (seat-base socket back); rotate about local X to recline",
+      "sockets": {
+        "tray": [
+          0,
+          0.297,
+          -0.113
+        ]
+      },
+      "v": "07e61284d0"
+    },
+    "seat-tray": {
+      "file": "glb/seat-tray.glb",
+      "size": [
+        0.34,
+        0.25,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.17,
+          -0.002,
+          -0.046
+        ],
+        "max": [
+          0.17,
+          0.247,
+          0.011
+        ]
+      },
+      "tris": 24,
+      "origin": "lower edge centre = hinge (seat-back socket tray); rotate about local X to lower it",
+      "sockets": {},
+      "v": "824105657f"
+    },
+    "door-frame": {
+      "file": "glb/door-frame.glb",
+      "size": [
+        1.24,
+        2.23,
+        0.2
+      ],
+      "bounds": {
+        "min": [
+          -0.62,
+          0,
+          -0.08
+        ],
+        "max": [
+          0.62,
+          2.235,
+          0.12
+        ]
+      },
+      "tris": 84,
+      "origin": "floor centre; cabin side faces +Z",
+      "sockets": {
+        "leaf": [
+          -0.53,
+          0,
+          0
+        ],
+        "sign": [
+          0,
+          2.16,
+          0.045
+        ]
+      },
+      "v": "ec97b301f3"
+    },
+    "door-leaf": {
+      "file": "glb/door-leaf.glb",
+      "size": [
+        1.06,
+        1.93,
+        0.28
+      ],
+      "bounds": {
+        "min": [
+          0,
+          0.038,
+          -0.052
+        ],
+        "max": [
+          1.06,
+          1.97,
+          0.233
+        ]
+      },
+      "tris": 416,
+      "origin": "floor on the hinge edge (door-frame socket leaf); swing about local Y",
+      "sockets": {
+        "lamp": [
+          0.53,
+          1.24,
+          0.11
+        ],
+        "lever": [
+          0.86,
+          0.56,
+          0.1
+        ],
+        "handle": [
+          0.53,
+          1,
+          0.15
+        ],
+        "window": [
+          0.53,
+          1.5,
+          0.08
+        ]
+      },
+      "recolour": {
+        "status-lamp": "the red status lamp (material name status-lamp)"
+      },
+      "v": "196c863453"
+    },
+    "door-lever": {
+      "file": "glb/door-lever.glb",
+      "size": [
+        0.07,
+        0.21,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.035,
+          -0.195,
+          0
+        ],
+        "max": [
+          0.035,
+          0.015,
+          0.07
+        ]
+      },
+      "tris": 44,
+      "origin": "pivot (door-leaf socket lever); rotate about local Z, 180 deg = armed (up, red side)",
+      "sockets": {
+        "knob": [
+          0,
+          -0.16,
+          0.07
+        ]
+      },
+      "v": "69ba84285c"
+    },
+    "door-handle": {
+      "file": "glb/door-handle.glb",
+      "size": [
+        0.56,
+        0.08,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.28,
+          -0.038,
+          -0.038
+        ],
+        "max": [
+          0.28,
+          0.038,
+          0.038
+        ]
+      },
+      "tris": 64,
+      "origin": "bar centre (door-leaf socket handle)",
+      "sockets": {
+        "grab": [
+          0,
+          0,
+          0
+        ]
+      },
+      "v": "84fe52962d"
+    },
+    "cart-body": {
+      "file": "glb/cart-body.glb",
+      "size": [
+        0.32,
+        1.03,
+        0.84
+      ],
+      "bounds": {
+        "min": [
+          -0.161,
+          0,
+          -0.416
+        ],
+        "max": [
+          0.161,
+          1.035,
+          0.422
+        ]
+      },
+      "tris": 504,
+      "origin": "floor centre; brake end faces +Z",
+      "sockets": {
+        "water": [
+          0,
+          0.925,
+          0.2
+        ],
+        "juice": [
+          0,
+          0.925,
+          0
+        ],
+        "coffee": [
+          0,
+          0.925,
+          -0.2
+        ],
+        "brake": [
+          -0.07,
+          0.07,
+          0.385
+        ],
+        "release": [
+          0.07,
+          0.07,
+          0.385
+        ],
+        "cups": [
+          -0.09,
+          1.035,
+          0.02
+        ],
+        "push": [
+          0,
+          0.99,
+          0.4
+        ],
+        "pushBack": [
+          0,
+          0.99,
+          -0.4
+        ]
+      },
+      "v": "4bfca82858"
+    },
+    "water-bottle": {
+      "file": "glb/water-bottle.glb",
+      "size": [
+        0.08,
+        0.22,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.038,
+          0,
+          -0.038
+        ],
+        "max": [
+          0.038,
+          0.222,
+          0.038
+        ]
+      },
+      "tris": 128,
+      "origin": "base centre",
+      "sockets": {
+        "pour": [
+          0,
+          0.222,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.1,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "ec27325869"
+    },
+    "juice-carton": {
+      "file": "glb/juice-carton.glb",
+      "size": [
+        0.08,
+        0.21,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.039,
+          0,
+          -0.038
+        ],
+        "max": [
+          0.039,
+          0.21,
+          0.038
+        ]
+      },
+      "tris": 36,
+      "origin": "base centre",
+      "sockets": {
+        "pour": [
+          0,
+          0.21,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.09,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "41dc86f283"
+    },
+    "coffee-pot": {
+      "file": "glb/coffee-pot.glb",
+      "size": [
+        0.17,
+        0.19,
+        0.11
+      ],
+      "bounds": {
+        "min": [
+          -0.055,
+          0,
+          -0.055
+        ],
+        "max": [
+          0.112,
+          0.185,
+          0.055
+        ]
+      },
+      "tris": 192,
+      "origin": "base centre; handle on +X",
+      "sockets": {
+        "pour": [
+          -0.05,
+          0.17,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0.1,
+          0.085,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "c7d79e8bd4"
+    },
+    "cup": {
+      "file": "glb/cup.glb",
+      "size": [
+        0.07,
+        0.09,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.034,
+          0,
+          -0.036
+        ],
+        "max": [
+          0.034,
+          0.09,
+          0.036
+        ]
+      },
+      "tris": 140,
+      "origin": "base centre",
+      "sockets": {
+        "fill": [
+          0,
+          0.07,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.045,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "03e7914462"
+    },
+    "lavatory-shell": {
+      "file": "glb/lavatory-shell.glb",
+      "size": [
+        1.23,
+        2.1,
+        0.7
+      ],
+      "bounds": {
+        "min": [
+          -0.61,
+          0,
+          -0.33
+        ],
+        "max": [
+          0.62,
+          2.1,
+          0.37
+        ]
+      },
+      "tris": 216,
+      "origin": "bottom centre (as lavatory); door faces +Z",
+      "sockets": {
+        "hinge": [
+          0.023,
+          0,
+          0.335
+        ],
+        "fold": [
+          0.3,
+          0,
+          0.335
+        ]
+      },
+      "v": "ca7f86e077"
+    },
+    "lav-leaf": {
+      "file": "glb/lav-leaf.glb",
+      "size": [
+        0.28,
+        1.88,
+        0.03
+      ],
+      "bounds": {
+        "min": [
+          0,
+          0.05,
+          -0.015
+        ],
+        "max": [
+          0.275,
+          1.93,
+          0.015
+        ]
+      },
+      "tris": 12,
+      "origin": "its hinge edge at the floor; it reaches +X; face +Z",
+      "sockets": {},
+      "v": "a71227a51f"
+    },
+    "lav-door-centre": {
+      "file": "glb/lav-door-centre.glb",
+      "size": [
+        0.15,
+        1.84,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.077,
+          0.07,
+          0.004
+        ],
+        "max": [
+          0.077,
+          1.91,
+          0.078
+        ]
+      },
+      "tris": 260,
+      "origin": "the fold line at the floor, on the door plane; face +Z",
+      "sockets": {
+        "handle": [
+          0,
+          1,
+          0.065
+        ]
+      },
+      "v": "0fb6f5150c"
+    },
+    "extinguisher-body": {
+      "file": "glb/extinguisher-body.glb",
+      "size": [
+        0.11,
+        0.43,
+        0.2
+      ],
+      "bounds": {
+        "min": [
+          -0.057,
+          0,
+          -0.105
+        ],
+        "max": [
+          0.057,
+          0.429,
+          0.095
+        ]
+      },
+      "tris": 296,
+      "origin": "base centre; nozzle points +Z",
+      "sockets": {
+        "nozzle": [
+          0,
+          0.35,
+          0.095
+        ],
+        "pin": [
+          0.03,
+          0.392,
+          0.01
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.375,
+          -0.035
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "f1c0b132a5"
+    },
+    "ext-pin": {
+      "file": "glb/ext-pin.glb",
+      "size": [
+        0.01,
+        0.05,
+        0.05
+      ],
+      "bounds": {
+        "min": [
+          -0.005,
+          -0.025,
+          -0.025
+        ],
+        "max": [
+          0.005,
+          0.025,
+          0.025
+        ]
+      },
+      "tris": 64,
+      "origin": "the pin ring centre",
+      "sockets": {},
+      "v": "6abaef7660"
+    },
+    "demo-belt-l": {
+      "file": "glb/demo-belt-l.glb",
+      "size": [
+        0.21,
+        0.02,
+        0.05
+      ],
+      "bounds": {
+        "min": [
+          -0.215,
+          -0.01,
+          -0.027
+        ],
+        "max": [
+          -0.01,
+          0.01,
+          0.027
+        ]
+      },
+      "tris": 24,
+      "origin": "as demo-belt (the middle of the fastened belt)",
+      "sockets": {
+        "tip": [
+          -0.01,
+          0,
+          0
+        ],
+        "buckle": [
+          0.03,
+          0,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          -0.16,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "ae79dc878f"
+    },
+    "demo-belt-r": {
+      "file": "glb/demo-belt-r.glb",
+      "size": [
+        0.24,
+        0.07,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.055,
+          -0.014,
+          -0.04
+        ],
+        "max": [
+          0.185,
+          0.054,
+          0.04
+        ]
+      },
+      "tris": 48,
+      "origin": "the buckle middle",
+      "sockets": {
+        "slot": [
+          -0.055,
+          0,
+          0
+        ]
+      },
+      "v": "e785f7f95f"
+    },
+    "extinguisher": {
+      "file": "glb/extinguisher.glb",
+      "size": [
+        0.11,
+        0.43,
+        0.2
+      ],
+      "bounds": {
+        "min": [
+          -0.057,
+          0,
+          -0.105
+        ],
+        "max": [
+          0.057,
+          0.429,
+          0.095
+        ]
+      },
+      "tris": 360,
+      "origin": "base centre; nozzle points +Z",
+      "sockets": {
+        "nozzle": [
+          0,
+          0.35,
+          0.095
+        ],
+        "pin": [
+          0.03,
+          0.392,
+          0.01
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.375,
+          -0.035
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "32a8e75104"
+    },
+    "wall-module": {
+      "file": "glb/wall-module.glb",
+      "size": [
+        0.8,
+        2.33,
+        2.14
+      ],
+      "bounds": {
+        "min": [
+          -0.4,
+          0,
+          -0.16
+        ],
+        "max": [
+          0.4,
+          2.331,
+          1.98
+        ]
+      },
+      "tris": 536,
+      "origin": "floor, centre of the row; inner face at z = 0, wall goes back to z = -0.16; tile along X every 0.8 m",
+      "sockets": {
+        "window": [
+          0,
+          1.13,
+          -0.126
+        ],
+        "shade": [
+          0,
+          1.3,
+          -0.1
+        ],
+        "bin": [
+          0,
+          1.65,
+          -0.066
+        ],
+        "ledge": [
+          0,
+          0.69,
+          -0.05
+        ]
+      },
+      "v": "9e06a919f0"
+    },
+    "wall-module-exit": {
+      "file": "glb/wall-module-exit.glb",
+      "size": [
+        0.8,
+        2.33,
+        2.14
+      ],
+      "bounds": {
+        "min": [
+          -0.4,
+          0,
+          -0.16
+        ],
+        "max": [
+          0.4,
+          2.331,
+          1.98
+        ]
+      },
+      "tris": 684,
+      "origin": "as wall-module",
+      "sockets": {
+        "window": [
+          0,
+          1.13,
+          -0.126
+        ],
+        "shade": [
+          0,
+          1.3,
+          -0.1
+        ],
+        "bin": [
+          0,
+          1.65,
+          -0.066
+        ],
+        "ledge": [
+          0,
+          0.69,
+          -0.05
+        ],
+        "hatchHandle": [
+          0,
+          1.425,
+          -0.032
+        ]
+      },
+      "v": "3681d3d5a9"
+    },
+    "window-shade": {
+      "file": "glb/window-shade.glb",
+      "size": [
+        0.27,
+        0.35,
+        0.04
+      ],
+      "bounds": {
+        "min": [
+          -0.135,
+          -0.35,
+          -0.01
+        ],
+        "max": [
+          0.135,
+          0,
+          0.027
+        ]
+      },
+      "tris": 48,
+      "origin": "top edge centre (wall-module socket shade); open = move up 0.34",
+      "sockets": {
+        "pull": [
+          0,
+          -0.32,
+          0.03
+        ]
+      },
+      "v": "9f4e643870"
+    },
+    "bin-module": {
+      "file": "glb/bin-module.glb",
+      "size": [
+        0.8,
+        0.41,
+        0.81
+      ],
+      "bounds": {
+        "min": [
+          -0.4,
+          -0.01,
+          -0.004
+        ],
+        "max": [
+          0.4,
+          0.4,
+          0.804
+        ]
+      },
+      "tris": 336,
+      "origin": "lower back edge centre (wall-module socket bin); opening faces +Z",
+      "sockets": {
+        "door": [
+          0,
+          0.4,
+          0.82
+        ],
+        "bag": [
+          0,
+          0.095,
+          0.42
+        ],
+        "call": [
+          0.24,
+          0.01,
+          0.5
+        ],
+        "light1": [
+          0.12,
+          0,
+          0.5
+        ],
+        "light2": [
+          -0.12,
+          0,
+          0.5
+        ],
+        "vent": [
+          -0.24,
+          0,
+          0.5
+        ],
+        "sign": [
+          0,
+          0.035,
+          0.74
+        ]
+      },
+      "v": "69132cdd6c"
+    },
+    "bin-door": {
+      "file": "glb/bin-door.glb",
+      "size": [
+        0.78,
+        0.36,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.39,
+          -0.36,
+          -0.023
+        ],
+        "max": [
+          0.39,
+          0,
+          0.045
+        ]
+      },
+      "tris": 72,
+      "origin": "top edge = hinge (bin-module socket door); rotate about local X (negative = swing up and open)",
+      "sockets": {
+        "latch": [
+          0,
+          -0.3,
+          0.045
+        ]
+      },
+      "v": "194cac8ec7"
+    },
+    "call-light": {
+      "file": "glb/call-light.glb",
+      "size": [
+        0.07,
+        0.03,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.034,
+          -0.034,
+          -0.034
+        ],
+        "max": [
+          0.034,
+          0,
+          0.034
+        ]
+      },
+      "tris": 96,
+      "origin": "top centre (mount); the dome hangs down -Y",
+      "sockets": {},
+      "recolour": {
+        "call-light": "the dome"
+      },
+      "v": "5b83749631"
+    },
+    "seatbelt-sign": {
+      "file": "glb/seatbelt-sign.glb",
+      "size": [
+        0.5,
+        0.23,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.25,
+          -0.23,
+          -0.039
+        ],
+        "max": [
+          0.25,
+          0,
+          0.039
+        ]
+      },
+      "tris": 184,
+      "origin": "top of the hanger rods (bin-module socket sign or the ceiling)",
+      "sockets": {},
+      "v": "b1b3dfd256"
+    },
+    "ceiling-end": {
+      "file": "glb/ceiling-end.glb",
+      "size": [
+        3.92,
+        0.42,
+        0.03
+      ],
+      "bounds": {
+        "min": [
+          -1.96,
+          1.92,
+          -0.015
+        ],
+        "max": [
+          1.96,
+          2.335,
+          0.015
+        ]
+      },
+      "tris": 56,
+      "origin": "floor, cabin middle, at the end of the bin rows; spans the cabin width (3.9 m)",
+      "sockets": {},
+      "v": "e407724aa9"
+    },
+    "exit-sign": {
+      "file": "glb/exit-sign.glb",
+      "size": [
+        0.25,
+        0.12,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.125,
+          -0.12,
+          -0.029
+        ],
+        "max": [
+          0.125,
+          0,
+          0.029
+        ]
+      },
+      "tris": 304,
+      "origin": "top of the hanger rods (on the ceiling); faces +Z and -Z",
+      "sockets": {},
+      "v": "038cca4ffb"
+    },
+    "floor-light": {
+      "file": "glb/floor-light.glb",
+      "size": [
+        0.12,
+        0.02,
+        0.3
+      ],
+      "bounds": {
+        "min": [
+          -0.06,
+          0,
+          -0.15
+        ],
+        "max": [
+          0.06,
+          0.02,
+          0.15
+        ]
+      },
+      "tris": 24,
+      "origin": "floor centre; long axis Z",
+      "sockets": {},
+      "v": "d547cef181"
+    },
+    "galley": {
+      "file": "glb/galley.glb",
+      "size": [
+        1.13,
+        1.32,
+        0.56
+      ],
+      "bounds": {
+        "min": [
+          -0.565,
+          0,
+          -0.275
+        ],
+        "max": [
+          0.56,
+          1.32,
+          0.288
+        ]
+      },
+      "tris": 644,
+      "origin": "floor centre; front faces +Z",
+      "sockets": {
+        "latch": [
+          -0.19,
+          0.85,
+          0.29
+        ],
+        "bay": [
+          -0.37,
+          0,
+          0.275
+        ],
+        "bay2": [
+          -0.01,
+          0,
+          0.275
+        ],
+        "water": [
+          -0.27,
+          1.19,
+          -0.1
+        ],
+        "ice": [
+          0.02,
+          1.04,
+          0.1
+        ],
+        "worktop": [
+          0.02,
+          1.04,
+          0
+        ],
+        "coffee": [
+          0.33,
+          1.064,
+          -0.06
+        ]
+      },
+      "note": "bay = floor at the front of the drinks cart bay (cart end flush here, cart runs in along -Z)",
+      "v": "ebaa72ffcc"
+    },
+    "galley-upper": {
+      "file": "glb/galley-upper.glb",
+      "size": [
+        1.11,
+        0.9,
+        0.41
+      ],
+      "bounds": {
+        "min": [
+          -0.556,
+          0,
+          -0.001
+        ],
+        "max": [
+          0.556,
+          0.9,
+          0.413
+        ]
+      },
+      "tris": 192,
+      "origin": "bottom back edge centre; front faces +Z",
+      "sockets": {},
+      "v": "3c5748a434"
+    },
+    "ice-bucket": {
+      "file": "glb/ice-bucket.glb",
+      "size": [
+        0.2,
+        0.24,
+        0.17
+      ],
+      "bounds": {
+        "min": [
+          -0.102,
+          0,
+          -0.087
+        ],
+        "max": [
+          0.102,
+          0.241,
+          0.087
+        ]
+      },
+      "tris": 312,
+      "origin": "base centre",
+      "sockets": {
+        "scoop": [
+          0,
+          0.16,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0.095,
+          0.125,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "df51e56606"
+    },
+    "lavatory": {
+      "file": "glb/lavatory.glb",
+      "size": [
+        1.23,
+        2.1,
+        0.74
+      ],
+      "bounds": {
+        "min": [
+          -0.61,
+          0,
+          -0.33
+        ],
+        "max": [
+          0.62,
+          2.1,
+          0.412
+        ]
+      },
+      "tris": 392,
+      "origin": "floor centre; front faces +Z (door face at z 0.325)",
+      "sockets": {
+        "handle": [
+          0.3,
+          1,
+          0.413
+        ],
+        "sign": [
+          0.27,
+          1.2,
+          0.39
+        ],
+        "door": [
+          0.3,
+          0,
+          0.34
+        ]
+      },
+      "recolour": {
+        "lav-sign": "the slider block (green vacant / red occupied)"
+      },
+      "v": "210dab33fb"
+    },
+    "rear-locker": {
+      "file": "glb/rear-locker.glb",
+      "size": [
+        0.5,
+        0.6,
+        0.32
+      ],
+      "bounds": {
+        "min": [
+          -0.25,
+          0,
+          -0.15
+        ],
+        "max": [
+          0.25,
+          0.6,
+          0.17
+        ]
+      },
+      "tris": 132,
+      "origin": "bottom centre; back at z = -0.15, opening faces +Z",
+      "sockets": {
+        "blanket": [
+          -0.08,
+          0.025,
+          0
+        ],
+        "sickbag": [
+          0.165,
+          0.025,
+          0
+        ]
+      },
+      "v": "c011b34047"
+    },
+    "jump-seat": {
+      "file": "glb/jump-seat.glb",
+      "size": [
+        0.45,
+        1.25,
+        0.4
+      ],
+      "bounds": {
+        "min": [
+          -0.225,
+          0,
+          -0.21
+        ],
+        "max": [
+          0.225,
+          1.25,
+          0.19
+        ]
+      },
+      "tris": 204,
+      "origin": "floor centre; wall plate back at z = -0.21; faces +Z",
+      "sockets": {
+        "sit": [
+          0,
+          0.505,
+          0.02
+        ],
+        "buckle": [
+          0,
+          0.79,
+          -0.075
+        ]
+      },
+      "v": "b5a9efc16f"
+    },
+    "review-card": {
+      "file": "glb/review-card.glb",
+      "size": [
+        0.16,
+        0.23,
+        0.04
+      ],
+      "bounds": {
+        "min": [
+          -0.08,
+          0,
+          -0.013
+        ],
+        "max": [
+          0.08,
+          0.232,
+          0.022
+        ]
+      },
+      "tris": 96,
+      "origin": "bottom centre; front faces +Z",
+      "sockets": {
+        "clip": [
+          0,
+          0.205,
+          0
+        ]
+      },
+      "v": "fa8e9734ac"
+    },
+    "handset-cradle": {
+      "file": "glb/handset-cradle.glb",
+      "size": [
+        0.12,
+        0.32,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.06,
+          0,
+          -0.03
+        ],
+        "max": [
+          0.06,
+          0.315,
+          0.027
+        ]
+      },
+      "tris": 156,
+      "origin": "bottom centre; back at z = -0.03",
+      "sockets": {
+        "handset": [
+          0,
+          0.205,
+          0.025
+        ]
+      },
+      "v": "f1fe67232e"
+    },
+    "handset": {
+      "file": "glb/handset.glb",
+      "size": [
+        0.06,
+        0.22,
+        0.05
+      ],
+      "bounds": {
+        "min": [
+          -0.03,
+          -0.111,
+          -0.025
+        ],
+        "max": [
+          0.03,
+          0.111,
+          0.03
+        ]
+      },
+      "tris": 72,
+      "origin": "centre",
+      "sockets": {
+        "ear": [
+          0,
+          0.083,
+          0.03
+        ],
+        "mouth": [
+          0,
+          -0.083,
+          0.03
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0,
+          -0.01
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "2a61aa0f11"
+    },
+    "equipment-rack": {
+      "file": "glb/equipment-rack.glb",
+      "size": [
+        0.54,
+        1.7,
+        0.23
+      ],
+      "bounds": {
+        "min": [
+          -0.271,
+          0,
+          -0.111
+        ],
+        "max": [
+          0.271,
+          1.7,
+          0.121
+        ]
+      },
+      "tris": 168,
+      "origin": "floor centre; back at z = -0.11; faces +Z",
+      "sockets": {
+        "shelf1": [
+          0,
+          0.3,
+          0
+        ],
+        "shelf2": [
+          0,
+          0.86,
+          0
+        ],
+        "shelf3": [
+          0,
+          1.22,
+          0
+        ],
+        "slot1": [
+          -0.12,
+          0.3,
+          0
+        ],
+        "slot2": [
+          0.12,
+          0.3,
+          0
+        ],
+        "slot3": [
+          0,
+          0.86,
+          0
+        ],
+        "slot4": [
+          0,
+          1.22,
+          0
+        ]
+      },
+      "note": "slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf",
+      "v": "88a7be6255"
+    },
+    "status-tag-ok": {
+      "file": "glb/status-tag-ok.glb",
+      "size": [
+        0.1,
+        0.08,
+        0.03
+      ],
+      "bounds": {
+        "min": [
+          -0.05,
+          -0.07,
+          -0.014
+        ],
+        "max": [
+          0.05,
+          0.009,
+          0.014
+        ]
+      },
+      "tris": 96,
+      "origin": "hang loop (top centre)",
+      "sockets": {},
+      "v": "f6f6dfe62d"
+    },
+    "status-tag-bad": {
+      "file": "glb/status-tag-bad.glb",
+      "size": [
+        0.1,
+        0.08,
+        0.03
+      ],
+      "bounds": {
+        "min": [
+          -0.05,
+          -0.07,
+          -0.014
+        ],
+        "max": [
+          0.05,
+          0.009,
+          0.014
+        ]
+      },
+      "tris": 100,
+      "origin": "hang loop (top centre)",
+      "sockets": {},
+      "v": "285b6370de"
+    },
+    "demo-stand": {
+      "file": "glb/demo-stand.glb",
+      "size": [
+        0.6,
+        1.7,
+        0.3
+      ],
+      "bounds": {
+        "min": [
+          -0.3,
+          0,
+          -0.15
+        ],
+        "max": [
+          0.3,
+          1.7,
+          0.15
+        ]
+      },
+      "tris": 432,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "peg1": [
+          -0.16,
+          1.45,
+          0.085
+        ],
+        "peg2": [
+          -0.16,
+          1.15,
+          0.085
+        ],
+        "peg3": [
+          -0.16,
+          0.85,
+          0.085
+        ],
+        "peg4": [
+          0.16,
+          1.45,
+          0.085
+        ],
+        "peg5": [
+          0.16,
+          1.15,
+          0.085
+        ],
+        "peg6": [
+          0.16,
+          0.85,
+          0.085
+        ]
+      },
+      "note": "peg1-3 left column top to bottom, peg4-6 right column",
+      "v": "60fc2f1bc2"
+    },
+    "passenger-seated-a": {
+      "file": "glb/passenger-seated-a.glb",
+      "size": [
+        0.5,
+        1.33,
+        0.8
+      ],
+      "bounds": {
+        "min": [
+          -0.248,
+          0,
+          -0.287
+        ],
+        "max": [
+          0.248,
+          1.326,
+          0.511
+        ]
+      },
+      "tris": 1111,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.19,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.196,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "baf1694bfe"
+    },
+    "passenger-seated-b": {
+      "file": "glb/passenger-seated-b.glb",
+      "size": [
+        0.45,
+        1.33,
+        0.74
+      ],
+      "bounds": {
+        "min": [
+          -0.225,
+          0,
+          -0.233
+        ],
+        "max": [
+          0.225,
+          1.326,
+          0.511
+        ]
+      },
+      "tris": 1123,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.172,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.178,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "df31cb55c2"
+    },
+    "passenger-seated-c": {
+      "file": "glb/passenger-seated-c.glb",
+      "size": [
+        0.45,
+        1.38,
+        0.76
+      ],
+      "bounds": {
+        "min": [
+          -0.225,
+          0,
+          -0.252
+        ],
+        "max": [
+          0.225,
+          1.378,
+          0.511
+        ]
+      },
+      "tris": 1107,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.172,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.178,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "e6af54e5f3"
+    },
+    "passenger-seated-d": {
+      "file": "glb/passenger-seated-d.glb",
+      "size": [
+        0.5,
+        1.39,
+        0.77
+      ],
+      "bounds": {
+        "min": [
+          -0.248,
+          0,
+          -0.261
+        ],
+        "max": [
+          0.248,
+          1.392,
+          0.511
+        ]
+      },
+      "tris": 1135,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.19,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.196,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "3e1cba6a52"
+    },
+    "passenger-seated-e": {
+      "file": "glb/passenger-seated-e.glb",
+      "size": [
+        0.5,
+        1.33,
+        0.75
+      ],
+      "bounds": {
+        "min": [
+          -0.248,
+          0,
+          -0.241
+        ],
+        "max": [
+          0.248,
+          1.326,
+          0.511
+        ]
+      },
+      "tris": 1255,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.19,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.196,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "27ff6dcdef"
+    },
+    "passenger-seated-f": {
+      "file": "glb/passenger-seated-f.glb",
+      "size": [
+        0.46,
+        1.33,
+        0.86
+      ],
+      "bounds": {
+        "min": [
+          -0.228,
+          0,
+          -0.353
+        ],
+        "max": [
+          0.228,
+          1.326,
+          0.511
+        ]
+      },
+      "tris": 1259,
+      "origin": "seat floor centre (drops straight into seat-base); faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.6,
+          0.12
+        ],
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "handL": [
+          0.1,
+          0.64,
+          0.22
+        ],
+        "handR": [
+          -0.1,
+          0.64,
+          0.22
+        ],
+        "shoulderL": [
+          0.172,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.178,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "57cae73919"
+    },
+    "passenger-child-seated": {
+      "file": "glb/passenger-child-seated.glb",
+      "size": [
+        0.38,
+        1,
+        0.55
+      ],
+      "bounds": {
+        "min": [
+          -0.189,
+          0.12,
+          -0.237
+        ],
+        "max": [
+          0.189,
+          1.123,
+          0.315
+        ]
+      },
+      "tris": 1131,
+      "origin": "seat floor centre; faces +Z",
+      "sockets": {
+        "lap": [
+          0,
+          0.552,
+          0.033
+        ],
+        "head": [
+          0,
+          0.935,
+          -0.114
+        ],
+        "handL": [
+          0.072,
+          0.581,
+          0.105
+        ],
+        "handR": [
+          -0.072,
+          0.581,
+          0.105
+        ],
+        "shoulderL": [
+          0.124,
+          0.769,
+          -0.147
+        ],
+        "elbowL": [
+          0.128,
+          0.585,
+          -0.086
+        ],
+        "wristL": [
+          0.081,
+          0.571,
+          0.069
+        ]
+      },
+      "v": "d98856e242"
+    },
+    "passenger-standing-a": {
+      "file": "glb/passenger-standing-a.glb",
+      "size": [
+        0.53,
+        1.73,
+        0.46
+      ],
+      "bounds": {
+        "min": [
+          -0.263,
+          0,
+          -0.136
+        ],
+        "max": [
+          0.263,
+          1.726,
+          0.322
+        ]
+      },
+      "tris": 999,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "217a65d983"
+    },
+    "passenger-standing-b": {
+      "file": "glb/passenger-standing-b.glb",
+      "size": [
+        0.48,
+        1.72,
+        0.46
+      ],
+      "bounds": {
+        "min": [
+          -0.241,
+          0,
+          -0.137
+        ],
+        "max": [
+          0.241,
+          1.716,
+          0.322
+        ]
+      },
+      "tris": 1023,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "795d66ac57"
+    },
+    "ground-staff": {
+      "file": "glb/ground-staff.glb",
+      "size": [
+        0.64,
+        1.72,
+        0.32
+      ],
+      "bounds": {
+        "min": [
+          -0.263,
+          0,
+          -0.136
+        ],
+        "max": [
+          0.381,
+          1.722,
+          0.181
+        ]
+      },
+      "tris": 1191,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "cdcbcf56d3"
+    },
+    "crew-seated": {
+      "file": "glb/crew-seated.glb",
+      "size": [
+        0.45,
+        1.38,
+        0.76
+      ],
+      "bounds": {
+        "min": [
+          -0.225,
+          0,
+          -0.252
+        ],
+        "max": [
+          0.225,
+          1.378,
+          0.511
+        ]
+      },
+      "tris": 1231,
+      "origin": "seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z",
+      "sockets": {
+        "head": [
+          0,
+          1.132,
+          -0.085
+        ],
+        "shoulderL": [
+          0.172,
+          0.901,
+          -0.131
+        ],
+        "elbowL": [
+          0.178,
+          0.645,
+          -0.045
+        ],
+        "wristL": [
+          0.112,
+          0.626,
+          0.17
+        ]
+      },
+      "v": "357a7e23e2"
+    },
+    "crew-body": {
+      "file": "glb/crew-body.glb",
+      "size": [
+        0.45,
+        1.44,
+        0.3
+      ],
+      "bounds": {
+        "min": [
+          -0.226,
+          0,
+          -0.118
+        ],
+        "max": [
+          0.226,
+          1.442,
+          0.181
+        ]
+      },
+      "tris": 492,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "neck": [
+          0,
+          1.4,
+          0
+        ]
+      },
+      "v": "cfdc2fd07c"
+    },
+    "crew-head": {
+      "file": "glb/crew-head.glb",
+      "size": [
+        0.27,
+        0.36,
+        0.3
+      ],
+      "bounds": {
+        "min": [
+          -0.136,
+          -0.145,
+          -0.282
+        ],
+        "max": [
+          0.136,
+          0.211,
+          0.023
+        ]
+      },
+      "tris": 539,
+      "origin": "between the eyes (where the headset is); faces +Z",
+      "sockets": {},
+      "v": "d978bb8a80"
+    },
+    "crew-hand": {
+      "file": "glb/crew-hand.glb",
+      "size": [
+        0.13,
+        0.11,
+        0.21
+      ],
+      "bounds": {
+        "min": [
+          -0.055,
+          -0.055,
+          -0.099
+        ],
+        "max": [
+          0.077,
+          0.055,
+          0.112
+        ]
+      },
+      "tris": 100,
+      "origin": "the palm; fingers toward -Z, cuff toward +Z",
+      "sockets": {},
+      "v": "c00c438e11"
+    },
+    "boarding-pass": {
+      "file": "glb/boarding-pass.glb",
+      "size": [
+        0.15,
+        0.09,
+        0.01
+      ],
+      "bounds": {
+        "min": [
+          -0.075,
+          -0.045,
+          -0.006
+        ],
+        "max": [
+          0.075,
+          0.045,
+          0.006
+        ]
+      },
+      "tris": 96,
+      "origin": "centre",
+      "sockets": {},
+      "grip": {
+        "position": [
+          -0.05,
+          -0.01,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "2168557295"
+    },
+    "big-bag": {
+      "file": "glb/big-bag.glb",
+      "size": [
+        0.41,
+        0.56,
+        0.29
+      ],
+      "bounds": {
+        "min": [
+          -0.205,
+          0,
+          -0.145
+        ],
+        "max": [
+          0.205,
+          0.561,
+          0.145
+        ]
+      },
+      "tris": 280,
+      "origin": "floor centre; front faces +Z",
+      "sockets": {
+        "tag": [
+          0.09,
+          0.535,
+          -0.1
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.545,
+          -0.1
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "87b1002b93"
+    },
+    "bag-tag": {
+      "file": "glb/bag-tag.glb",
+      "size": [
+        0.06,
+        0.14,
+        0.01
+      ],
+      "bounds": {
+        "min": [
+          -0.03,
+          -0.14,
+          -0.005
+        ],
+        "max": [
+          0.03,
+          0.004,
+          0.005
+        ]
+      },
+      "tris": 172,
+      "origin": "top of the loop (hang point)",
+      "sockets": {},
+      "v": "6eb0b99d2a"
+    },
+    "blanket": {
+      "file": "glb/blanket.glb",
+      "size": [
+        0.3,
+        0.08,
+        0.22
+      ],
+      "bounds": {
+        "min": [
+          -0.152,
+          0,
+          -0.112
+        ],
+        "max": [
+          0.152,
+          0.078,
+          0.11
+        ]
+      },
+      "tris": 92,
+      "origin": "base centre",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.035,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "ba76ddfe77"
+    },
+    "sick-bag": {
+      "file": "glb/sick-bag.glb",
+      "size": [
+        0.12,
+        0.19,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.062,
+          0,
+          -0.031
+        ],
+        "max": [
+          0.062,
+          0.191,
+          0.032
+        ]
+      },
+      "tris": 36,
+      "origin": "base centre",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.16,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "fac8aee7ee"
+    },
+    "belt-open": {
+      "file": "glb/belt-open.glb",
+      "size": [
+        0.31,
+        0.16,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.157,
+          -0.094,
+          -0.023
+        ],
+        "max": [
+          0.157,
+          0.061,
+          0.034
+        ]
+      },
+      "tris": 96,
+      "origin": "the lap point between the ends (put it on a seated passenger socket lap)",
+      "sockets": {},
+      "v": "b312a388d8"
+    },
+    "laptop": {
+      "file": "glb/laptop.glb",
+      "size": [
+        0.3,
+        0.21,
+        0.27
+      ],
+      "bounds": {
+        "min": [
+          -0.15,
+          0,
+          -0.168
+        ],
+        "max": [
+          0.15,
+          0.211,
+          0.105
+        ]
+      },
+      "tris": 60,
+      "origin": "base centre",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.01,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "a2e1826ed3"
+    },
+    "aisle-bag": {
+      "file": "glb/aisle-bag.glb",
+      "size": [
+        0.36,
+        0.28,
+        0.22
+      ],
+      "bounds": {
+        "min": [
+          -0.181,
+          0,
+          -0.101
+        ],
+        "max": [
+          0.181,
+          0.28,
+          0.115
+        ]
+      },
+      "tris": 144,
+      "origin": "floor centre",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.27,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "5b2ea4872b"
+    },
+    "fire-device": {
+      "file": "glb/fire-device.glb",
+      "size": [
+        0.15,
+        0.03,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.074,
+          0,
+          -0.035
+        ],
+        "max": [
+          0.077,
+          0.029,
+          0.041
+        ]
+      },
+      "tris": 156,
+      "origin": "base centre",
+      "sockets": {
+        "hot": [
+          0.06,
+          0.02,
+          0.025
+        ]
+      },
+      "grip": {
+        "position": [
+          -0.02,
+          0.01,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "455c9164d6"
+    },
+    "containment-bag": {
+      "file": "glb/containment-bag.glb",
+      "size": [
+        0.29,
+        0.24,
+        0.27
+      ],
+      "bounds": {
+        "min": [
+          -0.145,
+          0,
+          -0.125
+        ],
+        "max": [
+          0.145,
+          0.241,
+          0.143
+        ]
+      },
+      "tris": 180,
+      "origin": "floor centre; front faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.23,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "32f49cb327"
+    },
+    "slide": {
+      "file": "glb/slide.glb",
+      "size": [
+        1.01,
+        0.43,
+        3.24
+      ],
+      "bounds": {
+        "min": [
+          -0.504,
+          0.001,
+          -3.228
+        ],
+        "max": [
+          0.504,
+          0.429,
+          0.01
+        ]
+      },
+      "tris": 840,
+      "origin": "door sill, floor level, centre; the slide runs out along -Z",
+      "sockets": {
+        "sill": [
+          0,
+          0,
+          0
+        ],
+        "foot": [
+          0,
+          0,
+          -3.2
+        ]
+      },
+      "v": "8287639164"
+    },
+    "flame": {
+      "file": "glb/flame.glb",
+      "size": [
+        0.16,
+        0.3,
+        0.19
+      ],
+      "bounds": {
+        "min": [
+          -0.073,
+          0,
+          -0.105
+        ],
+        "max": [
+          0.088,
+          0.3,
+          0.082
+        ]
+      },
+      "tris": 240,
+      "origin": "base centre; the bright tongues face +Z",
+      "sockets": {},
+      "v": "bf8a94a44a"
+    },
+    "oxygen-bottle": {
+      "file": "glb/oxygen-bottle.glb",
+      "size": [
+        0.13,
+        0.41,
+        0.14
+      ],
+      "bounds": {
+        "min": [
+          -0.063,
+          0,
+          -0.053
+        ],
+        "max": [
+          0.064,
+          0.412,
+          0.084
+        ]
+      },
+      "tris": 468,
+      "origin": "base centre",
+      "sockets": {
+        "mask": [
+          0,
+          0.1,
+          0.085
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.2,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "9f89ac7d05"
+    },
+    "first-aid-kit": {
+      "file": "glb/first-aid-kit.glb",
+      "size": [
+        0.3,
+        0.23,
+        0.11
+      ],
+      "bounds": {
+        "min": [
+          -0.152,
+          0,
+          -0.05
+        ],
+        "max": [
+          0.152,
+          0.231,
+          0.056
+        ]
+      },
+      "tris": 120,
+      "origin": "base centre; cross faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.22,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "bff5849efa"
+    },
+    "megaphone": {
+      "file": "glb/megaphone.glb",
+      "size": [
+        0.17,
+        0.22,
+        0.35
+      ],
+      "bounds": {
+        "min": [
+          -0.084,
+          -0.004,
+          -0.168
+        ],
+        "max": [
+          0.084,
+          0.213,
+          0.178
+        ]
+      },
+      "tris": 304,
+      "origin": "base (bottom of the grip)",
+      "sockets": {
+        "mouth": [
+          0,
+          0.125,
+          0.18
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.035,
+          -0.072
+        ],
+        "rotation": [
+          -90,
+          0,
+          -90
+        ]
+      },
+      "v": "2e6c9d8f79"
+    },
+    "smoke-hood": {
+      "file": "glb/smoke-hood.glb",
+      "size": [
+        0.22,
+        0.29,
+        0.1
+      ],
+      "bounds": {
+        "min": [
+          -0.11,
+          0,
+          -0.045
+        ],
+        "max": [
+          0.11,
+          0.29,
+          0.054
+        ]
+      },
+      "tris": 164,
+      "origin": "base centre; pictogram faces +Z",
+      "sockets": {
+        "tab": [
+          0.07,
+          0.25,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.12,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "82ad9e8c35"
+    },
+    "fire-bag": {
+      "file": "glb/fire-bag.glb",
+      "size": [
+        0.3,
+        0.34,
+        0.09
+      ],
+      "bounds": {
+        "min": [
+          -0.15,
+          0,
+          -0.038
+        ],
+        "max": [
+          0.15,
+          0.338,
+          0.057
+        ]
+      },
+      "tris": 152,
+      "origin": "base centre; pictogram faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.3,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "54dd4f7731"
+    },
+    "aed": {
+      "file": "glb/aed.glb",
+      "size": [
+        0.31,
+        0.27,
+        0.11
+      ],
+      "bounds": {
+        "min": [
+          -0.153,
+          0,
+          -0.053
+        ],
+        "max": [
+          0.153,
+          0.271,
+          0.062
+        ]
+      },
+      "tris": 148,
+      "origin": "base centre; pictogram faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.26,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "2a13107cbb"
+    },
+    "torch": {
+      "file": "glb/torch.glb",
+      "size": [
+        0.05,
+        0.2,
+        0.05
+      ],
+      "bounds": {
+        "min": [
+          -0.026,
+          0,
+          -0.026
+        ],
+        "max": [
+          0.026,
+          0.202,
+          0.027
+        ]
+      },
+      "tris": 220,
+      "origin": "base (tail) centre; lens points +Y",
+      "sockets": {
+        "beam": [
+          0,
+          0.2,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.08,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "b805c296ac"
+    },
+    "life-vests": {
+      "file": "glb/life-vests.glb",
+      "size": [
+        0.32,
+        0.25,
+        0.22
+      ],
+      "bounds": {
+        "min": [
+          -0.16,
+          0,
+          -0.11
+        ],
+        "max": [
+          0.16,
+          0.247,
+          0.11
+        ]
+      },
+      "tris": 192,
+      "origin": "base centre; open side faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          0.235,
+          -0.1
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "8aefcfe0d5"
+    },
+    "fire-kit": {
+      "file": "glb/fire-kit.glb",
+      "size": [
+        0.34,
+        0.26,
+        0.21
+      ],
+      "bounds": {
+        "min": [
+          -0.172,
+          0,
+          -0.11
+        ],
+        "max": [
+          0.172,
+          0.265,
+          0.102
+        ]
+      },
+      "tris": 304,
+      "origin": "base centre",
+      "sockets": {
+        "extinguisher": [
+          -0.09,
+          0.02,
+          -0.035
+        ],
+        "gloves": [
+          0.06,
+          0.17,
+          0.02
+        ],
+        "bag": [
+          0.07,
+          0.145,
+          -0.02
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "39ce14a818"
+    },
+    "demo-belt": {
+      "file": "glb/demo-belt.glb",
+      "size": [
+        0.43,
+        0.07,
+        0.08
+      ],
+      "bounds": {
+        "min": [
+          -0.215,
+          -0.014,
+          -0.04
+        ],
+        "max": [
+          0.215,
+          0.054,
+          0.04
+        ]
+      },
+      "tris": 72,
+      "origin": "centre",
+      "sockets": {
+        "buckle": [
+          0.03,
+          0.02,
+          0
+        ]
+      },
+      "grip": {
+        "position": [
+          -0.16,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          90
+        ]
+      },
+      "v": "6b68e876e6"
+    },
+    "demo-exits": {
+      "file": "glb/demo-exits.glb",
+      "size": [
+        0.3,
+        0.2,
+        0.02
+      ],
+      "bounds": {
+        "min": [
+          -0.15,
+          -0.1,
+          -0.012
+        ],
+        "max": [
+          0.15,
+          0.1,
+          0.012
+        ]
+      },
+      "tris": 60,
+      "origin": "centre; arrow faces +Z and points +X",
+      "sockets": {},
+      "grip": {
+        "position": [
+          -0.13,
+          0,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "524b0973e2"
+    },
+    "demo-mask": {
+      "file": "glb/demo-mask.glb",
+      "size": [
+        0.17,
+        0.41,
+        0.17
+      ],
+      "bounds": {
+        "min": [
+          -0.084,
+          -0.209,
+          -0.139
+        ],
+        "max": [
+          0.084,
+          0.201,
+          0.03
+        ]
+      },
+      "tris": 344,
+      "origin": "centre of the mask cup",
+      "sockets": {
+        "face": [
+          0,
+          0,
+          0.03
+        ]
+      },
+      "grip": {
+        "position": [
+          0.05,
+          0.18,
+          -0.04
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "17dc04cf3b"
+    },
+    "demo-vest": {
+      "file": "glb/demo-vest.glb",
+      "size": [
+        0.46,
+        0.53,
+        0.11
+      ],
+      "bounds": {
+        "min": [
+          -0.23,
+          -0.292,
+          -0.03
+        ],
+        "max": [
+          0.23,
+          0.235,
+          0.077
+        ]
+      },
+      "tris": 292,
+      "origin": "centre",
+      "sockets": {
+        "toggleL": [
+          -0.13,
+          -0.27,
+          0.045
+        ],
+        "toggleR": [
+          0.13,
+          -0.27,
+          0.045
+        ],
+        "mouthTube": [
+          0.11,
+          0.2,
+          0.062
+        ]
+      },
+      "grip": {
+        "position": [
+          0,
+          0.22,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "1fc05dc4ed"
+    },
+    "demo-card": {
+      "file": "glb/demo-card.glb",
+      "size": [
+        0.27,
+        0.22,
+        0.05
+      ],
+      "bounds": {
+        "min": [
+          -0.136,
+          -0.11,
+          -0.008
+        ],
+        "max": [
+          0.136,
+          0.11,
+          0.045
+        ]
+      },
+      "tris": 204,
+      "origin": "centre (the spine)",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          -0.09,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "5bd35c061d"
+    },
+    "demo-devices": {
+      "file": "glb/demo-devices.glb",
+      "size": [
+        0.08,
+        0.16,
+        0.03
+      ],
+      "bounds": {
+        "min": [
+          -0.042,
+          -0.08,
+          -0.011
+        ],
+        "max": [
+          0.042,
+          0.08,
+          0.016
+        ]
+      },
+      "tris": 104,
+      "origin": "centre; screen faces +Z",
+      "sockets": {},
+      "grip": {
+        "position": [
+          0,
+          -0.03,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          180
+        ]
+      },
+      "v": "f12b8cc5ad"
+    },
+    "briefing-table": {
+      "file": "glb/briefing-table.glb",
+      "size": [
+        1.82,
+        1.11,
+        0.82
+      ],
+      "bounds": {
+        "min": [
+          -0.911,
+          0,
+          -0.411
+        ],
+        "max": [
+          0.911,
+          1.11,
+          0.411
+        ]
+      },
+      "tris": 372,
+      "origin": "floor centre; long side along X",
+      "sockets": {
+        "top": [
+          0,
+          1.02,
+          0
+        ]
+      },
+      "v": "af09c961fb"
+    },
+    "briefing-screen": {
+      "file": "glb/briefing-screen.glb",
+      "size": [
+        1.7,
+        1,
+        0.09
+      ],
+      "bounds": {
+        "min": [
+          -0.85,
+          -0.5,
+          0
+        ],
+        "max": [
+          0.85,
+          0.5,
+          0.088
+        ]
+      },
+      "tris": 60,
+      "origin": "back centre on the wall; front faces +Z",
+      "sockets": {
+        "face": [
+          0,
+          0,
+          0.09
+        ]
+      },
+      "note": "the drawn face is 1.6 x 0.9 m at socket face",
+      "v": "76add3e8ba"
+    },
+    "crew-trolley": {
+      "file": "glb/crew-trolley.glb",
+      "size": [
+        0.4,
+        1.03,
+        0.27
+      ],
+      "bounds": {
+        "min": [
+          -0.2,
+          0,
+          -0.125
+        ],
+        "max": [
+          0.2,
+          1.028,
+          0.147
+        ]
+      },
+      "tris": 208,
+      "origin": "floor centre; front pocket +Z",
+      "sockets": {},
+      "v": "09ffc62891"
+    },
+    "crew-lockers": {
+      "file": "glb/crew-lockers.glb",
+      "size": [
+        1.62,
+        1.93,
+        0.55
+      ],
+      "bounds": {
+        "min": [
+          -0.81,
+          0,
+          -0.26
+        ],
+        "max": [
+          0.81,
+          1.93,
+          0.29
+        ]
+      },
+      "tris": 372,
+      "origin": "floor centre; doors face +Z",
+      "sockets": {},
+      "v": "dd9814c5f5"
+    },
+    "wall-clock": {
+      "file": "glb/wall-clock.glb",
+      "size": [
+        0.42,
+        0.42,
+        0.07
+      ],
+      "bounds": {
+        "min": [
+          -0.208,
+          -0.208,
+          0
+        ],
+        "max": [
+          0.208,
+          0.208,
+          0.07
+        ]
+      },
+      "tris": 340,
+      "origin": "back centre on the wall; face +Z",
+      "sockets": {},
+      "v": "4b9076c7d3"
+    },
+    "question-card": {
+      "file": "glb/question-card.glb",
+      "size": [
+        0.22,
+        0.19,
+        0.06
+      ],
+      "bounds": {
+        "min": [
+          -0.11,
+          0,
+          -0.03
+        ],
+        "max": [
+          0.11,
+          0.186,
+          0.03
+        ]
+      },
+      "tris": 48,
+      "origin": "base centre; card faces +Z",
+      "sockets": {
+        "face": [
+          0,
+          0.115,
+          0.006
+        ]
+      },
+      "v": "dd735c295e"
+    }
   }
- }
 }

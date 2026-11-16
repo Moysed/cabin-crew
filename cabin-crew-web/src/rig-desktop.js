@@ -2,7 +2,7 @@
 // Eye height 1.6 m. The walls (and the galley and lavatory blocks) keep you in the cabin, the jet bridge and the
 // crew room (layout.js canStand: two separate scenes, a fade takes you from one to the other). Seats do not stop you.
 import * as THREE from 'three';
-import { CABIN, GALLEY, LAV, canStand } from './cabin/layout.js';
+import { CABIN, BLOCKS, canStand } from './cabin/layout.js';
 
 const R = 0.25; // body radius
 const SPEED = 2.2; // m/s
@@ -46,7 +46,7 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
       p.x = Math.max(-CABIN.halfWidth + R, Math.min(CABIN.halfWidth - R, p.x));
       p.z = Math.max(CABIN.front + R, Math.min(CABIN.rear - R, p.z));
     }
-    for (const b of [GALLEY, LAV]) {
+    for (const b of BLOCKS) {
       const x0 = b.x0 - R, x1 = b.x1 + R, z0 = b.z0 - R, z1 = b.z1 + R;
       if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) continue;
       const push = [[p.x - x0, 'x', x0], [x1 - p.x, 'x', x1], [p.z - z0, 'z', z0], [z1 - p.z, 'z', z1]].sort((a, b2) => a[0] - b2[0])[0];
