@@ -290,7 +290,7 @@ function groundStaff(v) {
   return p;
 }
 
-// ------------------------------------------------------------------ cabin crew in the Fortal Air uniform
+// ------------------------------------------------------------------ cabin crew in the Fortal Airways uniform
 // navy suit over a white shirt, coral scarf, cream name badge, hair in a bun under a small navy cap with a coral band
 const CREW = { skin: SKIN[1], top: C.navy, bottom: C.navyD, shoes: C.black, sole: '#1d2026', jaw: 0.086, hair: HAIR.dark, style: 'bun', build: 'f', outfit: 'blazer', lash: true };
 const crewCap = (base, k = 1.1) => {
@@ -372,10 +372,10 @@ export const models = [
     desc: 'Ground staff at the door: amber hi-vis vest with grey reflective bands, ear defenders, left arm raised in a thumbs-up.',
     origin: 'floor centre; faces +Z', sockets: { head: [0, STAND_HEAD[1] + 0.11, STAND_HEAD[2]] } },
   { id: 'crew-seated', name: 'Crew Seated', tags: ['person', 'crew', 'seated', 'npc'], parts: crewSeat.parts,
-    desc: 'A cabin crew member in the Fortal Air uniform sitting in a jump seat: navy suit over a white shirt, coral scarf, cream badge, hair in a bun under a small navy cap.',
+    desc: 'A cabin crew member in the Fortal Airways uniform sitting in a jump seat: navy suit over a white shirt, coral scarf, cream badge, hair in a bun under a small navy cap.',
     origin: 'seat floor centre, hips at y 0.43 (lift it to the jump seat pad); faces +Z', sockets: { head: crewSeat.sockets.head, shoulderL: crewSeat.sockets.shoulderL, elbowL: crewSeat.sockets.elbowL, wristL: crewSeat.sockets.wristL } },
   { id: 'crew-body', name: 'Crew Body', tags: ['person', 'crew', 'player', 'avatar'], parts: crewBody(),
-    desc: 'The body of another player: standing in the Fortal Air uniform, with no head and no arms (head and hands are separate and follow the real ones).',
+    desc: 'The body of another player: standing in the Fortal Airways uniform, with no head and no arms (head and hands are separate and follow the real ones).',
     origin: 'floor centre; faces +Z', sockets: { neck: [0, 1.4, 0] } },
   { id: 'crew-head', name: 'Crew Head', tags: ['person', 'crew', 'player', 'avatar'], parts: crewHead(),
     desc: 'The head of another player: hair in a bun under a small navy cap with a coral band.',

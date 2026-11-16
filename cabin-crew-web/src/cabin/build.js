@@ -44,8 +44,8 @@ export function canvasPlane(w, h, { ppm = 256, lit = false, transparent = true }
 }
 
 /** Text helper: centred at (x, y) px. */
-export function text(ctx, str, x, y, { size = 28, color = PALETTE.ink, weight = 700, align = 'center', max } = {}) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+export function text(ctx, str, x, y, { size = 28, color = PALETTE.ink, weight = 700, align = 'center', max, font = FONT } = {}) {
+  ctx.font = `${weight} ${size}px ${font}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;

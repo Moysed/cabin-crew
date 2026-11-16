@@ -11,6 +11,7 @@ import { BRIDGE, CREW_ROOM, ROOM_SPOT, ROOM_CARD, STATIONS } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox } from './models.js';
 import { t, L, lang } from '../i18n.js';
+import { C, BOARD, SANS, drawIcon, drawMark, fontsReady } from '../brand.js';
 
 const WALL = '#e4dfd3', FLOOR = '#5d6670', CARPET = '#46505c', CEIL = '#f3f0e8', NAVY = '#2f5586', CORAL = '#e8674a';
 const SCREEN = { w: 1.6, h: 0.9 };
@@ -237,52 +238,78 @@ export function createCrewRoom(cabin, lib, parent) {
 
   // ------------------------------------------------------------------ drawing from the snapshot
   const th = lang === 'th';
-  const FONT = (w, px) => `${w} ${px}px system-ui, "Noto Sans Thai", sans-serif`;
+  let fontsIn = false;
+  fontsReady.then(() => { fontsIn = true; });
+  // the crew room screen: Fortal Airways' departure board for today's flight, the crew, and what happens now
   function drawScreen(s, myId) {
     const w = s?.flight?.world, st = w?.story, b = w?.briefing;
     const seats = s?.seats ?? [];
     const answered = b?.answered ?? {};
     const mode = !s || s.phase === 'lobby' ? 'lobby' : !b?.started ? 'wait' : b.go ? 'go' : STATIONS.every((x) => answered[x]) ? 'ready' : 'quiz';
-    const sig = JSON.stringify([mode, st?.flight, seats.map((x) => [x.station, x.playerName]), answered, s?.phase, lang]);
+    const sig = JSON.stringify([mode, st?.flight, seats.map((x) => [x.station, x.playerName]), answered, s?.phase, lang, fontsIn]);
     face.draw(sig, (ctx, px) => {
       const W = face.canvas.width, Hh = face.canvas.height;
-      ctx.fillStyle = '#16202c';
+      const B = { font: BOARD, weight: 800 }, S = { font: SANS, weight: 600 };
+      ctx.fillStyle = C.board;
       ctx.fillRect(0, 0, W, Hh);
-      ctx.fillStyle = NAVY;
-      ctx.fillRect(0, 0, W, px(0.13));
-      ctx.fillStyle = CORAL;
-      ctx.fillRect(0, px(0.13), W, px(0.012));
-      text(ctx, 'FORTAL AIR', px(0.06), px(0.065), { size: px(0.065), color: '#ffffff', align: 'left' });
+      ctx.fillStyle = C.coral;
+      ctx.fillRect(0, 0, W, px(0.014));
+      // the header strip: mark, airline, flight number
+      drawMark(ctx, px(0.05), px(0.03), px(0.07));
+      ctx.letterSpacing = `${Math.round(px(0.006))}px`;
+      text(ctx, 'FORTAL AIRWAYS', px(0.135), px(0.066), { ...B, size: px(0.05), color: C.ink, align: 'left' });
+      text(ctx, st?.flight ?? '', W - px(0.05), px(0.066), { font: SANS, weight: 700, size: px(0.04), color: C.dim, align: 'right' });
+      ctx.letterSpacing = '0px';
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(0, px(0.115), W, 2);
       if (mode === 'lobby') {
-        text(ctx, t('roomTitle'), W / 2, px(0.36), { size: px(0.075), color: '#ffffff' });
-        text(ctx, t('roomLobby'), W / 2, px(0.5), { size: px(0.045), color: '#c9d3df', max: W - px(0.1) });
+        text(ctx, t('roomTitle'), W / 2, px(0.38), { ...B, size: px(0.09), color: C.ink });
+        text(ctx, t('roomLobby'), W / 2, px(0.5), { ...S, size: px(0.042), color: C.dim, max: W - px(0.1) });
         return;
       }
-      text(ctx, st?.flight ?? '', W - px(0.06), px(0.065), { size: px(0.065), color: '#ffffff', align: 'right' });
+      // the flight: route big, like a departures line
       const route = st ? `${L(st.from)}  →  ${L(st.to)}` : '';
-      text(ctx, route, px(0.06), px(0.215), { size: px(0.07), color: '#ffffff', align: 'left' });
+      text(ctx, route, px(0.05), px(0.2), { ...B, size: px(0.085), color: C.ink, align: 'left', max: W - px(0.1) });
       const h = Math.floor((st?.mins ?? 0) / 60), m = (st?.mins ?? 0) % 60;
       const dur = th ? `ประมาณ ${h} ชม. ${m} นาที` : `about ${h} h ${m} min`;
-      text(ctx, `${dur}    ${t('roomPax').replace('{n}', st?.pax ?? 0)}`, px(0.06), px(0.3), { size: px(0.042), color: '#c9d3df', align: 'left' });
-      // the crew of the day, and who has answered
-      text(ctx, t('roomCrew'), px(0.06), px(0.39), { size: px(0.038), color: '#f0b23a', align: 'left' });
+      text(ctx, `${dur}    ${t('roomPax').replace('{n}', st?.pax ?? 0)}`, px(0.05), px(0.285), { ...S, size: px(0.04), color: C.dim, align: 'left' });
+      // two columns: the crew of the day (who has answered), the Captain's note
+      const cap = (s, x, y) => {
+        ctx.letterSpacing = th ? '0px' : `${Math.round(px(0.004))}px`; // (Thai is never tracked)
+        text(ctx, s.toUpperCase(), x, y, { font: SANS, weight: 700, size: px(0.034), color: C.dim, align: 'left' });
+        ctx.letterSpacing = '0px';
+      };
+      cap(t('roomCrew'), px(0.05), px(0.37));
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(px(0.05), px(0.395), px(0.8), 2);
       seats.forEach((x, i) => {
-        const y = px(0.45 + i * 0.065);
+        const y = px(0.44 + i * 0.07);
         const who = x.playerName ?? t('helper');
         const mine = x.player && x.player === myId;
         const tag = mine && who.toLowerCase() !== t('you').toLowerCase() ? ` (${t('you')})` : '';
-        text(ctx, x.station, px(0.06), y, { size: px(0.04), color: '#ffffff', align: 'left' });
-        text(ctx, `${L(x.name)}  ${who}${tag}`, px(0.16), y, { size: px(0.04), color: mine ? '#9fd4ff' : '#dfe6ee', align: 'left', max: px(0.6) });
+        if (mine) { ctx.fillStyle = C.row; ctx.fillRect(px(0.04), y - px(0.032), px(0.82), px(0.064)); }
+        text(ctx, x.station, px(0.06), y, { font: SANS, weight: 700, size: px(0.04), color: C.ink, align: 'left' });
+        text(ctx, `${L(x.name)}  ${who}${tag}`, px(0.16), y, { ...S, size: px(0.038), color: x.player ? C.ink : C.dim, align: 'left', max: px(0.56) });
         const ok = answered[x.station];
-        text(ctx, ok ? '✓' : b?.started ? '?' : '', px(0.8), y, { size: px(0.045), color: ok ? '#4fb86a' : '#f0b23a' });
+        if (ok) drawIcon(ctx, 'check', px(0.78), y - px(0.024), px(0.048), C.green);
+        else if (b?.started) {
+          ctx.fillStyle = C.amber;
+          ctx.fillRect(px(0.775), y - px(0.026), px(0.06), px(0.052));
+          text(ctx, '?', px(0.805), y + 1, { ...B, size: px(0.042), color: C.amberInk });
+        }
       });
-      // the Captain's note, and what happens now
-      text(ctx, t('roomCaptain'), px(0.92), px(0.39), { size: px(0.038), color: '#f0b23a', align: 'left' });
-      text(ctx, t('roomCaptainNote'), px(0.92), px(0.45), { size: px(0.036), color: '#dfe6ee', align: 'left', max: px(0.64) });
-      text(ctx, t('roomCaptainNote2'), px(0.92), px(0.51), { size: px(0.036), color: '#dfe6ee', align: 'left', max: px(0.64) });
-      ctx.fillStyle = mode === 'go' || mode === 'ready' ? '#2f8f52' : '#24405f';
-      ctx.fillRect(0, Hh - px(0.13), W, px(0.13));
-      text(ctx, t(`room_${mode}`), W / 2, Hh - px(0.065), { size: px(0.048), color: '#ffffff', max: W - px(0.08) });
+      cap(t('roomCaptain'), px(0.92), px(0.37));
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(px(0.92), px(0.395), px(0.63), 2);
+      drawIcon(ctx, 'plane', px(0.92), px(0.42), px(0.05), C.dim);
+      text(ctx, t('roomCaptainNote'), px(0.99), px(0.445), { ...S, size: px(0.035), color: C.ink, align: 'left', max: px(0.56) });
+      text(ctx, t('roomCaptainNote2'), px(0.99), px(0.51), { ...S, size: px(0.035), color: C.ink, align: 'left', max: px(0.56) });
+      // what happens now: a gate-sign strip (amber while we wait, green when it is time to walk to the aircraft)
+      const go = mode === 'go' || mode === 'ready';
+      ctx.fillStyle = go ? C.green : C.amber;
+      ctx.fillRect(0, Hh - px(0.12), W, px(0.12));
+      drawIcon(ctx, go ? 'plane' : 'clock', px(0.05), Hh - px(0.087), px(0.055), C.amberInk);
+      text(ctx, t(`room_${mode}`), px(0.13), Hh - px(0.06), { ...S, weight: 700, size: px(0.045), color: C.amberInk, align: 'left', max: W - px(0.18) });
     });
   }
 
@@ -290,12 +317,13 @@ export function createCrewRoom(cabin, lib, parent) {
     const b = s?.flight?.world?.briefing;
     const c = cards[st];
     const state = !b?.started ? 'wait' : b.answered[st] ? 'done' : 'ask';
-    c.words.draw(`${st}|${state}|${lang}`, (ctx, px) => {
+    c.words.draw(`${st}|${state}|${lang}|${fontsIn}`, (ctx, px) => {
       const W = c.words.canvas.width;
-      text(ctx, st, W / 2, px(0.03), { size: px(0.032), color: '#24405f' });
-      const mark = state === 'done' ? '✓' : state === 'ask' ? '?' : '…';
-      text(ctx, mark, W / 2, px(0.072), { size: px(0.05), color: state === 'done' ? '#2f8f52' : '#e8674a' });
-      text(ctx, t(`card_${state}`), W / 2, px(0.106), { size: px(0.017), color: '#3a3f47', max: W - px(0.01) });
+      // a Fortal Airways briefing card: the station code, a pictogram for its state, one line
+      text(ctx, st, W / 2, px(0.03), { font: SANS, weight: 700, size: px(0.032), color: C.board });
+      const icon = state === 'done' ? 'check' : state === 'ask' ? 'clip' : 'clock';
+      drawIcon(ctx, icon, W / 2 - px(0.025), px(0.048), px(0.05), state === 'done' ? '#2f8f52' : state === 'ask' ? C.board : '#5d6a7c'); // (printed card: darker green for contrast on cream)
+      text(ctx, t(`card_${state}`), W / 2, px(0.108), { font: SANS, weight: 600, size: px(0.016), color: '#26303d', max: W - px(0.01) });
     });
   }
 

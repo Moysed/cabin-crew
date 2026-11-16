@@ -14,7 +14,7 @@ Every model the greybox needs, so the cabin can be drawn with real shapes. Mond 
 - Chunky and readable from 1 to 10 m: no detail thinner than 2 cm, exaggerate what the player must recognise.
 - Budgets: a prop up to about 400 triangles, a big piece (galley, lavatory, door leaf) up to about 900, a person up to about 700.
 - Palette (use these, or a shade of them):
-  - Fortal Air livery: navy `#2f5586` (dark `#24405f`, light `#33598c`), cream `#ece6d6`, coral `#e8674a`
+  - Fortal Airways livery: navy `#2f5586` (dark `#24405f`, light `#33598c`), cream `#ece6d6`, coral `#e8674a`
   - Cabin shell: wall `#e9e4d8`, panel `#dcd6c8`, trim `#b9b2a2`, pack `#cfc9bb`
   - Metal: light `#c8ccd2`, mid `#8d939b`, aluminium `#c3c8ce`, dark `#3a3f47`, black `#2a2e36`
   - Meaning: red `#d9483b` (danger, armed, fire), green `#4fb86a` (safe, disarmed), amber `#f0b23a` (attention), exit green `#2f8f52`

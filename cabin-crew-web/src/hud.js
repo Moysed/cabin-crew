@@ -2,6 +2,7 @@
 // toasts, the alarm), the handset call panel, and the debrief. MR uses hud-mr.js (3D boards) with the same words.
 import { t, L, lang } from './i18n.js';
 import { mySeat, myHints, flightNow } from './my-hints.js';
+import { svgIcon, svgMark, iconFor, ICON } from './brand.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -10,6 +11,15 @@ export const secs = (s) => `${Math.max(0, Math.ceil(s))} ${t('s')}`;
 export const clock = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const pct = (x) => `${Math.round((x ?? 0) * 100)}%`;
 export const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+/** A board's header strip: the Fortal Airways mark and name, and a code on the right (a flight number). */
+const brand = (right = '') => `<header class="brand">${svgMark()}<span>${esc(t('airline'))}</span><span class="fno">${esc(right)}</span></header>`;
+// Text cut into letters (whole Thai clusters) for the split-flap: each drops in once, a little after the last.
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const letters = (s) => (seg ? [...seg.segment(String(s))].map((x) => x.segment) : [...String(s)]);
+const flapHtml = (s) => letters(s).map((c, i) => `<span${c === ' ' ? ' class="sp"' : ''} style="--i:${i}">${esc(c)}</span>`).join('');
+/** Set innerHTML only when it changes (keeps focus, hover and animations). */
+const put = (el, html) => { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } };
 
 export function createHud({ client, onCall, onCloseCalls }) {
   const els = {
@@ -38,22 +48,40 @@ export function createHud({ client, onCall, onCloseCalls }) {
   function lobby(s) {
     const me = mySeat(s, client.id);
     const myP = s.players.find((p) => p.id === client.id);
+    // a boarding pass per station: the station code, who holds it, and a stub with "take" or "ready"
     const rows = s.seats.map((seat) => {
       const mine = seat.player === client.id;
-      const who = seat.player ? `${esc(seat.playerName)}${mine && seat.playerName?.toLowerCase() !== t('you').toLowerCase() ? ` (${t('you')})` : ''}` : `<span class="dim">${t('helper')}</span>`;
-      const ready = seat.player && s.players.find((p) => p.id === seat.player)?.ready ? ` <span class="ok">${t('ready')}</span>` : '';
-      const btn = !seat.player ? `<button data-do="seat:${seat.station}">${t('take')}</button>` : '';
-      return `<li class="${mine ? 'me' : ''}"><b>${seat.station}</b><span class="role">${esc(L(seat.name))}</span><span class="who">${who}${ready}</span>${btn}</li>`;
+      const who = seat.player ? `<b>${esc(seat.playerName)}${mine && seat.playerName?.toLowerCase() !== t('you').toLowerCase() ? ` (${t('you')})` : ''}</b>` : `<b class="dim">${t('helper')}</b>`;
+      const ready = seat.player && s.players.find((p) => p.id === seat.player)?.ready;
+      const stub = !seat.player ? `<button data-do="seat:${seat.station}">${t('take')}</button>` : ready ? `<span class="ok">${svgIcon('check')}${t('ready')}</span>` : '';
+      return `<li class="${mine ? 'me' : seat.player ? '' : 'open'}"><span class="st">${seat.station}</span><span class="who">${who}<span class="role">${esc(L(seat.name))}</span></span><span class="stub">${stub}</span></li>`;
     }).join('');
     const canStart = !!s.seats.find((x) => x.station === 'L1')?.player;
-    els.lobby.innerHTML = `
-      <h1>${t('title')}</h1><p class="story">${t('lobbyStory')}</p><p class="dim">${t('lobbyHelp')}</p>
+    put(els.lobby, `${brand(t('checkin'))}<div class="in">
+      <h1>${t('title')}</h1><p class="story">${t('lobbyStory')}</p><p class="dim small">${t('lobbyHelp')}</p>
       <ul class="stations">${rows}</ul>
       <div class="row">
         ${me ? `<button data-do="ready:${myP?.ready ? 'off' : 'on'}" class="ghost">${myP?.ready ? t('notReady') : t('ready')}</button>` : ''}
         <button data-do="start" class="primary" ${me && canStart ? '' : 'disabled'}>${t('start')}</button>
       </div>
-      ${canStart ? '' : `<p class="warn">${t('needPurser')}</p>`}`;
+      ${canStart ? '' : `<p class="warn">${t('needPurser')}</p>`}</div>`);
+  }
+
+  // the flight board is built once and then patched, so a row that is already up never flips again
+  let fl = null;
+  function flightBoard() {
+    if (fl) return fl;
+    els.flight.classList.add('board');
+    els.flight.innerHTML = `${brand()}
+      <div class="phase"><b class="flap"></b><span class="time" id="phase-left"></span></div>
+      <div class="me"></div>
+      <div class="body"><div class="extra"></div>
+        <h2><span>${t('todo')}</span><span>${t('when')}</span></h2>
+        <ul class="todo"></ul><p class="none dim" hidden>${t('nothing')}</p><p class="others dim small" hidden></p>
+        <div class="msgs" aria-live="polite"></div></div>`;
+    const q = (sel) => els.flight.querySelector(sel);
+    fl = { fno: q('.fno'), title: q('.phase b'), time: q('.time'), me: q('.me'), extra: q('.extra'), todo: q('.todo'), none: q('.none'), others: q('.others'), msgs: q('.msgs') };
+    return fl;
   }
 
   function flight(s) {
@@ -61,31 +89,54 @@ export function createHud({ client, onCall, onCloseCalls }) {
     const now = flightNow(s, client.now());
     const mine = myHints(s, me);
     const purser = me?.role === 'purser';
+    const b = flightBoard();
     // (steps the Captain has only warned the Purser about are not counted on anyone else's screen)
     const others = (f.hints ?? []).filter((h) => purser || !h.quiet).length - mine.length;
-    const items = mine.map((h) => {
-      const left = h.deadline != null ? h.deadline - now : null;
-      const when = left == null ? (h.optional ? `<span class="dim">${t('optional')}</span>` : '')
-        : left < 0 ? `<span class="bad">${t('late')}</span>` : `<span class="${left < 10 ? 'warnc' : 'dim'}">${secs(left)}</span>`;
-      return `<li class="${h.quiet ? 'quiet' : ''}"><span>${h.quiet ? `<i class="tag">${t('quietTag')}</i>` : ''}${esc(L(h.text))}</span>${when}</li>`;
-    }).join('');
+    const st = f.world?.story;
+    put(b.fno, st ? esc(`${L(st.from)} → ${L(st.to)}  ${st.flight}`) : '');
+    const title = L(f.phase?.title) ?? '';
+    if (b.title.__t !== title) { b.title.__t = title; b.title.innerHTML = flapHtml(title); }
+    const clockNow = f.phase ? clock(f.phase.endsAt - now) : '';
+    if (b.time.textContent !== clockNow) b.time.textContent = clockNow;
+    put(b.me, me ? `<span>${t('mySeat')} <span class="code">${me.station}</span> ${esc(L(s.seats.find((x) => x.station === me.station)?.name))}</span>${f.criticals ? `<span class="bad">${svgIcon('warn')}${f.criticals} ${t('criticals')}</span>` : ''}` : t('noSeat'));
     // the Captain on the interphone: only the Purser hears it, and has to tell the crew out loud
     const cap = purser ? f.world?.captain : null;
-    const call = cap ? `<div class="captain" data-captain="${esc(cap.id)}"><b>${t('captainCalls')}</b><div>${t(`captain_${cap.id}`).replace('{n}', Math.max(0, Math.ceil(cap.until - now)))}</div><div class="tell">${t('captainTell')}</div></div>` : '';
+    const call = cap ? `<div class="captain" data-captain="${esc(cap.id)}">${svgIcon('handset')}<div><b>${t('captainCalls')}</b><div>${t(`captain_${cap.id}`).replace('{n}', Math.max(0, Math.ceil(cap.until - now)))}</div><div class="tell">${t('captainTell')}</div></div></div>` : '';
     // the flight of the day, while the crew are still in the crew room
-    const st = f.world?.story;
     const story = st && f.phase?.id === 'briefing' ? `<div class="story" data-story="${esc(st.flight)}">
-        <b>Fortal Air ${esc(t('storyFlight').replace('{flight}', st.flight).replace('{from}', L(st.from)).replace('{to}', L(st.to)))}</b>
+        <b>${esc(t('airline'))} ${esc(t('storyFlight').replace('{flight}', st.flight).replace('{from}', L(st.from)).replace('{to}', L(st.to)))}</b>
         <div>${esc(t('storyLine').replace('{h}', Math.floor(st.mins / 60)).replace('{m}', st.mins % 60).replace('{n}', st.pax))}</div>
         <div class="dim">${esc(t(f.world.briefing?.go ? 'room_go' : 'storyGo'))}</div></div>` : '';
-    els.flight.innerHTML = `
-      <div class="phase"><b>${esc(L(f.phase?.title))}</b><span class="time" id="phase-left">${f.phase ? clock(f.phase.endsAt - now) : ''}</span></div>
-      <div class="me">${me ? `${t('mySeat')} <b>${me.station}</b> ${esc(L(s.seats.find((x) => x.station === me.station)?.name))}` : t('noSeat')}
-        ${f.criticals ? ` <span class="bad">${f.criticals} ${t('criticals')}</span>` : ''}</div>
-      ${story}${call}
-      <h2>${t('todo')}</h2>
-      ${items ? `<ul class="todo">${items}</ul>` : `<p class="dim">${t('nothing')}</p>`}
-      ${others > 0 ? `<p class="dim small">${others} ${t('others')}</p>` : ''}`;
+    put(b.extra, story + call);
+    // my rows, keyed: a new one flips in; the soonest clock is on top (myHints sorts them)
+    const ul = b.todo, old = new Map([...ul.children].map((li) => [li.dataset.key, li]));
+    let prev = null;
+    for (const h of mine) {
+      const key = `${h.run ?? ''}/${h.key ?? ''}/${h.action}/${h.target ?? ''}`;
+      let li = old.get(key);
+      if (li) old.delete(key);
+      else {
+        li = document.createElement('li');
+        li.dataset.key = key;
+        li.classList.add('new');
+        li.addEventListener('animationend', () => li.classList.remove('new'), { once: true });
+      }
+      const left = h.deadline != null ? h.deadline - now : null;
+      const when = left == null ? (h.optional ? `<span class="dim">${t('optional')}</span>` : '')
+        : left < 0 ? `<b class="chip late">${t('late')}</b>` : `<b class="chip">${secs(left)}</b>`;
+      li.classList.toggle('quiet', !!h.quiet);
+      li.classList.toggle('timed', left != null && left >= 10);
+      li.classList.toggle('urgent', left != null && left >= 0 && left < 10);
+      li.classList.toggle('late', left != null && left < 0);
+      put(li, `${svgIcon(iconFor(h.action))}<span class="tx">${h.quiet ? `<i class="tag">${t('quietTag')}</i>` : ''}${esc(L(h.text))}</span><span class="tm">${when}</span>`);
+      const at = prev ? prev.nextSibling : ul.firstChild;
+      if (at !== li) ul.insertBefore(li, at);
+      prev = li;
+    }
+    for (const li of old.values()) li.remove();
+    b.none.hidden = mine.length > 0;
+    b.others.hidden = !(others > 0);
+    if (others > 0) put(b.others, `${others} ${t('others')}`);
   }
 
   function debrief(s) {
@@ -109,20 +160,20 @@ export function createHud({ client, onCall, onCloseCalls }) {
     }
     groups.sort((a, b) => Number(b.row.critical) - Number(a.row.critical));
     const list = groups.map(({ row, what }) => `
-      <li class="${row.critical ? 'crit' : ''}">
-        <div class="what"><span class="tag">${esc(t(row.status === 'late' ? 'status_late' : row.status))}</span>${row.critical ? `<span class="tag bad">${t('critical')}</span>` : ''}<span class="dim small">${esc(L(row.procedure))}</span></div>
+      <li class="${row.critical ? 'crit' : ''}"><div>
         ${what.map((w) => `<b class="item">${esc(w)}</b>`).join('')}
+        <div class="what"><span class="tag">${esc(t(row.status === 'late' ? 'status_late' : row.status))}</span>${row.critical ? `<span class="tag bad">${t('critical')}</span>` : ''}<span class="dim small">${esc(L(row.procedure))}</span></div>
         <div class="why">${esc(L(row.why))}</div>
-      </li>`).join('');
+      </div></li>`).join('');
     // who did what: a card and one award for every real player (core awards.js)
     const cards = (r.crew ?? []).map((c) => `
-      <li class="${c.player === client.id ? 'me' : ''}" data-award="${esc(c.award.id)}">
-        <div class="who"><b>${esc(c.station)}</b>${esc(c.name)}</div>
+      <li class="${c.player === client.id ? 'me' : ''}" data-award="${esc(c.award.id)}"><div class="pass">
         <div class="award">${esc(L(c.award.title))}</div>
+        <div class="who"><b>${esc(c.station)}</b>${esc(c.name)}</div>
         <div class="line">${esc(L(c.award.line))}</div>
         ${c.also.length ? `<div class="also">${t('alsoLabel')}${c.also.map((a) => `<span>${esc(L(a))}</span>`).join('')}</div>` : ''}
         <div class="stats"><span>${t('statDid')} <b>${c.did}</b></span><span>${t('statLate')} <b>${c.late}</b></span><span>${t('statSlips')} <b>${c.slips}</b></span><span>${t('statCared')} <b>${c.cared}</b></span></div>
-      </li>`).join('');
+      </div><div class="stub" aria-hidden="true">${svgIcon('plane')}${esc(c.station)}</div></li>`).join('');
     // the pile-up of a flight with more than one player: what came at once, and how much of it was done in time
     const p = r.peak;
     const kinds = new Map();
@@ -134,10 +185,12 @@ export function createHud({ client, onCall, onCloseCalls }) {
         <div class="came">${[...kinds].map(([k, n]) => `<span>${esc(k)}${n > 1 ? `  x${n}` : ''}</span>`).join('')}</div>
         <div class="score"><span>${t('peakLine').replace('{ok}', p.ok).replace('{n}', p.total)}</span><div class="bar"><i style="width:${pct(share)}"></i></div><b>${pct(share)}</b></div>
       </div>` : '';
-    els.debrief.innerHTML = `
+    const starIcons = [0, 1, 2].map((i) => `<svg class="s${i < r.stars ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.star}"/></svg>`).join('');
+    els.debrief.classList.add('board');
+    els.debrief.innerHTML = `${brand(snap?.flight?.world?.story?.flight ?? '')}<div class="in">
       <h1>${t('debrief')}</h1>
-      <div class="stars" aria-label="${r.stars} / 3">${stars(r.stars)}</div>
-      <p class="grade ${r.grade}">${r.grade === 'pass' ? t('pass') : t('fail')}</p>
+      <div class="verdict"><div class="stars" role="img" aria-label="${r.stars} / 3" data-stars="${stars(r.stars)}">${starIcons}</div>
+      <p class="grade ${r.grade}">${r.grade === 'pass' ? t('pass') : t('fail')}</p></div>
       <div class="scores">${score('safety')}${score('teamwork')}${score('passengers')}</div>
       ${cards ? `<h2>${t('crewTitle')}</h2><ul class="crew">${cards}</ul>` : ''}
       ${r.helpers ? `<p class="dim small helpers">${t('helpersDid').replace('{n}', r.helpers)}</p>` : ''}
@@ -145,7 +198,7 @@ export function createHud({ client, onCall, onCloseCalls }) {
       ${peak}
       <h2>${t('rows')}</h2>
       ${rows.length ? `<ol class="rows">${list}</ol>` : `<p>${t('clean')}</p>`}
-      <div class="row"><button data-do="again" class="primary">${t('again')}</button></div>`;
+      <div class="row"><button data-do="again" class="primary">${t('again')}</button></div></div>`;
   }
 
   const api = {
@@ -155,6 +208,8 @@ export function createHud({ client, onCall, onCloseCalls }) {
       els.lobby.hidden = ph !== 'lobby';
       els.flight.hidden = ph !== 'flight';
       els.debrief.hidden = ph !== 'debrief';
+      els.lobby.classList.add('board');
+      els.calls.classList.add('board');
       els.cross.hidden = ph === 'lobby' || ph === 'debrief';
       if (ph === 'lobby') lobby(s);
       if (ph === 'flight') flight(s);
@@ -169,20 +224,23 @@ export function createHud({ client, onCall, onCloseCalls }) {
     toast(keyOrText, kind = 'info') {
       const el = document.createElement('div');
       el.className = `toast ${kind}`;
-      el.textContent = t(keyOrText);
-      els.toasts.prepend(el);
-      while (els.toasts.children.length > 4) els.toasts.lastChild.remove();
+      el.innerHTML = `${svgIcon({ good: 'check', warn: 'clock', bad: 'warn' }[kind] ?? 'dot')}<span></span>`;
+      el.lastChild.textContent = t(keyOrText);
+      // in flight a message is the board's own message line, at its foot (newest on top, two at most)
+      const host = snap?.phase === 'flight' ? flightBoard().msgs : els.toasts;
+      host.prepend(el);
+      while (host.children.length > (host === els.toasts ? 4 : 2)) host.lastChild.remove();
       setTimeout(() => el.remove(), 4200);
     },
     alarm(text, why) {
-      els.alarm.innerHTML = `<b>${t('critical')}</b><div>${esc(text)}</div><div class="why">${esc(why)}</div>`;
+      els.alarm.innerHTML = `<span class="code">${svgIcon('warn')}<b>${t('critical')}</b></span><div class="msg">${esc(text)}<div class="why">${esc(why)}</div></div>`;
       els.alarm.hidden = false;
       clearTimeout(alarmTimer);
       alarmTimer = setTimeout(() => { els.alarm.hidden = true; }, 7000);
     },
     phaseCard(title) {
       if (snap?.phase !== 'flight') return;
-      els.card.textContent = title;
+      els.card.innerHTML = flapHtml(title);
       els.card.hidden = false;
       clearTimeout(cardTimer);
       cardTimer = setTimeout(() => { els.card.hidden = true; }, 2200);
@@ -195,14 +253,14 @@ export function createHud({ client, onCall, onCloseCalls }) {
       els.calls.hidden = !c;
       if (!c) return;
       els.card.hidden = true; // the phase title card would sit on top of the panel
-      const btn = (x, i) => `<button data-do="call:${i}" data-call="${x.action}${x.target ? `:${x.target}` : ''}" class="${x.ready ? 'primary' : 'ghost'}"><span class="k">${i + 1}</span>${esc(x.label)}<small>${esc(x.text)}</small></button>`;
+      const btn = (x, i) => `<button data-do="call:${i}" data-call="${x.action}${x.target ? `:${x.target}` : ''}" class="${x.ready ? 'primary' : 'ghost'}"><span class="k">${i + 1}</span><span>${esc(x.label)}<small>${esc(x.text)}</small></span></button>`;
       const now = c.list.map((x, i) => [x, i]).filter(([x]) => x.ready), other = c.list.map((x, i) => [x, i]).filter(([x]) => !x.ready);
-      els.calls.innerHTML = `
+      els.calls.innerHTML = `${brand(c.station ?? '')}<div class="in">
         <h2>${c.title ? esc(c.title) : `${t('calls')} ${c.station}`}</h2>
         ${c.list.length || c.talk ? '' : `<p class="dim">${t('noCalls')}</p>`}
         ${now.length ? `${c.talk ? '' : `<h3>${t('callsNow')}</h3>`}${now.map(([x, i]) => btn(x, i)).join('')}` : ''}
         ${other.length ? `<h3>${t('callsOther')}</h3>${other.map(([x, i]) => btn(x, i)).join('')}` : ''}
-        <button data-do="closecalls" class="ghost close">${t('close')} (Esc)</button>`;
+        <button data-do="closecalls" class="ghost close">${t('close')} (Esc)</button></div>`;
     },
   };
   return api;

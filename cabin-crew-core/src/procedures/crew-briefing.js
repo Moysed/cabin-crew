@@ -123,7 +123,7 @@ export const SAFETY_QUESTIONS = [
   },
 ];
 
-// The flight of the day: a made-up airline (Fortal Air) on Thai domestic routes. The times are rough
+// The flight of the day: a made-up airline (Fortal Airways) on Thai domestic routes. The times are rough
 // block times from model knowledge ([verify]); they only set the scene, the game clock does not use them.
 export const ROUTES = [
   { from: { en: 'Bangkok', th: 'กรุงเทพ' }, to: { en: 'Chiang Mai', th: 'เชียงใหม่' }, mins: 70 },

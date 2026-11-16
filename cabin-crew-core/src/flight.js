@@ -104,7 +104,7 @@ function makeStory(seed, stations, pax) {
     quiz[st] = { id: q.id, q: q.q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) };
   });
   return {
-    story: { airline: 'Fortal Air', flight: `FA ${200 + Math.floor(rand() * 700)}`, from: route.from, to: route.to, mins: route.mins, pax },
+    story: { airline: 'Fortal Airways', flight: `FA ${200 + Math.floor(rand() * 700)}`, from: route.from, to: route.to, mins: route.mins, pax },
     quiz,
   };
 }

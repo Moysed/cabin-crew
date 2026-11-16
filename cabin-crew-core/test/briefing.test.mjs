@@ -42,7 +42,7 @@ test('the briefing: the Purser starts it, a wrong answer is a slip, empty statio
   s.intent('a', { t: 'start' }, now);
   assert.equal(s.flight.phase.id, 'briefing');
   const snap0 = s.snapshot(now);
-  assert.equal(snap0.flight.world.story.airline, 'Fortal Air');
+  assert.equal(snap0.flight.world.story.airline, 'Fortal Airways');
   assert.ok(snap0.flight.world.briefing.questions.L1.q.th);
   assert.ok(!('right' in snap0.flight.world.briefing.questions.L1), 'the screens are never told the answer');
 

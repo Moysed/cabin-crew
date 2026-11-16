@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-16T12:00:00Z",
+  "title": "Design System: Cabin Crew - Fortal Airways",
+  "extensions": {
+    "colorMeta": {
+      "board": { "role": "neutral", "displayName": "Board Navy", "canonical": "#0f1c33", "tonalRamp": ["oklch(15% 0.045 262)", "oklch(25% 0.05 262)", "oklch(35% 0.05 262)", "oklch(45% 0.05 262)", "oklch(55% 0.045 262)", "oklch(68% 0.035 262)", "oklch(82% 0.02 262)", "oklch(95% 0.008 262)"] },
+      "board-glass": { "role": "neutral", "displayName": "Board Glass", "canonical": "rgba(15, 28, 51, 0.95)" },
+      "page": { "role": "neutral", "displayName": "Night Page", "canonical": "#0b1426" },
+      "row": { "role": "neutral", "displayName": "Lifted Row", "canonical": "#162845" },
+      "row-lit": { "role": "neutral", "displayName": "Lit Row", "canonical": "#1d3356" },
+      "rule": { "role": "neutral", "displayName": "Cream Hairline", "canonical": "rgba(243, 234, 215, 0.16)" },
+      "rule-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "rgba(243, 234, 215, 0.32)" },
+      "ink": { "role": "neutral", "displayName": "Board Cream", "canonical": "#f3ead7", "tonalRamp": ["oklch(15% 0.02 85)", "oklch(25% 0.025 85)", "oklch(37% 0.03 85)", "oklch(50% 0.03 85)", "oklch(63% 0.03 85)", "oklch(76% 0.03 85)", "oklch(88% 0.03 85)", "oklch(95% 0.025 85)"] },
+      "ink-bright": { "role": "neutral", "displayName": "Bright Cream", "canonical": "#fffaf0" },
+      "dim": { "role": "neutral", "displayName": "Navy Mist", "canonical": "#aab6c8", "tonalRamp": ["oklch(15% 0.03 258)", "oklch(27% 0.03 258)", "oklch(39% 0.03 258)", "oklch(51% 0.03 258)", "oklch(63% 0.03 258)", "oklch(76% 0.03 258)", "oklch(87% 0.02 258)", "oklch(95% 0.01 258)"] },
+      "coral": { "role": "primary", "displayName": "Livery Coral", "canonical": "#e8674a", "tonalRamp": ["oklch(18% 0.06 37)", "oklch(30% 0.1 37)", "oklch(42% 0.14 37)", "oklch(54% 0.17 37)", "oklch(66% 0.17 37)", "oklch(76% 0.12 37)", "oklch(86% 0.07 37)", "oklch(95% 0.025 37)"] },
+      "amber": { "role": "secondary", "displayName": "Gate-Sign Amber", "canonical": "#ffbf2e", "tonalRamp": ["oklch(18% 0.04 80)", "oklch(30% 0.07 80)", "oklch(44% 0.1 80)", "oklch(58% 0.13 80)", "oklch(72% 0.16 80)", "oklch(84% 0.17 80)", "oklch(91% 0.11 80)", "oklch(96% 0.05 80)"] },
+      "amber-ink": { "role": "secondary", "displayName": "Amber Ink", "canonical": "#1a1406" },
+      "red": { "role": "tertiary", "displayName": "Fault Red", "canonical": "#ff5a4a", "tonalRamp": ["oklch(18% 0.07 28)", "oklch(30% 0.12 28)", "oklch(42% 0.16 28)", "oklch(55% 0.2 28)", "oklch(67% 0.2 28)", "oklch(78% 0.13 28)", "oklch(87% 0.07 28)", "oklch(95% 0.025 28)"] },
+      "red-ink": { "role": "tertiary", "displayName": "Red Ink", "canonical": "#1c0503" },
+      "red-ground": { "role": "tertiary", "displayName": "Red Ground", "canonical": "#8f1d16" },
+      "alarm-ink": { "role": "tertiary", "displayName": "Alarm Ink", "canonical": "#fff1ee" },
+      "alarm-dim": { "role": "tertiary", "displayName": "Alarm Dim", "canonical": "#ffd2cc" },
+      "green": { "role": "tertiary", "displayName": "Done Green", "canonical": "#5fd08f", "tonalRamp": ["oklch(18% 0.04 155)", "oklch(30% 0.07 155)", "oklch(42% 0.1 155)", "oklch(55% 0.13 155)", "oklch(67% 0.14 155)", "oklch(77% 0.14 155)", "oklch(87% 0.08 155)", "oklch(95% 0.03 155)"] }
+    },
+    "typographyMeta": {
+      "flap-card": { "displayName": "Flap card", "purpose": "The phase name flipping in tile by tile at a phase change; 30 px under 520 px." },
+      "clock": { "displayName": "Clock", "purpose": "Time left in the phase, amber, right of the phase title." },
+      "headline": { "displayName": "Headline", "purpose": "Board headings: lobby title, debrief." },
+      "phase-title": { "displayName": "Phase title", "purpose": "The current phase on the flight board; split-flap entrance." },
+      "title": { "displayName": "Title", "purpose": "The flight of the day in the story block; award titles at 22 px." },
+      "wordmark": { "displayName": "Wordmark", "purpose": "FORTAL AIRWAYS in the brand strip." },
+      "time-chip": { "displayName": "Time chip", "purpose": "Seconds left on a job, or LATE." },
+      "body": { "displayName": "Body", "purpose": "Job rows, stories, messages." },
+      "body-small": { "displayName": "Body small", "purpose": "Status, help, roles, sub-lines." },
+      "button": { "displayName": "Button", "purpose": "Every control label." },
+      "station-code": { "displayName": "Station code", "purpose": "L1, R1 and the like in Cabin Sans so 1 never reads as I; 20 px on boarding passes." },
+      "caption": { "displayName": "Caption", "purpose": "Column captions over a hairline; tracking reset for Thai." }
+    },
+    "shadows": [
+      { "name": "board-lift", "value": "0 10px 30px rgba(3, 8, 18, 0.45), 0 2px 6px rgba(3, 8, 18, 0.35)", "purpose": "Every PC board over the 3D scene." },
+      { "name": "alarm-lift", "value": "0 12px 34px rgba(3, 8, 18, 0.5), 0 2px 6px rgba(3, 8, 18, 0.35)", "purpose": "The critical banner, highest on screen." },
+      { "name": "tile-lift", "value": "0 6px 18px rgba(3, 8, 18, 0.45)", "purpose": "Each split-flap tile; free-floating messages at 0.35." },
+      { "name": "mine-ring", "value": "inset 0 0 0 1px #f3ead7", "purpose": "The row or boarding pass that is mine." }
+    ],
+    "motion": [
+      { "name": "ease-board", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Every transition and flap." },
+      { "name": "flap-letter", "value": "0.36s, 22ms stagger per grapheme cluster", "purpose": "Phase title on the flight board, once." },
+      { "name": "flap-card", "value": "0.4s, 30ms stagger per tile", "purpose": "The phase card at a phase change, shown 2.2s." },
+      { "name": "flap-row", "value": "0.42s rotateX(-88deg) to none", "purpose": "A new job row or message, once." },
+      { "name": "control", "value": "0.18s background-color, border-color, color", "purpose": "Button state changes." },
+      { "name": "reduced-motion", "value": "prefers-reduced-motion: reduce", "purpose": "All flaps and button transitions off." }
+    ],
+    "breakpoints": [
+      { "name": "narrow", "value": "520px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Flight Board",
+      "kind": "card",
+      "refersTo": "board",
+      "description": "The departure board: coral stripe, brand strip, phase and clock, captioned job rows.",
+      "html": "<section class=\"ds-board\"><header class=\"ds-brand\"><svg class=\"ds-mark\" viewBox=\"0 0 24 24\"><path d=\"M4 21 9.5 3H16l-4.4 11H19l-2.2 7z\" fill=\"#e8674a\"/><path d=\"M9.5 3H16l-1.3 3.3H8.5z\" fill=\"#f3ead7\"/></svg><span>FORTAL AIRWAYS</span><span class=\"ds-fno\">BKK → UTH  FA 590</span></header><div class=\"ds-phase\"><b>Doors</b><span class=\"ds-time\">1:55</span></div><div class=\"ds-body\"><h2 class=\"ds-cap\"><span>To do</span><span>When</span></h2></div></section>",
+      "css": ".ds-board { width: 360px; background: rgba(15, 28, 51, 0.95); color: #f3ead7; border-top: 3px solid #e8674a; border-radius: 2px; box-shadow: 0 10px 30px rgba(3, 8, 18, 0.45), 0 2px 6px rgba(3, 8, 18, 0.35); font: 15px/1.45 'Cabin Sans', system-ui, 'Leelawadee UI', sans-serif; } .ds-brand { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(243, 234, 215, 0.16); font: 800 15px/1 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; } .ds-mark { width: 20px; height: 20px; } .ds-fno { margin-left: auto; font: 700 13px/1 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.02em; text-transform: none; color: #aab6c8; font-variant-numeric: tabular-nums; } .ds-phase { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 12px 2px; } .ds-phase b { font: 800 28px/1.1 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; } .ds-time { font: 800 30px/1 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; color: #ffbf2e; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; } .ds-body { padding: 4px 12px 12px; } .ds-cap { display: flex; justify-content: space-between; margin: 0; padding-bottom: 5px; border-bottom: 1px solid rgba(243, 234, 215, 0.16); font: 700 12px/1.2 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #aab6c8; }"
+    },
+    {
+      "name": "Job Rows",
+      "kind": "custom",
+      "refersTo": "job-row",
+      "description": "Board rows: pictogram, verb, time. Timed, urgent (under 10 s) and late.",
+      "html": "<ul class=\"ds-todo\"><li class=\"ds-timed\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\"><path d=\"M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17 M11 6h2a2 2 0 0 1 0 4h-2a2 2 0 0 1 0-4z M14 13.5h1.5 M3.5 21h17\"/></svg><span>Arm door L1 and cross-check</span><b class=\"ds-chip\">40 s</b></li><li class=\"ds-urgent\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\"><path d=\"M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z M6 11a6 6 0 0 0 12 0 M12 17v4 M9 21h6\"/></svg><span>PA: cabin crew arm doors</span><b class=\"ds-chip\">6 s</b></li><li class=\"ds-late\"><svg class=\"ds-ic\" viewBox=\"0 0 24 24\"><path d=\"M5 4h11v14H5z M5 9h11 M5 13h11 M16 6h3\"/></svg><span>Brake the cart</span><b class=\"ds-chip ds-chip-late\">LATE</b></li></ul>",
+      "css": ".ds-todo { list-style: none; margin: 0; padding: 0; width: 336px; background: #0f1c33; color: #f3ead7; font: 15px/1.45 'Cabin Sans', system-ui, sans-serif; } .ds-todo li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid rgba(243, 234, 215, 0.16); } .ds-ic { width: 20px; height: 20px; fill: none; stroke: #aab6c8; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-timed .ds-ic { stroke: #ffbf2e; } .ds-late .ds-ic { stroke: #ff5a4a; } .ds-urgent { background: #ffbf2e; color: #1a1406; border-radius: 2px; border-bottom-color: transparent; } .ds-urgent .ds-ic { stroke: #1a1406; } .ds-chip { padding: 1px 7px; border-radius: 2px; background: #ffbf2e; color: #1a1406; font: 800 16px/1.35 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; } .ds-urgent .ds-chip { background: #1a1406; color: #ffbf2e; } .ds-chip-late { background: #ff5a4a; color: #1c0503; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action to take now: cream tile, navy letters.",
+      "html": "<button class=\"ds-btn-primary\">Start the flight</button>",
+      "css": ".ds-btn-primary { font: 700 15px/1.2 'Cabin Sans', system-ui, sans-serif; background: #f3ead7; color: #0f1c33; border: 1px solid #f3ead7; border-radius: 2px; padding: 8px 16px; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: #fffaf0; } .ds-btn-primary:focus-visible { outline: 2px solid #ffbf2e; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Every other control: a hairline tile that lifts to the lit row on hover, never amber.",
+      "html": "<button class=\"ds-btn-ghost\">Ready</button>",
+      "css": ".ds-btn-ghost { font: 600 15px/1.2 'Cabin Sans', system-ui, sans-serif; background: transparent; color: #f3ead7; border: 1px solid rgba(243, 234, 215, 0.32); border-radius: 2px; padding: 8px 16px; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-ghost:hover { background: #1d3356; border-color: #f3ead7; } .ds-btn-ghost:focus-visible { outline: 2px solid #ffbf2e; outline-offset: 2px; } .ds-btn-ghost:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Station Code and Chips",
+      "kind": "chip",
+      "refersTo": "station-code",
+      "description": "A station code in Cabin Sans (L1 never reads LI), a time chip and a late chip.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-code\">L1</span><b class=\"ds-tchip\">15 s</b><b class=\"ds-tchip ds-tlate\">LATE</b></div>",
+      "css": ".ds-chips { display: flex; gap: 10px; align-items: center; padding: 12px; background: #0f1c33; } .ds-code { display: inline-flex; justify-content: center; min-width: 2.2em; padding: 1px 6px; border: 1px solid rgba(243, 234, 215, 0.32); border-radius: 2px; font: 700 14px/1.3 'Cabin Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: #f3ead7; } .ds-tchip { padding: 1px 7px; border-radius: 2px; background: #ffbf2e; color: #1a1406; font: 800 16px/1.35 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; } .ds-tlate { background: #ff5a4a; color: #1c0503; }"
+    },
+    {
+      "name": "Critical Alarm",
+      "kind": "custom",
+      "refersTo": "alarm",
+      "description": "The one loud thing on screen: red code block, message and its reason.",
+      "html": "<div class=\"ds-alarm\"><span class=\"ds-acode\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 3.5 21.5 20h-19z M12 10v4.5 M12 17.2v.3\"/></svg><b>CRITICAL</b></span><div class=\"ds-amsg\">Door R1 opened while armed<div class=\"ds-awhy\">An armed door fires its slide into the jet bridge.</div></div></div>",
+      "css": ".ds-alarm { display: grid; grid-template-columns: auto 1fr; width: 520px; background: #8f1d16; border-radius: 2px; overflow: hidden; box-shadow: 0 12px 34px rgba(3, 8, 18, 0.5), 0 2px 6px rgba(3, 8, 18, 0.35); font-family: 'Cabin Sans', system-ui, sans-serif; } .ds-acode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 14px; background: #ff5a4a; color: #1c0503; font: 700 15px/1.3 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.14em; } .ds-acode svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; } .ds-amsg { padding: 10px 14px; font-size: 16px; font-weight: 600; color: #fff1ee; } .ds-awhy { color: #ffd2cc; font-size: 13px; font-weight: 400; margin-top: 4px; }"
+    },
+    {
+      "name": "Boarding Pass Row",
+      "kind": "custom",
+      "refersTo": "boarding-pass",
+      "description": "A lobby station: code, who holds it, a perforated stub; mine carries a cream ring.",
+      "html": "<ul class=\"ds-stations\"><li class=\"ds-me\"><span class=\"ds-st\">L1</span><span class=\"ds-who\"><b>Nok</b><span>Purser</span></span><span class=\"ds-stub\">READY</span></li><li><span class=\"ds-st ds-open\">R1</span><span class=\"ds-who\"><b class=\"ds-dimt\">Open</b><span>Cabin crew</span></span><span class=\"ds-stub\"><button>Take</button></span></li></ul>",
+      "css": ".ds-stations { list-style: none; margin: 0; padding: 12px; display: grid; gap: 6px; width: 440px; background: #0f1c33; color: #f3ead7; font: 15px/1.45 'Cabin Sans', system-ui, sans-serif; } .ds-stations li { display: grid; grid-template-columns: 56px 1fr auto; min-height: 52px; background: #162845; border-radius: 2px; } .ds-stations li.ds-me { background: #1d3356; box-shadow: inset 0 0 0 1px #f3ead7; } .ds-st { display: grid; place-items: center; font: 700 20px/1 'Cabin Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; border-right: 1px solid rgba(243, 234, 215, 0.16); } .ds-open { color: #aab6c8; } .ds-who { display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; } .ds-who b { font-weight: 600; } .ds-who span, .ds-dimt { color: #aab6c8; font-size: 13px; } .ds-stub { display: flex; align-items: center; justify-content: center; min-width: 92px; padding: 0 12px; border-left: 1px dashed rgba(243, 234, 215, 0.32); font: 800 15px/1 'Cabin Board', 'Cabin Sans', system-ui, sans-serif; letter-spacing: 0.1em; color: #5fd08f; } .ds-stub button { font: 600 15px/1.2 'Cabin Sans', system-ui, sans-serif; color: #f3ead7; background: transparent; border: 1px solid rgba(243, 234, 215, 0.32); border-radius: 2px; padding: 5px 12px; cursor: pointer; } .ds-stub button:hover { background: #1d3356; border-color: #f3ead7; } .ds-stub button:focus-visible { outline: 2px solid #ffbf2e; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Departure Board",
+    "overview": "Every surface the crew reads is Fortal Airways' own departure board: a navy ground with cream letters, a coral livery stripe across the top, the tail-fin mark and a code in a header strip, then rows. A job is a board row with a pictogram, a verb and a time; only what is on a clock turns black-on-amber like a gate sign. The same tokens, faces and pictogram paths drive the PC HTML overlay (index.html, src/hud.js), the headset boards drawn on canvas (src/board-panel.js via src/hud-mr.js) and the crew room's wall screen (src/cabin/crew-room.js), so a job looks the same on a wall, in a headset and on a monitor.\n\nThe board is read in glances while both hands are busy. Density is compact and left-aligned: a 390 px board in the top-left corner on the PC, panels only as tall as their content in the headset. Everything stays calm on navy until something is timed (amber), late or critical (red), or done (green). Danger is the one loud thing: a full-width red banner at top centre.\n\nThe world refuses the stock dark-glass game HUD: no soft rounded cards, no floating toast stack over the flight, no neon. Its devices come from airports and aircraft: split-flap letters, boarding-pass stubs with a dashed perforation, safety-card pictograms, the galley's attendant panel.",
+    "keyCharacteristics": [
+      "Navy board, cream ink, coral only as the livery stripe and mark.",
+      "Amber means on a clock; red means critical or past its deadline; green means done.",
+      "Two faces: Cabin Board (Big Shoulders Display) for clocks, chips and display heads; Cabin Sans (Noto Sans Thai) for words and station codes.",
+      "Square shoulders: 2 px corners on the PC, hairline cream rules between rows.",
+      "One 1.75 stroke pictogram set on a 24 grid, shared by DOM SVG and canvas Path2D.",
+      "Split-flap entrance for phase titles and new rows, once, off under reduced motion."
+    ],
+    "rules": [
+      { "name": "The Livery Stripe Rule", "body": "Coral is the brand stripe and the mark only. It never signals state, never fills a button, never colours text.", "section": "colors" },
+      { "name": "The Gate Sign Rule", "body": "Amber means only \"on a clock\". A pointed or hovered control is never amber; it is a lifted row with a cream rule.", "section": "colors" },
+      { "name": "The Late Is a Fault Rule", "body": "Red means critical, or past its deadline. A late chip is red because a missed deadline is a fault the debrief scores. (Deliberate widening of the direction contract's \"red only for critical\".)", "section": "colors" },
+      { "name": "The Green Is Done Rule", "body": "Green appears only for something finished or cleared to go.", "section": "colors" },
+      { "name": "The L1 Rule", "body": "Station codes, the brand strip's route and flight number, and column captions are set in Cabin Sans 700 with tabular figures, never Cabin Board: Big Shoulders' unflagged \"1\" makes L1 read as LI. Cabin Board keeps the clock, the wordmark, phase titles, display headings without flight numbers, and time chips.", "section": "typography" },
+      { "name": "The Untracked Thai Rule", "body": "Thai is never letter-spaced and never upper-cased: tracking breaks its stacked vowels and tone marks. Every tracked style carries a :lang(th) reset to 0.01em, and canvases test for Thai before setting letterSpacing.", "section": "typography" },
+      { "name": "The Plain Thai Rule", "body": "Thai UI text uses no commas and never the middle dot (U+00B7); use spaces or line breaks.", "section": "typography" },
+      { "name": "The Content-Height Rule", "body": "A headset board is only as tall as its content; the navy ground is painted behind the rows last and the rest of the canvas stays transparent.", "section": "layout" },
+      { "name": "The Tonal Row Rule", "body": "Rows inside a board are lifted by colour (row, row-lit), not by shadow.", "section": "elevation" },
+      { "name": "The Two Pixel Rule", "body": "Every PC corner is 2 px (score bars 1 px); canvases scale up so corners survive the headset's texture filtering: 3 px chips, 4 px rows and buttons, 8 px board ground.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do take every colour, face and pictogram from src/brand.js (canvas) or the matching custom properties in index.html (DOM); they are one system.",
+      "Do keep coral to the 3 px stripe and the mark.",
+      "Do turn a row or chip amber only when it is on a clock, and red when it is critical or past its deadline.",
+      "Do set station codes, flight numbers and captions in Cabin Sans 700 with tabular figures.",
+      "Do reset tracking to 0.01em (DOM) or 0 (canvas) for Thai and leave Thai in its own case.",
+      "Do keep PC corners at 2 px and canvas corners at 3 to 8 px.",
+      "Do draw every pictogram from the one 24-grid 1.75 stroke set (svgIcon for DOM, drawIcon for canvas).",
+      "Do keep headset boards only as tall as their content.",
+      "Do put flight messages on the board's message line, two at most.",
+      "Do switch the split-flap entrance off under reduced motion."
+    ],
+    "donts": [
+      "Don't use amber for hover, selection-only states or emphasis; a pointed control is a lifted row with a cream rule.",
+      "Don't use coral as a signal, a button fill or a text colour.",
+      "Don't set station codes like L1 in Cabin Board; its \"1\" reads as I.",
+      "Don't letter-space or upper-case Thai.",
+      "Don't write commas or the middle dot (U+00B7) in Thai UI text.",
+      "Don't float a toast stack over the flight; messages belong to the board.",
+      "Don't round PC corners past 2 px or soften boards into glass cards.",
+      "Don't mix in a second icon set or filled pictograms beyond the mark and the earned star.",
+      "Don't let a split-flap row flip again once it is up."
+    ]
+  }
+}

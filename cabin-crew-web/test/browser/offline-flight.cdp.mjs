@@ -157,7 +157,7 @@ export default async function (page) {
   await page.waitFor('game.state.phase === "debrief"', 5000);
   await page.wait(300);
   check(await ev('!document.querySelector("#debrief").hidden'), 'debrief is shown');
-  const starsText = await ev('document.querySelector("#debrief .stars").textContent');
+  const starsText = await ev('document.querySelector("#debrief .stars").dataset.stars');
   check(/^[★☆]{3}$/.test(starsText), `three star marks: ${starsText}`);
   const result = await json('game.state.result');
   check(['safety', 'teamwork', 'passengers'].every((k) => typeof result.scores[k] === 'number'), 'three scores');
