@@ -81,7 +81,9 @@ export default async function (page) {
   await page.shot('doors-2-armed');
 
   // ---------------------------------------------------------------- the cross-check: look at R1 for a moment
-  await page.waitFor('game.state.flight.world.doors.R1.armed && game.glowing().includes("R1:window")', 15000);
+  // no helper crew: empty R1 is mine to arm too (by click here: the lever by hand is shown above at L1)
+  await ev('game.clickOn("R1:lever")');
+  await page.waitFor('game.state.flight.world.doors.R1.armed && game.glowing().includes("R1:window")', 5000);
   await hand({ head: [0.2, -0.4, -0.2], grip: false }); // (a hand in view: the MR way of checking)
   const r1 = await json('game.item("R1:window").pos');
   await face(r1);
