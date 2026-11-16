@@ -146,6 +146,8 @@ export default async function (page) {
   await ev('(() => { for (const n of Object.values(game.client.session.npc)) { n.todo = { key: "test-frozen" }; n.busyUntil = 1e12; } })()');
   await jumpTo(T.cruise + 10.5);
   await page.waitFor('game.state.flight.world.service && game.passengers().labels', 3000);
+  await json('game.prepAll()'); // (the cart made in the galley: offline-prep-hands does that by hand)
+  await page.waitFor('game.state.flight.world.service.prep.meals', 2000);
   p = await pax();
   for (const o of fw.orders) check(p.labels[o.seat] === WORDS.drink[o.drink], `order over ${o.seat}: ${p.labels[o.seat]} (wants ${o.drink})`);
   const o = fw.orders.find((x) => x.drink !== 'coffee') ?? fw.orders[0];

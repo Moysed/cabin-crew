@@ -36,7 +36,10 @@ test('the warning comes before the turbulence, and its steps can be done from th
   assert.deepEqual(brake.flags, []);
   // the rule against hot drinks sleeps until the cabin shakes
   const coffee = f.world.service.orders.find((o) => o.drink === 'coffee');
-  if (coffee) assert.equal(f.act({ id: 'serve_coffee', target: coffee.seat, actor: FA }).kind, 'step');
+  if (coffee) {
+    for (const id of ['brew_coffee', 'fill_pot']) f.act({ id, actor: FA }); // (made in the galley first)
+    assert.equal(f.act({ id: 'serve_coffee', target: coffee.seat, actor: FA }).kind, 'step');
+  }
 
   // it begins: what was done stays done, the rest is on the clock, and the rule is awake
   const out = [];

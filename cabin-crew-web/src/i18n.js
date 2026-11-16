@@ -175,6 +175,7 @@ const WORDS = {
   // passengers
   hold_juice: { en: 'juice', th: 'น้ำผลไม้' },
   hold_coffee: { en: 'coffee', th: 'กาแฟ' },
+  hold_meal: { en: 'hot meal', th: 'อาหารร้อน' },
   hold_blanket: { en: 'blanket', th: 'ผ้าห่ม' },
   hold_sickbag: { en: 'sick bag', th: 'ถุงอาเจียน' },
   hold_bag: { en: 'oversized bag', th: 'กระเป๋าใบใหญ่' },
@@ -215,6 +216,9 @@ const WORDS = {
   wrongDrink: { en: 'That is not what they asked for', th: 'นั่นไม่ใช่สิ่งที่เขาขอ' },
   needDrink: { en: 'Take a drink from the cart first', th: 'หยิบเครื่องดื่มจากรถเข็นก่อน' },
   cartFar: { en: 'Bring the cart closer', th: 'เข็นรถเข็นมาใกล้กว่านี้' },
+  needMeal: { en: 'Take a hot meal from the cart first', th: 'หยิบอาหารร้อนจากรถเข็นก่อน' },
+  brewFirst: { en: 'Brew the coffee first', th: 'ชงกาแฟก่อน' },
+  heating: { en: 'The meals are heating: keep the oven shut', th: 'อาหารกำลังอุ่น ปิดประตูเตาอบไว้' },
   needCart: { en: 'Bring the cart here first', th: 'เข็นรถเข็นมาที่นี่ก่อน' },
   needBag: { en: 'Carry the tagged bag here', th: 'ถือกระเป๋าที่ติดป้ายแล้วมาที่นี่' },
   bring_water: { en: 'They need water', th: 'ผู้โดยสารต้องการน้ำ' },

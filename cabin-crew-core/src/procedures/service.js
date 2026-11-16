@@ -16,16 +16,36 @@ const serve = (drink, en, th) => ({
   },
 });
 
-// ctx: waterSeats, juiceSeats, coffeeSeats (the seats that ordered each drink)
+// The galley work before the cart goes out: nothing is on the cart until the crew put it there.
+const prep = (id, action, after, en, th, why) => ({ id, action, ...(after ? { after, early: 'reject' } : {}), score: 'passengers', text: { en, th }, why });
+const READY_WHY = {
+  en: 'The cart leaves the galley ready: going back for something mid-aisle blocks the aisle and keeps everyone waiting.',
+  th: 'รถเข็นต้องพร้อมก่อนออกจากครัว ถ้าต้องกลับมาเอาของกลางทางจะขวางทางเดินและทุกคนต้องรอ',
+};
+
+// ctx: waterSeats, juiceSeats, coffeeSeats (the seats that ordered each drink), mealSeats (the hot meals)
 export const cartService = {
   id: 'cart_service',
-  title: { en: 'Drinks service', th: 'บริการเครื่องดื่ม' },
+  title: { en: 'Drinks and meal service', th: 'บริการเครื่องดื่มและอาหาร' },
   steps: [
-    serve('water', DRINKS.water.en, DRINKS.water.th),
-    serve('juice', DRINKS.juice.en, DRINKS.juice.th),
-    serve('coffee', DRINKS.coffee.en, DRINKS.coffee.th),
+    prep('brew', 'brew_coffee', null, 'Brew the coffee in the galley', 'ชงกาแฟที่เครื่องชงในครัว', READY_WHY),
+    prep('fill_pot', 'fill_pot', 'brew', 'Pour the coffee into the cart pot', 'เทกาแฟจากเหยือกลงกาบนรถเข็น', READY_WHY),
+    prep('load_drinks', 'load_cart', null, 'Load the water and juice onto the cart', 'ยกตะกร้าน้ำเปล่ากับน้ำผลไม้ขึ้นรถเข็น', READY_WHY),
+    prep('heat', 'heat_meals', null, 'Heat the hot meals in the oven', 'อุ่นอาหารร้อนในเตาอบ', {
+      en: 'Hot meals are heated in their carrier with the oven door shut, and only served hot.',
+      th: 'อาหารร้อนต้องอุ่นทั้งกล่องโดยปิดประตูเตาอบ และเสิร์ฟตอนยังร้อน',
+    }),
+    prep('load_meals', 'load_meals', 'heat', 'Put the hot meals on the cart', 'วางกล่องอาหารร้อนบนรถเข็น', READY_WHY),
+    { ...serve('water', DRINKS.water.en, DRINKS.water.th), after: 'load_drinks', early: 'reject' },
+    { ...serve('juice', DRINKS.juice.en, DRINKS.juice.th), after: 'load_drinks', early: 'reject' },
+    { ...serve('coffee', DRINKS.coffee.en, DRINKS.coffee.th), after: 'fill_pot', early: 'reject' },
     {
-      id: 'stow', action: 'stow_cart', after: ['serve_water', 'serve_juice', 'serve_coffee'], early: 'reject', optional: true,
+      id: 'serve_meal', each: 'mealSeats', action: 'serve_meal', after: 'load_meals', early: 'reject', score: 'passengers',
+      text: { en: 'Seat {target}: hot meal', th: 'ที่นั่ง {target}: อาหารร้อน' },
+      why: { en: 'A hot meal that waits on the cart goes cold.', th: 'อาหารร้อนที่วางรอบนรถเข็นนานจะเย็น' },
+    },
+    {
+      id: 'stow', action: 'stow_cart', after: ['serve_water', 'serve_juice', 'serve_coffee', 'serve_meal'], early: 'reject', optional: true,
       text: { en: 'Put the cart back in the galley and latch it', th: 'เก็บรถเข็นเข้าครัวแล้วล็อก' },
       why: { en: 'A cart is only safe when it is latched in its bay.', th: 'รถเข็นปลอดภัยก็ต่อเมื่อล็อกอยู่ในช่องของมัน' },
     },

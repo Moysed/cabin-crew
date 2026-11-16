@@ -67,7 +67,10 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     const call = w?.calls?.find((c) => c.seat === target && c.state !== 'done');
     if (call?.state === 'ringing') return { id: 'answer_call', target };
     if (call?.state === 'answered') return GIVE[hold] ? { id: GIVE[hold], target, give: true } : { local: `bring_${call.need}` };
+    const meal = w?.service && !w.service.over ? w.service.meals?.find((m) => m.seat === target && !m.served) : null;
+    if (meal && hold === 'meal') return api.cartNear() ? { id: 'serve_meal', target, give: true } : { local: 'cartFar' };
     const order = w?.service && !w.service.over ? w.service.orders.find((o) => o.seat === target && !o.served) : null;
+    if (!order && meal) return { local: 'needMeal' };
     if (order) {
       if (!DRINKS.has(hold)) return { local: 'needDrink' };
       if (!api.cartNear()) return { local: 'cartFar' };
@@ -100,6 +103,16 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'galley': return { id: 'secure_galley' };
       case 'lav': return item.target === 'E' ? { fx: () => item.door.set(item.door.d > 0.1 ? 0 : item.door.max) } : { id: 'check_lav' };
       case 'fixture': return { fx: item.use };
+      case 'supply': { // the service from scratch (a hand lets go of it where it goes; a click does it all)
+        const p = w?.service?.prep, S = cabin.service;
+        if (!p || w.service.over) return null;
+        if (item.target === 'pack') return p.drinks ? null : api.cartNear() ? { id: 'load_cart' } : { local: 'cartFar' };
+        if (item.target === 'jug') return p.pot ? null : !p.brewed ? { local: 'brewFirst' } : api.cartNear() ? { id: 'fill_pot' } : { local: 'cartFar' };
+        if (p.meals) return null;
+        if (p.heated) return api.cartNear() ? { id: 'load_meals' } : { local: 'cartFar' };
+        if (S?.svc.box === 'oven') return { local: 'heating' };
+        return { fx: () => S?.intoOven(1) }; // (a click: into the top oven, door shut)
+      }
       case 'demo': case 'beltend': return { id: `demo_${item.target}` };
       case 'passenger': return { id: 'move_passengers' };
       case 'pax': return paxIntent(item.target);

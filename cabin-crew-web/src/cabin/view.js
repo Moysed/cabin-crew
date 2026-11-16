@@ -182,7 +182,7 @@ export function createView(cabin) {
       drawDemo(world?.demo ?? []);
       syncFaults(world?.secure);
       const sec = world?.secure;
-      if (cabin.models) cabin.models.setSecure(sec);
+      if (cabin.models) { cabin.models.setSecure(sec); cabin.service?.apply(world?.service ?? null); }
       else {
         cabin.latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
         cabin.lavHandle.material.color.set(sec ? (sec.lav ? PALETTE.green : PALETTE.amber) : PALETTE.metal);

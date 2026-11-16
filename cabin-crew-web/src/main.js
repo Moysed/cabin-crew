@@ -178,7 +178,7 @@ interact = createInteract({
     heldBox.visible = !heldModels.has(h);
     if (h) heldBox.material.color.set({
       extinguisher: PALETTE.red, water: '#7fb6d9', ice: '#c9dde8', kit: '#8a4a2a',
-      juice: '#f0a030', coffee: '#6b4423', blanket: '#5b7fc0', sickbag: '#f4f4f4', bag: '#7a4f2e',
+      juice: '#f0a030', coffee: '#6b4423', meal: '#e9ecef', blanket: '#5b7fc0', sickbag: '#f4f4f4', bag: '#7a4f2e',
     }[h] ?? '#999');
     heldBox.scale.setScalar(1);
     if (h === 'bag') heldBox.scale.set(5, 3.4, 3.6); // the oversized bag, carried low
@@ -187,6 +187,10 @@ interact = createInteract({
     if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
   },
 });
+// the service from scratch: the coffee maker and the oven tell the room when they are done (only during the service)
+const prepNow = () => { const s = client.state?.flight?.world?.service; return s && !s.over ? s.prep : null; };
+if (cabin.galley) cabin.galley.onBrewed = () => { if (prepNow() && !prepNow().brewed) client.send({ t: 'act', id: 'brew_coffee' }); };
+if (cabin.service) cabin.service.onHeated = () => { if (prepNow() && !prepNow().heated) client.send({ t: 'act', id: 'heat_meals' }); };
 // things you take in your hand (the handset to your ear, a card up to your eyes): MR, or a simulated hand in tests
 const hands = createHands({ cabin, interact, camera, lib, hud, state: () => client.state, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
 const simHands = new Map(); // side -> { pos, quat, grip: bool } (window.game.hand: tests drive the hands on a PC)
@@ -517,6 +521,12 @@ window.game = {
   galleyLav: () => ({ latch: cabin.latch?.rotation.z ?? null, lav: cabin.lavDoor?.d ?? null }),
   /** Pictures: push the lavatory door in by d metres (no hand). */
   debugLav: (d) => cabin.lavDoor?.set(d),
+  /** The service from scratch: what the room knows (prep) and where the meal carrier is. */
+  ovenIn: (i) => cabin.service?.ovenIn(i) ?? null,
+  /** Tests about serving (not about the galley): tell the room the cart is made (brewed, poured, loaded, heated). */
+  prepAll: () => ['brew_coffee', 'fill_pot', 'load_cart', 'heat_meals', 'load_meals'].map((id) => client.send({ t: 'act', id })),
+  cartTop: () => cabin.service?.cartTop() ?? null,
+  prep: () => ({ prep: client.state?.flight?.world?.service?.prep ?? null, ...(cabin.service?.state() ?? {}) }),
   /** Both galleys: tap running, brewing, coffee in the jug (0 to 1). */
   galleys: () => Object.fromEntries(['F', 'A'].map((g) => { const x = cabin.galley?.[g]; return [g, x ? { tap: x.running, brewing: x.brewing, coffee: x.coffee } : null]; })),
   /** Both lavatories: door (how far pushed in), tap running, flushing. */

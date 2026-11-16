@@ -314,7 +314,7 @@ export function buildModelCabin(lib) {
       if (gg !== g || galOwn.has(key)) continue;
       b.add(GAL_MODEL[kind], galM(kind, `${gg}:${n}`, galU.get(key) ?? 0));
     }
-    if (!galley.F?.jugHeld || g !== 'F') b.add('coffee-jug', GAL[g].M.clone().multiply(T(GS.coffee)));
+    if (g !== 'F') b.add('coffee-jug', GAL[g].M.clone().multiply(T(GS.coffee))); // (the front one is its own mesh: a hand takes it)
     galMeshes[g] = b.build();
     for (const m of galMeshes[g]) { m.userData.galley = g; root.add(m); }
   }
@@ -331,18 +331,28 @@ export function buildModelCabin(lib) {
     // (the jug is frosted glass: the coffee is a band just outside it, so it reads through)
     const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.0615, 0.0565, 0.07, 10), new THREE.MeshLambertMaterial({ color: '#4a3426' }));
     coffee.position.copy(at([GS.coffee[0], GS.coffee[1] + 0.037, GS.coffee[2]])); coffee.visible = false;
+    let jug = null;
+    if (g === 'F') { // the front jug: a hand takes it to the cart and pours it into the coffee pot; the coffee rides in it
+      jug = own('coffee-jug', { x: coffee.position.x, y: GS.coffee[1], z: coffee.position.z });
+      root.add(jug);
+      jug.add(coffee);
+      coffee.position.set(0, 0.037 - (jug.userData.centre?.y ?? 0), 0);
+    }
     const light = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.026, 0.022), new THREE.MeshBasicMaterial({ color: PALETTE.green, toneMapped: false }));
     light.position.copy(at([0.33, 1.285, 0.002]));
-    root.add(tap, knob, brew, stream, coffee, light);
+    root.add(tap, knob, brew, stream, light);
+    if (!jug) root.add(coffee);
     let t1 = 0, t2 = 0;
     galley[g] = {
       tap() { stream.visible = true; clearTimeout(t1); t1 = setTimeout(() => { stream.visible = false; }, 3000); },
       brew() {
         if (galley[g].brewing) return;
         galley[g].brewing = true; light.material.color.set('#e8a33d');
-        clearTimeout(t2); t2 = setTimeout(() => { galley[g].brewing = false; galley[g].coffee = 1; coffee.visible = true; light.material.color.set(PALETTE.green); }, galley.BREW_S * 1000);
+        clearTimeout(t2); t2 = setTimeout(() => { galley[g].brewing = false; galley[g].coffee = 1; coffee.visible = true; light.material.color.set(PALETTE.green); galley.onBrewed?.(g); }, galley.BREW_S * 1000);
       },
-      brewing: false, coffee: 0,
+      /** The jug poured out (into the cart pot). */
+      empty() { galley[g].coffee = 0; coffee.visible = false; },
+      brewing: false, coffee: 0, jug,
       get running() { return stream.visible; },
     };
     interactable(`gtap:${g}`, 'fixture', g, tap, { use: galley[g].tap });
@@ -351,6 +361,80 @@ export function buildModelCabin(lib) {
   }
   galley.BREW_S = 8;
   rebuildGalley('F'); rebuildGalley('A');
+
+  // The service from scratch (front galley): the drinks basket and the meal carrier wait in the overhead lockers
+  // (open the door, take them out), the meals heat in an oven with its door shut, the coffee jug is poured into the
+  // cart's pot. What the room has been told (world.service.prep) decides what shows; the oven's heating is local.
+  const lockerIn = (col) => new THREE.Vector3(-0.36 + col * 0.36, 0.03, 0.19).applyMatrix4(GAL.F.U);
+  const packAt = lockerIn(1), boxAt = lockerIn(0);
+  const pack = own('drinks-pack', { x: packAt.x, y: packAt.y, z: packAt.z }, Math.PI);
+  const mealBox = own('meal-box', { x: boxAt.x, y: boxAt.y, z: boxAt.z }, Math.PI);
+  root.add(pack, mealBox);
+  const steam = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false }));
+  steam.position.y = 0.2 - (mealBox.userData.centre?.y ?? 0); steam.visible = false;
+  mealBox.add(steam);
+  const HEAT_S = 10;
+  const svc = { prep: null, box: 'locker', oven: 0, heatedAt: 0, heat: null, HEAT_S };
+  /** The middle of oven i's inside, where the carrier goes (cabin frame). */
+  // (its front just in front of the dark inside plate at 0.23, so it shows; lid and latch hide in the shut door)
+  const ovenIn = (i) => new THREE.Vector3(0.36, GS[`oven${i}`][1] + 0.005, GS[`oven${i}`][2] - 0.1015).applyMatrix4(GAL.F.M);
+  const cartTop = () => cartGroup.localToWorld(new THREE.Vector3(0, 1.03, 0));
+  const onCart = (q) => { const c = cartTop(); return Math.hypot(q.x - c.x, q.z - c.z) < 0.4 && q.y > c.y - 0.15 && q.y < c.y + 0.5; };
+  const ovenNear = (q) => [1, 2].find((i) => parts.u(`oven:F:${i}`) > 0.6 && ovenIn(i).distanceTo(q) < 0.22) ?? 0;
+  const service = {
+    svc,
+    /** Put the carrier in oven i (a hand let go of it there, or a PC click): it heats once that door is shut. */
+    intoOven(i) {
+      svc.box = 'oven'; svc.oven = i; svc.heatedAt = 0;
+      const p = ovenIn(i);
+      mealBox.position.set(p.x, p.y + (mealBox.userData.centre?.y ?? 0), p.z);
+      mealBox.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0);
+      mealBox.visible = true;
+      clearInterval(svc.heat);
+      let shutFor = 0;
+      svc.heat = setInterval(() => { // heats while its door is shut (a PC click shuts it for you)
+        if (svc.box !== 'oven') { clearInterval(svc.heat); return; }
+        if (parts.u(`oven:F:${i}`) < 0.05) shutFor += 0.25; else if (!svc.heatedAt) shutFor = 0;
+        if (!svc.heatedAt && shutFor >= HEAT_S) { svc.heatedAt = performance.now(); steam.visible = true; service.onHeated?.(); }
+      }, 250);
+    },
+    /** For tests: where the carrier goes in oven i, and the top of the cart (cabin frame). */
+    ovenIn: (i) => ovenIn(i).toArray(), cartTop: () => cartTop().toArray(),
+    /** For tests: how the meals are doing. */
+    state: () => ({ box: svc.box, oven: svc.oven, hot: !!svc.heatedAt }),
+    /** From the room: what is on the cart, what is still in the galley. */
+    apply(s) {
+      const p = s?.prep ?? null;
+      svc.prep = p;
+      const on = (k) => !!p?.[k];
+      for (const dr of ['water', 'juice']) cartDrinks[dr].visible = !s || on('drinks'); // (outside the service: as before)
+      pack.visible = !on('drinks');
+      if (on('meals')) { svc.box = 'cart'; mealBox.visible = false; clearInterval(svc.heat); }
+      cartMeal.visible = on('meals') && (s?.meals ?? []).some((m) => !m.served);
+      if (on('pot') && galley.F.coffee) galley.F.empty();
+      if (!s) { // a new flight: back in the locker
+        svc.box = 'locker'; svc.heatedAt = 0; clearInterval(svc.heat); steam.visible = false;
+        mealBox.position.set(boxAt.x, boxAt.y + (mealBox.userData.centre?.y ?? 0), boxAt.z); mealBox.visible = true;
+      }
+    },
+    ready: (what) => {
+      const p = svc.prep;
+      if (!p) return false;
+      const open = (key) => parts.u(key) > 0.5; // (nothing comes out through a shut door)
+      if (what === 'pack') return !p.drinks && open('locker:F:2');
+      if (what === 'meals') return !p.meals && (svc.box === 'locker' ? open('locker:F:1') : svc.box === 'oven' ? open(`oven:F:${svc.oven}`) : false);
+      if (what === 'jug') return !p.pot && galley.F.coffee > 0;
+      return false;
+    },
+  };
+  // a hand carries them (hands.js "carry"): let go where done() says
+  interactable('gal:pack', 'supply', 'pack', pack, { motion: { mode: 'carry', done: onCart }, ready: () => service.ready('pack') });
+  interactable('gal:meals', 'supply', 'meals', mealBox, {
+    motion: { mode: 'carry', done: (q) => (svc.heatedAt || svc.prep?.heated ? onCart(q) : !!ovenNear(q)) },
+    ready: () => service.ready('meals'),
+    put: (q) => { const i = ovenNear(q); if (!i || svc.heatedAt || svc.prep?.heated) return false; service.intoOven(i); return true; },
+  });
+  interactable('gal:jug', 'supply', 'jug', galley.F.jug, { motion: { mode: 'carry', done: () => false }, ready: () => service.ready('jug'), pour: true })
   // the latch: a handle block on the red latch bar, coloured by the room's state (as the greybox latch)
   const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.05), new THREE.MeshLambertMaterial({ color: PALETTE.metal }));
   latch.position.set(GALLEY.latch.x, GALLEY.latch.y, GALLEY.latch.z + 0.02);
@@ -498,12 +582,19 @@ export function buildModelCabin(lib) {
   const cartBody = own('cart-body', { x: 0, y: 0, z: 0 });
   cartGroup.add(cartBody);
   interactable('cart', 'cart', null, cartBody);
+  const cartDrinks = {};
   for (const dr of CART_DRINKS) {
     const s = SOCKET.cart[dr];
     const m = own(DRINK_MODEL[dr], { x: s[0], y: s[1], z: s[2] });
     cartGroup.add(m);
+    cartDrinks[dr] = m;
     interactable(`cart:${dr}`, 'pickup', dr, m);
   }
+  // the hot meals, once the carrier is on the cart: take one and hand it over (as a drink)
+  const cartMeal = own('meal', { x: 0, y: 1.035, z: 0.33 });
+  cartMeal.visible = false;
+  cartGroup.add(cartMeal);
+  interactable('cart:meal', 'pickup', 'meal', cartMeal);
   const cups = lib.batch(MAT.base);
   const cs = SOCKET.cart.cups;
   for (const [dx, dz] of [[0, 0], [0.075, 0.02], [0.02, -0.08]]) cups.add('cup', matrixAt(cs[0] + dx, cs[1] - 0.05, cs[2] + dz));
@@ -816,7 +907,7 @@ export function buildModelCabin(lib) {
   return {
     parts,
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
-    galley, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+    galley, service, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };
 }
 

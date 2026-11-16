@@ -198,7 +198,7 @@ function makePassengers(rand, fireAt, load = 1) {
     },
     mixup: { seat: mixSeat, wrong, to: free[1], at: 15 + Math.floor(rand() * 50) },
     bag: { seat: pick(1)[0], at: 85 + Math.floor(rand() * 35) },
-    service: { orders },
+    service: { orders, meals: orders.slice(0, 3).map((o) => o.seat) }, // (the first three orders also get a hot meal: no new dice, seeds stay)
     calls,
     // light turbulence comes in the half of the cruise the fire does not use
     turbulence: { at: fireAt < 130 ? 195 + Math.floor(rand() * 40) : 25 + Math.floor(rand() * 30), unbelted: pick(3) },
@@ -257,7 +257,7 @@ function makePlan(world, crew) {
     { key: 'giant_bag', phase: 'boarding', at: world.bag.at, def: giantBag, ctx: {} },
     {
       key: 'cart_service', phase: 'cruise', at: 10, lasts: 230, def: cartService,
-      ctx: { waterSeats: drinkSeats('water'), juiceSeats: drinkSeats('juice'), coffeeSeats: drinkSeats('coffee') },
+      ctx: { waterSeats: drinkSeats('water'), juiceSeats: drinkSeats('juice'), coffeeSeats: drinkSeats('coffee'), mealSeats: world.service.meals },
     },
     ...world.calls.map((c, i) => ({
       key: `call_${i + 1}`, phase: 'cruise', at: c.at, lasts: 100, def: callBell(c.need), ctx: { seats: [c.seat] },

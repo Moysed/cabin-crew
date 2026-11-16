@@ -63,6 +63,7 @@ const KINDS = {
   bag: { reach: 0.3, two: true, when: (s) => s?.flight?.world?.boarding?.bag?.state === 'tagged' }, // the oversized bag, tagged: both arms
   brake: { reach: 0.12, pull: true, needs: (c) => !!c.cart }, // the cart's brake pedal
   fault: { reach: 0.22, motion: true }, // a cabin fault: how it moves comes from faultMotion
+  supply: { reach: 0.17, motion: true, when: (s, it) => !!it.ready?.() }, // the service from scratch: drinks basket, meal carrier, coffee jug
   part: { reach: 0.22, motion: true }, // any seat back, tray, bin door or shade, any time (build-models parts): it stays where it is left
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
 };
@@ -145,7 +146,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   /** How a fault or a belt is put right by hand, or null (the greybox, or a fault the world no longer has). */
   function motionOf(item) {
     if (item.kind === 'belt') return { mode: 'join' };
-    if (item.kind === 'part') return item.motion ?? null;
+    if (item.kind === 'part' || item.kind === 'supply') return item.motion ?? null;
     if (item.kind !== 'fault') return null;
     const f = state()?.flight?.world?.secure?.faults?.find((x) => x.id === item.target);
     return (f && cabin.models?.faultMotion?.(f)) ?? null;
@@ -288,6 +289,22 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (t.motion.free) { if ((u < 0.02 || u > 0.98) && !t.endPulse) { t.endPulse = true; pulse(inp.side, 0.25, 25); } else if (u > 0.05 && u < 0.95) t.endPulse = false; return true; }
     if (u >= PATH_DONE && !t.sent) { t.sent = 'fix'; interact.trigger(t.id); pulse(inp.side, 0.6, 50); }
     return true;
+  }
+
+  // ------------------------------------------------------------------ the coffee jug: tipped over the cart's coffee pot
+  const POUR_POT = 1.0;
+  function pourJug(t, inp, dt) {
+    const pot = cabin.items.get('cart:coffee')?.mesh;
+    const m = t.item.mesh, s = streamOf(t);
+    const up = _v.set(0, 1, 0).applyQuaternion(m.getWorldQuaternion(_q)), tipped = up.y < 0.2;
+    const mouth = m.localToWorld(_v2.set(0, 0.12 - (m.userData.centre?.y ?? 0), 0.05));
+    const p = pot?.getWorldPosition(new THREE.Vector3());
+    const over = tipped && p && Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.14 && mouth.y > p.y && mouth.y < p.y + 0.45;
+    s.visible = tipped && cabin.galley.F.coffee > 0;
+    if (s.visible) { s.position.copy(s.parent.worldToLocal(mouth.clone())); s.scale.set(1, Math.max(0.05, mouth.y - (over ? p.y + 0.12 : 0.02)), 1); }
+    if (!over) { t.filling = 0; return; }
+    t.filling = (t.filling ?? 0) + dt;
+    if (t.filling >= POUR_POT && !t.sent) { t.sent = 'pot'; interact.trigger(t.id); pulse(inp.side, 0.5, 50); }
   }
 
   // ------------------------------------------------------------------ any seat back, tray, bin door, shade (build-models parts)
@@ -853,6 +870,11 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (t.motion?.mode === 'carry') {
       const at = toParent(t.item.mesh, t.item.mesh.getWorldPosition(_v));
       if (t.motion.done(at)) { // stowed: it goes out of sight; if the room says no, it is back where it was
+        if (t.item.put?.(t.item.mesh.getWorldPosition(new THREE.Vector3()))) { // (the meal carrier into an oven: it stays there, its new home)
+          things.delete(t.id);
+          pulse(side, 0.5, 40);
+          return;
+        }
         t.item.mesh.visible = false;
         t.state = 'stowed';
         t.stowedAt = performance.now();
@@ -977,7 +999,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         const pinT = !h.held && inp.grip.pressed ? pinNear(inp.pos, inp.side) : null;
         if (pinT) { h.pin = pinT.id; pinT.pinHand = inp.side; pulse(inp.side, 0.3, 30); continue; }
         if (!h.held && inp.grip.pressed) {
-          const id = nearest(inp.pos) ?? takePart(inp.pos);
+          const onHandle = cabin.parts?.near(inp.pos, 0.06); // a hand right on a handle takes that, not what is behind it
+          const id = (onHandle ? null : nearest(inp.pos)) ?? takePart(inp.pos);
           if (id && KINDS[cabin.items.get(id)?.kind]?.press) { interact.trigger(id); pulse(inp.side, 0.4, 30); } // a tap, a flush button
           else if (id) grab(inp.side, id);
         }
@@ -1011,7 +1034,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           else if (ear?.id === t.id && d > EAR_OFF) closeLine();
           cord(t);
         } else if (t.motion?.mode === 'carry') {
-          // (carried: it only follows the hand; letting go decides)
+          if (t.item.pour) pourJug(t, inp, dt); // (carried: it only follows the hand; letting go decides)
         } else if (t.tool) {
           toolUpdate(t, inp, dt);
         } else if (t.item.kind === 'tag') {
@@ -1056,7 +1079,10 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           setPath(t, t.u);
           if (!t.u) t.state = 'home';
         }
-        if (t.state === 'stowed' && performance.now() - t.stowedAt > 800) { t.item.mesh.visible = true; goHome(t); } // the room said no
+        if (t.state === 'stowed' && performance.now() - t.stowedAt > 800) { // the room said no (a supply: or yes, it is gone)
+          if (t.item.kind === 'supply' && !t.item.ready()) { things.delete(t.id); continue; }
+          t.item.mesh.visible = true; goHome(t);
+        }
       }
 
       // the cross-check: with hands (MR), look at the other door's lever or porthole for a moment when it is mine to check

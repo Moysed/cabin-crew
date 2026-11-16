@@ -42,13 +42,20 @@ test('giant bag: tag it, then hand it out at the door', () => {
   assert.deepEqual(ok.act({ id: 'bag_to_door', actor: crew, t: 2 }).flags, []);
 });
 
-test('drinks: each seat gets what it ordered, and the cart goes back last', () => {
-  const run = new ProcedureRun(cartService, { ctx: { waterSeats: ['2A'], juiceSeats: [], coffeeSeats: ['6D'] } });
-  assert.equal(run.act({ id: 'serve_juice', target: '2A', actor: crew, t: 1 }).kind, 'none', 'not what 2A ordered');
-  assert.equal(run.act({ id: 'stow_cart', actor: crew, t: 2 }).kind, 'rejected');
-  assert.equal(run.act({ id: 'serve_water', target: '2A', actor: crew, t: 3 }).kind, 'step');
-  assert.equal(run.act({ id: 'serve_coffee', target: '6D', actor: crew, t: 4 }).kind, 'step');
-  assert.equal(run.act({ id: 'stow_cart', actor: crew, t: 5 }).kind, 'step');
+test('drinks and meals: made in the galley first, each seat gets what it ordered, and the cart goes back last', () => {
+  const run = new ProcedureRun(cartService, { ctx: { waterSeats: ['2A'], juiceSeats: [], coffeeSeats: ['6D'], mealSeats: ['2A'] } });
+  const act = (id, target, t) => run.act({ id, target, actor: crew, t });
+  assert.equal(act('serve_water', '2A', 1).kind, 'rejected', 'nothing is on the cart yet');
+  assert.equal(act('fill_pot', undefined, 2).kind, 'rejected', 'no coffee brewed yet');
+  assert.equal(act('load_meals', undefined, 3).kind, 'rejected', 'the meals are not hot yet');
+  for (const [i, id] of ['brew_coffee', 'fill_pot', 'load_cart', 'heat_meals', 'load_meals'].entries()) assert.equal(act(id, undefined, 4 + i).kind, 'step', id);
+  assert.equal(act('serve_juice', '2A', 10).kind, 'none', 'not what 2A ordered');
+  assert.equal(act('stow_cart', undefined, 11).kind, 'rejected');
+  assert.equal(act('serve_water', '2A', 12).kind, 'step');
+  assert.equal(act('serve_coffee', '6D', 13).kind, 'step');
+  assert.equal(act('stow_cart', undefined, 14).kind, 'rejected', 'a hot meal is still on the cart');
+  assert.equal(act('serve_meal', '2A', 15).kind, 'step');
+  assert.equal(act('stow_cart', undefined, 16).kind, 'step');
 });
 
 test('call bell: answer within 30 s, then bring the thing within a minute', () => {
@@ -186,8 +193,12 @@ test('the room shows the trouble as it unfolds', () => {
 
   until(() => s.world.service);
   const order = fw.service.orders[0];
+  for (const id of ['brew_coffee', 'fill_pot', 'load_cart', 'heat_meals', 'load_meals']) assert.equal(act(id).ok, true, id);
+  assert.deepEqual(s.world.service.prep, { brewed: true, pot: true, drinks: true, heated: true, meals: true });
   assert.equal(act(`serve_${order.drink}`, order.seat).ok, true);
   assert.equal(s.world.service.orders[0].served, true);
+  assert.equal(act('serve_meal', fw.service.meals[0]).ok, true);
+  assert.equal(s.world.service.meals[0].served, true);
 
   until(() => s.world.calls.length);
   const call = s.world.calls[0];

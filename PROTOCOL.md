@@ -81,7 +81,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
         mixup:   null | { seat, checked:{ sit, stand }, wrong, to, resolved, upset, over },   // wrong: null until both passes are read, then 'sit:3C' or 'stand:3C'; upset: null, or the one who was moved by mistake
         bag:     null | { seat, state },                  // state: 'aisle' | 'tagged' | 'gone' | 'left'
       },
-      service:    null | { orders:[{ seat, drink, served }], stowed, over },   // drink: 'water' | 'juice' | 'coffee'
+      service:    null | { orders:[{ seat, drink, served }], meals:[{ seat, served }], prep:{ brewed, pot, drinks, heated, meals }, stowed, over },   // drink: 'water' | 'juice' | 'coffee'. meals: the first three orders also get a hot meal. prep: what the crew have made in the galley (nothing is on the cart until then)
       calls:      [{ run, seat, need, state }],           // need: null until answered, then 'water' | 'blanket' | 'sickbag'; state: 'ringing' | 'answered' | 'done'
       turbulence: null | { soon, unbelted:[{ seat, fastened }], cartBraked },   // soon: the Captain has warned of it and it has not begun. Nothing shakes, the signs are dark, but belts can be fastened and the cart braked
       captain:    null | { id, at, until },               // what the Captain told the Purser on the interphone, while it matters. id: 'turbulence_soon'; until: the flight second it begins. Show it to the Purser only
@@ -170,8 +170,14 @@ Every interactable is "reach it, then press the trigger" in this greybox pass (r
 | `reseat_passenger` | an exit row seat, or `sit:<seat>` / `stand:<seat>` in a seat mix-up | That passenger | They go to the seat in `to`. Moving the wrong person is a mistake that must be possible |
 | `check_boarding_pass` | `sit:<seat>` or `stand:<seat>` | The pass each of the two passengers holds up | Who is wrong shows only after both are read |
 | `tag_bag` then `bag_to_door` | none | The oversized bag in the aisle near its owner's seat, then door L1 while carrying it | Left in the cabin (`state:'left'`) if the door shuts first |
-| `serve_water` `serve_juice` `serve_coffee` | seat | Hand the drink to that passenger, with the cart within reach | The order shows above the passenger. The wrong drink comes back `not_now` |
-| `stow_cart` | none | The cart bay in the front galley, with the cart | Only after every order |
+| `brew_coffee` | none | The coffee maker in the front galley, when it has finished brewing (8 s) | Sent by the screen that brewed it |
+| `fill_pot` | none | The full coffee jug tipped over the cart's coffee pot (1 s), the cart within reach | After `brew_coffee` |
+| `load_cart` | none | The drinks basket (front galley, the bottom middle overhead locker) put on the cart | Before any water or juice is served |
+| `heat_meals` | none | The meal carrier in a front galley oven with its door shut for 10 s | Sent by the screen that heated it |
+| `load_meals` | none | The hot meal carrier put on the cart | After `heat_meals` |
+| `serve_water` `serve_juice` `serve_coffee` | seat | Hand the drink to that passenger, with the cart within reach | The order shows above the passenger. The wrong drink comes back `not_now`. Water and juice only after `load_cart`, coffee only after `fill_pot` (else `not_now`) |
+| `serve_meal` | seat | Hand a hot meal (taken off the cart) to that passenger, with the cart within reach | Only the three meal seats, only after `load_meals` |
+| `stow_cart` | none | The cart bay in the front galley, with the cart | Only after every order and every hot meal |
 | `answer_call` | seat | The passenger whose call light is on | The need (`water`, `blanket`, `sickbag`) shows only after answering |
 | `give_blanket` `give_sickbag` | seat | Bring it from the galley locker to that passenger | Water uses `serve_water` |
 | `brake_cart` | none | The cart's brake pedal | During turbulence |

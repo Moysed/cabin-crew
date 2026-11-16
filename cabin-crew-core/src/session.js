@@ -309,7 +309,14 @@ export class CrewSession {
         const fw = this.flight.world;
         if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
         if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
-        if (e.run === 'cart_service') this.world.service = { orders: fw.service.orders.map((o) => ({ ...o, served: false })), stowed: false, over: false };
+        if (e.run === 'cart_service') {
+          this.world.service = {
+            orders: fw.service.orders.map((o) => ({ ...o, served: false })),
+            meals: fw.service.meals.map((seat) => ({ seat, served: false })),
+            prep: { brewed: false, pot: false, drinks: false, heated: false, meals: false }, // what is on the cart (made from scratch)
+            stowed: false, over: false,
+          };
+        }
         if (e.run.startsWith('call_')) this.world.calls.push({ run: e.run, seat: fw.calls[Number(e.run.slice(5)) - 1].seat, need: null, state: 'ringing' });
         if (e.run === 'turbulence') {
           // what the crew got ready after the Captain's warning stays as it is
@@ -437,8 +444,12 @@ export class CrewSession {
         if (id === 'bag_to_door') b.bag.state = 'gone';
       }
       if (w.service) {
-        const order = id.startsWith('serve_') ? w.service.orders.find((o) => o.seat === target) : null;
+        const order = id.startsWith('serve_') && id !== 'serve_meal' ? w.service.orders.find((o) => o.seat === target) : null;
         if (order) order.served = true;
+        const meal = id === 'serve_meal' ? w.service.meals.find((m) => m.seat === target) : null;
+        if (meal) meal.served = true;
+        const PREP = { brew_coffee: 'brewed', fill_pot: 'pot', load_cart: 'drinks', heat_meals: 'heated', load_meals: 'meals' };
+        if (PREP[id]) w.service.prep[PREP[id]] = true;
         if (id === 'stow_cart') { w.service.stowed = true; w.cart.holder = null; w.cart.x = CART_HOME.x; w.cart.z = CART_HOME.z; }
       }
       const call = w.calls.find((c) => c.run === r.run);
