@@ -15,8 +15,8 @@ const WORDS = {
   title: { en: 'Cabin Crew', th: 'Cabin Crew' },
   loading: { en: 'Loading the cabin...', th: 'กำลังโหลดห้องโดยสาร' },
   lobby: { en: 'Crew room', th: 'ห้องลูกเรือ' },
-  lobbyHelp: { en: 'Pick a station. Empty stations get helper crew.', th: 'เลือกประจำประตู ที่ว่างจะมีลูกเรือผู้ช่วยมาแทน' },
-  helper: { en: 'helper crew', th: 'ลูกเรือผู้ช่วย' },
+  lobbyHelp: { en: 'Pick a station. Nobody does an empty station for you: everyone shares its jobs.', th: 'เลือกประจำประตู ไม่มีใครทำแทน งานของประตูที่ว่างเป็นของทุกคน' },
+  helper: { en: 'empty', th: 'ว่าง' },
   // before the flight: the crew room at the gate (cabin/crew-room.js) and the walk to the aircraft
   lobbyStory: { en: 'You are cabin crew for Fortal Air. The flight starts in the crew room at the gate: the Purser runs the briefing and then you all walk the jet bridge to the aircraft.', th: 'คุณคือลูกเรือของ Fortal Air เที่ยวบินเริ่มที่ห้องลูกเรือหน้าเกต Purser จะบรีฟก่อน แล้วทุกคนเดินผ่านงวงช้างไปขึ้นเครื่อง' },
   roomTitle: { en: 'Crew room', th: 'ห้องลูกเรือ' },

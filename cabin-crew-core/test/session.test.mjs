@@ -9,8 +9,9 @@ function humanActs(session, id, now, { skip = () => false } = {}) {
   if (!station || session.phase !== 'flight') return;
   const role = STATIONS.find((s) => s.station === station).role;
   for (let guard = 0; guard < 200; guard++) {
-    const mine = session.flight.hints().find((h) => !h.unwise && !skip(h) && (
-      h.by === 'any' ? !h.taken.includes(station)
+    const mine = session.flight.hints().find((h) => !h.unwise && !skip(h) && !h.quiet && (
+      h.cover ? true // (no helper crew: an empty station's job is everyone's)
+        : h.by === 'any' ? !h.taken.includes(station)
         : h.by === 'owner' ? h.owner === station
           : h.by === 'self' ? h.target === station
             : typeof h.by === 'object' ? !h.not.includes(station)
@@ -62,7 +63,7 @@ test('requests are refused when they make no sense', () => {
   assert.equal(s.intent('a', { t: 'seat', station: 'R1' }, 1100).reason, 'not_now', 'no seat changes in flight');
 });
 
-test('solo: one player plus three helpers fly a clean flight', () => {
+test("solo: one player does every station's jobs and flies a clean flight", () => {
   const s = new CrewSession({ seed: 21 });
   s.join('a', 'Ann');
   s.intent('a', { t: 'start' }, 1000);
@@ -87,7 +88,7 @@ test('four players fly a clean flight with no helpers', () => {
   assert.deepEqual(helped, [], 'no helper crew when every station has a player');
 });
 
-test('a player who does nothing: the helpers still do their own jobs, the flight fails on the player', () => {
+test('a player who does nothing: nobody does it for them, the flight fails', () => {
   const s = new CrewSession({ seed: 23 });
   s.join('a', 'Ann');
   s.intent('a', { t: 'start' }, 1000);
@@ -98,7 +99,7 @@ test('a player who does nothing: the helpers still do their own jobs, the flight
     if (s.flight.phase?.id === 'cruise' && !seated) seated = { ...s.world.seated };
   });
   assert.equal(armed.L1.armed, false, 'the Purser never made the call, so nobody armed on a call');
-  assert.deepEqual(seated, { R1: true, L2: true, R2: true }, 'helpers sat down by themselves');
+  assert.deepEqual(seated, {}, 'no helper crew sat down: nobody plays those stations');
   assert.equal(s.result.grade, 'fail');
   assert.ok(s.result.criticals.every((c) => /seat:L1/.test(c.key)), 'only the player was not seated');
 });
@@ -140,7 +141,7 @@ test('opening an armed door at the gate fires the slide for everyone to see', ()
   assert.ok(s.rows.find((r) => r.critical).what.th.includes('สไลด์'));
 });
 
-test('a player who leaves mid-flight is replaced by a helper', () => {
+test("a player who leaves mid-flight: the one left does both stations' jobs", () => {
   const s = new CrewSession({ seed: 26 });
   s.join('a', 'Ann');
   s.join('b', 'Bo');

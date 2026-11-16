@@ -34,7 +34,7 @@ Plain JSON messages. `n` is optional: a number the room echoes in its reply.
 |---|---|---|
 | `{ t:'seat', station }` | lobby | Take a free station: `L1` (Purser), `R1`, `L2`, `R2` |
 | `{ t:'ready', on }` | lobby | Show ready or not |
-| `{ t:'start' }` | lobby | Start the flight. Needs a Purser (someone at `L1`). Empty stations get helper crew. |
+| `{ t:'start' }` | lobby | Start the flight. Needs a Purser (someone at `L1`). There is no helper crew: the jobs of an empty station are everyone's (see **No helper crew** below). |
 | `{ t:'act', id, target? }` | flight | "I did this": an action id from section 6, and what it was done to |
 | `{ t:'act', id:'answer', target:'<my station>:<choice>' }` | briefing | My answer to my own safety question (`world.briefing.questions`, choice 0 to 2). The room says if it was right (`right` in the reply). `answer_safety` and `answer_wrong` sent directly are refused (`bad_action`) |
 | `{ t:'cart', do:'take' }` | flight | Start pushing the drinks cart. Refused (`taken`) while someone else pushes it |
@@ -57,7 +57,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 {
   v, now, phase,            // phase: 'lobby' | 'flight' | 'debrief'
   dev,                      // true: the skip request works
-  seats:   [{ station, role, name:{en,th}, player, playerName }],   // player null = helper crew
+  seats:   [{ station, role, name:{en,th}, player, playerName }],   // player null = nobody plays it
   players: [{ id, name, ready, station }],
   flight: null | {
     seed, t, startedAt, skipped, speed,   // flight seconds now = (client.now() - startedAt)/1000*speed + skipped
@@ -93,7 +93,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
     load,                                 // real players when the flight began
     crew: [{ station, player, name, did, late, slips, cared,   // one per real player: steps done, done late, mistakes, passengers looked after
              award:{ id, title:{en,th}, line:{en,th} }, also:[{en,th}] }],   // one award each, and up to two more they earned
-    helpers,                              // steps the helper crew did
+    helpers,                              // 0 (there is no helper crew); kept for old screens
     warning: undefined | { lead, total, ahead },   // the Captain's warning: seconds ahead, the steps it was about, and how many were done before it began
     peak: null | { runs:[{ key, id, title:{en,th} }], total, ok },   // more than one player: what was open while the fire burned, and how many of its steps were done in time
   },
@@ -107,8 +107,9 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 - **Awards** are picked in `cabin-crew-core/src/awards.js` from a tally the room keeps per station. Every real player gets one, no two players the same one unless nothing else fits.
 
 - **`hints`** are the steps that can be done right now. They drive the checklist on screen, which objects glow, and what the handset offers. A hint is **mine** when:
-  `by` is `'any'` and my station is not in `taken`; or `by` is `'owner'` and `owner` is my station; or `by` is `'self'` and `target` is my station; or `by` is `{ notActorOf }` and my station is not in `not`; or `by` equals my role.
-- A **quiet** hint belongs to something that has not begun: the Captain has warned the Purser, and nobody else. It is mine only if I am the Purser. Every other screen must show nothing of it (no checklist line, no glow, no count), but the room accepts the step from anyone: the Purser tells the crew out loud, and whoever hears can do it. Helper crew wait for it to begin.
+  `cover` is true (see below); or `by` is `'any'` and my station is not in `taken`; or `by` is `'owner'` and `owner` is my station; or `by` is `'self'` and `target` is my station; or `by` is `{ notActorOf }` and my station is not in `not`; or `by` equals my role.
+- A **quiet** hint belongs to something that has not begun: the Captain has warned the Purser, and nobody else. It is mine only if I am the Purser. Every other screen must show nothing of it (no checklist line, no glow, no count), but the room accepts the step from anyone: the Purser tells the crew out loud, and whoever hears can do it.
+- **No helper crew.** Nobody plays a station? Nobody does its work for you: the real players do every job. A hint with `cover: true` is a job of a station nobody plays (an `owner` step, like arming R2's door), of a role nobody plays (the Purser's, when nobody sits at L1 mid-flight), or a cross-check that every player is ruled out of (I armed L1, so I can't check it, but empty R1 can: I do it in R1's name). It is **everyone's**. The room does it in that station's name and puts the work on the card of the player who did it. The empty stations' own steps (their briefing question, sitting in their jump seat, their silent review) are **excused**: done by nobody, not in the score, `status: 'excused'` in the report. A player who leaves mid-flight makes their station empty the same way. Only the ground staff (not crew) still give their signal by themselves.
 - Crew ids are station names (`L1`, `R1`, `L2`, `R2`).
 - `world` is what the cabin looks like. Draw from it every time; never keep your own copy of whether a door is armed.
 
@@ -124,8 +125,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 | `cart` | `do` (`take` or `park`), `crew`, `player` | someone took or parked the drinks cart |
 | `warn` | `run`, `id`, `t`, `opensAt` | the Captain calls the Purser: this procedure opens at `opensAt` (30 s ahead for turbulence). Tell the Purser only |
 | `open` / `close` | `run`, `id`, `complete` | a procedure starts or ends |
-| `did` | `kind`, `id`, `target`, `crew`, `player` (null = helper or ground), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |
-| `helper` | `crew`, `action`, `target` | a helper crew member starts walking to do a step (3 s before their `did`) |
+| `did` | `kind`, `id`, `target`, `crew`, `player` (null = ground staff), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |
 | `critical` | `run`, `violation:{ id, text, why, ... }` | a flight-failing error: alarm, red flash |
 | `debrief` | `grade`, `stars` | flight over |
 | `lobby` | | back to the lobby |

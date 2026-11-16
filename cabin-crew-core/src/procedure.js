@@ -23,6 +23,11 @@
 //   optional  true: no penalty when skipped
 //   text, why { en, th }; "{target}" is replaced by the target name
 //
+// cover: { away, awayRoles, awayIds, present } (sets, shared with the flight and changed by it): the stations nobody
+//   plays, and the crew ids that are played.
+//   A step that is an away station's ("owner") or an away role's (the Purser's) may be done by anyone; a "self"
+//   step of an away crew member is excused: done, by nobody, and it does not count in the score.
+//
 // never: actions that are wrong during this procedure.
 //   { id, action, until: stepId, only: ctxKey, critical, penalty, score, text, why }
 //   With "until" the action becomes allowed once that step is done (same target if it has one).
@@ -31,9 +36,10 @@
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
 export class ProcedureRun {
-  constructor(def, { t0 = 0, ctx = {} } = {}) {
+  constructor(def, { t0 = 0, ctx = {}, cover = null } = {}) {
     this.def = def;
     this.ctx = ctx;
+    this.cover = cover;
     this.t0 = t0;
     this.closed = false;
     this.violations = [];
@@ -87,12 +93,33 @@ export class ProcedureRun {
   #actorFits(step, actor) {
     const by = step.def.by ?? 'any';
     if (by === 'any') return true;
-    if (by === 'owner') return actor.station === this.#ownerOf(step.target);
+    if (by === 'owner') return actor.station === this.#ownerOf(step.target) || this.#covered(step);
     if (by === 'self') return actor.id === step.target;
     if (typeof by === 'object' && by.notActorOf) {
       return this.#refs(by.notActorOf, step.target).every((s) => s.by !== actor.id);
     }
-    return actor.role === by;
+    return actor.role === by || this.#covered(step);
+  }
+
+  /** Is this step's station (owner) or role nobody's in this flight, so that anyone may do it? */
+  #covered(step) {
+    const c = this.cover, by = step.def.by ?? 'any';
+    if (!c) return false;
+    if (by === 'owner') return c.away.has(this.#ownerOf(step.target));
+    // somebody else's: a cross-check (not whoever armed it), one of the fire jobs (one each). When every player
+    // here is ruled out and an empty station is not, a player does it in that station's name
+    const onlyAway = (out) => [...c.present].every((id) => out.has(id)) && [...c.awayIds].some((id) => !out.has(id));
+    if (typeof by === 'object' && by.notActorOf) return onlyAway(new Set(this.#refs(by.notActorOf, step.target).map((s) => s.by).filter(Boolean)));
+    if (step.def.distinct) return onlyAway(new Set(this.steps.filter((x) => x.status === 'done' && x.def.distinct === step.def.distinct).map((x) => x.by)));
+    return typeof by === 'string' && by !== 'any' && by !== 'self' && c.awayRoles.has(by);
+  }
+
+  /** The "self" steps of crew nobody plays: done by nobody, left out of the score. */
+  excuse() {
+    for (const s of this.steps) {
+      if (s.status !== 'pending' || s.def.by !== 'self' || !this.cover?.awayIds.has(s.target)) continue;
+      Object.assign(s, { status: 'done', excused: true, t: this.t0, by: null });
+    }
   }
 
   #violate(v) {
@@ -265,6 +292,7 @@ export class ProcedureRun {
       target: s.target,
       by: s.def.by ?? 'any',
       owner: s.def.by === 'owner' ? this.#ownerOf(s.target) : null,
+      cover: this.#covered(s), // (nobody plays the station or role it names: anyone may do it)
       not: typeof s.def.by === 'object' && s.def.by.notActorOf
         ? this.#refs(s.def.by.notActorOf, s.target).map((x) => x.by).filter(Boolean) : [],
       group: s.def.distinct ?? null,
@@ -282,6 +310,7 @@ export class ProcedureRun {
     const scores = {};
     const cat = (name) => (scores[name] ??= { got: 0, max: 0, penalty: 0 });
     const steps = this.steps.map((s) => {
+      if (s.excused) return { key: s.key, id: s.def.id, target: s.target, status: 'excused', t: s.t, by: null, credit: 0, text: this.#words(s, 'text'), why: this.#words(s, 'why') };
       const skipped = s.status === 'pending';
       const credit = s.status === 'done' ? (s.flags.length ? 0.5 : 1) : 0;
       if (!(skipped && s.def.optional)) {

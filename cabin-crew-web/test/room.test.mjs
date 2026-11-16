@@ -116,13 +116,13 @@ test('dev room x10: skip to the doors, arm and cross-check each other, helpers d
   for (const p of [a, b]) {
     await p.wait(() => did(p, 'L1', 'crosscheck_door', 'R1') && did(p, 'R1', 'crosscheck_door', 'L1') && did(p, 'R1', 'arm_door', 'R1'), 'did events');
     assert.equal(p.events.find((e) => e.type === 'did' && e.crew === 'L1' && e.id === 'crosscheck_door').player, a.id);
-    await p.wait(() => ['L2', 'R2'].every((st) => p.events.some((e) => e.type === 'helper' && e.crew === st && e.action === 'arm_door' && e.target === st)), 'helper crew arming L2 and R2');
+    assert.ok(!p.events.some((e) => e.type === 'helper' && e.crew !== 'ground'), 'no helper crew');
     await p.wait(() => p.state.flight.world.doors.L1.armed && p.state.flight.world.doors.R1.armed, 'doors armed in the state');
   }
   await Promise.all([a.close(), b.close()]);
 });
 
-test('a player who drops out mid-flight leaves their station to a helper', async () => {
+test('a player who drops out mid-flight leaves their station empty', async () => {
   const room = `t-drop-${uid()}`;
   const a = await join(room, 'Ann');
   await a.wait(() => a.seat() === 'L1', 'Ann at L1');
@@ -132,7 +132,7 @@ test('a player who drops out mid-flight leaves their station to a helper', async
   await b.wait(() => b.state.phase === 'flight', 'flight');
   await b.close();
   await a.wait(() => a.state.phase === 'flight' && a.state.seats.find((s) => s.station === 'R1').player === null
-    && !a.state.players.some((p) => p.id === b.id), 'R1 handed to a helper');
+    && !a.state.players.some((p) => p.id === b.id), 'R1 is empty');
   assert.ok(a.events.some((e) => e.type === 'left' && e.player === b.id));
   await a.close();
 });

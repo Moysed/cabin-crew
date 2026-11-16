@@ -146,20 +146,20 @@ test('debrief: the slip is on the card of the one who made it, the work on the c
   assert.equal(by.Cy.award.id, 'sightseer');
   assert.equal(by.Cy.did, 0);
   assert.notEqual(by.Ann.award.id, 'slide');
-  assert.ok(s.result.helpers > 0, 'the helper at R2 worked too');
+  assert.equal(s.result.helpers, 0, 'no helper crew: R2 is empty and its jobs fell to the players');
   const slide = s.rows.find((row) => row.critical && /slide_fired/.test(row.key));
   assert.equal(slide.by, 'R1', 'the row says who did it');
   assert.ok(by.Bo.also.length <= 2);
   assert.equal(ids.length, 3);
 });
 
-test('debrief: a solo player gets one card, and the helpers are counted', () => {
+test("debrief: a solo player gets one card and does the whole crew's jobs", () => {
   const { s } = crewOf(1, 43);
   run(s, (now) => humanActs(s, 'a', now));
   assert.equal(s.result.crew.length, 1);
   assert.equal(s.result.peak, null);
-  assert.ok(s.result.helpers > 10);
-  assert.ok(s.result.crew[0].did > 10);
+  assert.equal(s.result.helpers, 0);
+  assert.ok(s.result.crew[0].did > 30);
 });
 
 test('awards: written in both languages, and shared out one each', () => {
