@@ -20,6 +20,8 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 | Reclined seat back, open tray, open bin door | Grip the part and push it along its own hinge (it moves as far as your hand takes it): upright, folded up, swung shut. 85% of the way counts. Let go before that and it goes back. | `fix_fault` |
 | Closed window shade | Grip it and slide it up. | `fix_fault` |
 | Any seat back, tray table, bin door or window shade (any time, not only as a fault) | Grip it and move it along its own hinge or slide (recline, fold down, swing open, pull down); it stays wherever you let go (within 6% of an end it goes to the end). A PC click flips it. Only on your screen for now: the room does not share it. | none |
+| Lavatory E door (not a task) | Grip the handle on the fold and push it in: it folds open; let go and it folds shut. A PC click opens or shuts it. Only lav D's door counts for the cabin check. | none |
+| Lavatory tap / flush button (both lavs) | With the door open, grip (or click) the tap on the basin: water runs 3 s. Grip the button over the toilet: the bowl swirls. Nothing is held. Local only. | none |
 | Bag in the aisle | Pick it up and let go of it up in a bin (above about 1.45 m, over the seats). Put down anywhere else and it is back in the aisle. | `fix_fault` |
 | Laptop still out | Take it off the lap and put it down low (under the seat ahead, below 0.45 m). | `fix_fault` |
 | Seat belt open (cabin check or turbulence) | Both hands: one end in each, bring your hands together (within 8 cm). | `fix_fault` / `fasten_belt` |

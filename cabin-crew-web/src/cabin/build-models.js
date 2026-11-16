@@ -13,6 +13,7 @@ import {
 } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from '../i18n.js';
 import { castIndex } from '../../../cabin-crew-core/src/talk.js';
 
@@ -295,41 +296,89 @@ export function buildModelCabin(lib) {
   interactable('galley:ice', 'pickup', 'ice', ice);
 
   // the lavatory: the shell is still; its bi-fold door folds in at the middle when it is pushed (hands.js)
-  const lm = LAV.model, lavM = matrixAt(lm.x, 0, lm.z, lm.yaw);
-  stat.add('lavatory-shell', lavM);
-  const lavGroup = new THREE.Group();
-  lavM.decompose(lavGroup.position, lavGroup.quaternion, lavGroup.scale);
-  root.add(lavGroup);
-  const leaf1 = lib.mesh('lav-leaf'), leaf2 = lib.mesh('lav-leaf'), lavMid = lib.mesh('lav-door-centre', { own: true });
-  lavGroup.add(leaf1, leaf2, lavMid);
   const LEAF = 0.275, HINGE_X = 0.0225, FACE = 0.335;
-  const lavDoor = {
-    group: lavGroup, d: 0, max: 0.25,
-    /** Fold the door: d = how far its middle is pushed in (metres; 0 shut). Leaf 1 turns on the left post, leaf 2 on the fold, its far edge sliding along the top track. */
-    set(d) {
-      this.d = Math.max(0, Math.min(this.max, d));
-      const a = Math.asin(this.d / LEAF), fx = HINGE_X + LEAF * Math.cos(a), fz = FACE - LEAF * Math.sin(a);
-      leaf1.position.set(HINGE_X, 0, FACE); leaf1.rotation.y = a;
-      leaf2.position.set(fx, 0, fz); leaf2.rotation.y = -a;
-      lavMid.position.set(fx, 0, fz);
-      lavGroup.updateMatrixWorld(true);
-    },
-  };
-  lavDoor.set(0);
-  // lav E, the mirror image of lav D across the aisle: shell and shut door merged with the still models
+  /** A lavatory at matrix M: the still shell, its bi-fold door (moved by a hand), the tap and the flush button. */
+  function lavatory(M, shutBatch = false) {
+    stat.add('lavatory-shell', M);
+    const group = new THREE.Group();
+    M.decompose(group.position, group.quaternion, group.scale);
+    root.add(group);
+    const leaf1 = lib.mesh('lav-leaf'), leaf2 = lib.mesh('lav-leaf'), mid = lib.mesh('lav-door-centre', { own: true });
+    group.add(leaf1, leaf2, mid);
+    const door = {
+      group, d: 0, max: 0.25,
+      /** Fold the door: d = how far its middle is pushed in (metres; 0 shut). Leaf 1 turns on the left post, leaf 2 on the fold, its far edge sliding along the top track. */
+      set(d) {
+        this.d = Math.max(0, Math.min(this.max, d));
+        const a = Math.asin(this.d / LEAF), fx = HINGE_X + LEAF * Math.cos(a), fz = FACE - LEAF * Math.sin(a);
+        leaf1.position.set(HINGE_X, 0, FACE); leaf1.rotation.y = a;
+        leaf2.position.set(fx, 0, fz); leaf2.rotation.y = -a;
+        mid.position.set(fx, 0, fz);
+        group.updateMatrixWorld(true);
+      },
+    };
+    door.set(0);
+    if (shutBatch) { // shut, the door is one merged mesh (3 draws, not 7); a hand on it swaps in the moving leaves
+      const b = lib.batch(MAT.base);
+      b.add('lav-leaf', T([HINGE_X, 0, FACE]));
+      b.add('lav-leaf', T([HINGE_X + LEAF, 0, FACE]));
+      const named = b.add('lav-door-centre', T([HINGE_X + LEAF, 0, FACE]));
+      const shut = b.build();
+      group.add(...shut);
+      const moving = [leaf1, leaf2];
+      const show = (open) => { for (const m of shut) m.visible = !open; for (const m of moving) m.visible = open; mid.material.visible = open; for (const c of mid.children) c.visible = open; }; // (mid itself stays: hands find the handle on it)
+      const set = door.set.bind(door);
+      door.set = (d) => { set(d); show(door.d > 0); };
+      door.shutSign = named['lav-sign'] ?? null;
+      show(false);
+    }
+    // inside: a tap on the basin (water runs a few seconds) and a flush button over the toilet (it dips, the bowl swirls)
+    // (tap, spout and flush button: one mesh, one draw; a hand finds them by invisible hit shapes)
+    const fixtures = new THREE.Mesh(mergeGeometries([
+      new THREE.CylinderGeometry(0.012, 0.014, 0.07, 8).toNonIndexed().translate(0.47, 0.92, -0.265),
+      new THREE.BoxGeometry(0.018, 0.016, 0.06).toNonIndexed().translate(0.47, 0.95, -0.235),
+      new THREE.BoxGeometry(0.07, 0.045, 0.02).toNonIndexed().translate(0.3, 0.78, -0.285),
+    ].map((g) => { g.deleteAttribute('uv'); return g; })), new THREE.MeshLambertMaterial({ color: PALETTE.metal }));
+    const tap = hitBox(0.05, 0.09, 0.08), flush = hitBox(0.09, 0.07, 0.05);
+    tap.position.set(0.47, 0.93, -0.25);
+    flush.position.set(0.3, 0.78, -0.28);
+    const waterMat = new THREE.MeshLambertMaterial({ color: '#9fd3ea', transparent: true, opacity: 0.75 });
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.06, 6), waterMat);
+    water.position.set(0.47, 0.92, -0.205);
+    water.visible = false;
+    const swirl = new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), waterMat);
+    swirl.rotation.x = -Math.PI / 2;
+    swirl.position.set(0.3, 0.385, -0.11);
+    swirl.visible = false;
+    group.add(fixtures, tap, water, flush, swirl);
+    const timers = {};
+    const later = (k, s, fn) => { clearTimeout(timers[k]); timers[k] = setTimeout(fn, s * 1000); };
+    const fx = {
+      tap() { water.visible = true; later('tap', 3, () => { water.visible = false; }); },
+      flush() { swirl.visible = true; later('flush', 1.8, () => { swirl.visible = false; }); },
+      get running() { return water.visible; },
+      get flushing() { return swirl.visible; },
+    };
+    return { door, mid, tap, flush, fx };
+  }
+  const lm = LAV.model, lavM = matrixAt(lm.x, 0, lm.z, lm.yaw);
+  const lavD = lavatory(lavM), lavDoor = lavD.door, lavMid = lavD.mid;
+  // lav E, the mirror image of lav D across the aisle (its door is free: only lav D is checked in the cabin secure)
   const l2 = LAV2.model, lav2M = matrixAt(l2.x, 0, l2.z, l2.yaw).multiply(new THREE.Matrix4().makeScale(l2.mirror ? -1 : 1, 1, 1));
-  stat.add('lavatory-shell', lav2M);
-  stat.add('lav-leaf', lav2M.clone().multiply(T([HINGE_X, 0, FACE])));
-  stat.add('lav-leaf', lav2M.clone().multiply(T([HINGE_X + LEAF, 0, FACE])));
-  const lav2Sign = stat.add('lav-door-centre', lav2M.clone().multiply(T([HINGE_X + LEAF, 0, FACE])))['lav-sign'];
-  lav2Sign?.material.color.set(PALETTE.green);
+  const lavE = lavatory(lav2M, true);
+  for (const sg of [lavE.mid.userData.named['lav-sign'], lavE.door.shutSign]) sg?.material.color.set(PALETTE.green);
+  interactable('lav2', 'lav', 'E', lavE.mid, { door: lavE.door });
+  for (const [k, lav] of [['D', lavD], ['E', lavE]]) {
+    interactable(`tap:${k}`, 'fixture', k, lav.tap, { use: lav.fx.tap });
+    interactable(`flush:${k}`, 'fixture', k, lav.flush, { use: lav.fx.flush });
+  }
   // the aft galley across the rear bulkhead
   const ag = AFT_GALLEY.model;
   stat.add('galley', matrixAt(ag.x, 0, ag.z, ag.yaw));
   stat.add('galley-upper', matrixAt(ag.x, GALLEY.upper.y, CABIN.rear, ag.yaw));
   const lavSign = lavMid.userData.named['lav-sign'] ?? null;
   const lavHandle = lavMid;
-  interactable('lav', 'lav', null, lavMid);
+  interactable('lav', 'lav', null, lavMid, { door: lavDoor });
 
   const lk = LOCKER.model;
   stat.add('rear-locker', matrixAt(lk.x, lk.y, lk.z, lk.yaw));
@@ -684,7 +733,7 @@ export function buildModelCabin(lib) {
   return {
     parts,
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
-    demoBoard: null, latch, lavHandle, lavDoor, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+    demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };
 }
 

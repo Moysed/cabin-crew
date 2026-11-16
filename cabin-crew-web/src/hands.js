@@ -50,7 +50,8 @@ const KINDS = {
   lever: { reach: 0.12, pull: true }, // the knob of a door's arming lever
   handle: { reach: 0.15, pull: true }, // a door's lift handle
   galley: { reach: 0.13, pull: true }, // the galley cart latch: a twist
-  lav: { reach: 0.16, pull: true, needs: (c) => !!c.lavDoor }, // the lavatory door: a push
+  lav: { reach: 0.16, pull: true, needs: (c) => !!c.lavDoor }, // a lavatory door: a push (only lav D's counts as checked)
+  fixture: { reach: 0.12, press: true }, // a lavatory tap or flush button: grip (or trigger) on it uses it, nothing is held
   item: { reach: 0.16, read: 1.0, anyFace: true, when: (s, it) => checking(s) || !!toolOf(it, s) }, // a rack item in the check; a fire tool
   pickup: { reach: 0.16, when: (s, it) => !!toolOf(it, s) }, // the galley water and ice (fire); cart drinks, blanket, sick bag (service)
   cup: { reach: 0.1, when: (s, it) => !!toolOf(it, s) }, // the cup on the cart
@@ -322,10 +323,10 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     return true;
   }
   function pushLav(t, inp) {
-    const door = cabin.lavDoor, local = door.group.worldToLocal(_v2.copy(inp.pos));
+    const door = t.item.door ?? cabin.lavDoor, local = door.group.worldToLocal(_v2.copy(inp.pos));
     if (Math.abs(local.x - 0.3) > 0.45 || Math.abs(local.y - 1.0) > 0.5) return false; // the hand slipped off
     door.set(t.d0 + (t.z0 - local.z));
-    if (door.d >= LAV_OPEN && !t.sent) { t.sent = 'open'; interact.trigger(t.id); pulse(inp.side, 0.5, 40); }
+    if (door.d >= LAV_OPEN && !t.sent) { t.sent = 'open'; if (t.item.target !== 'E') interact.trigger(t.id); pulse(inp.side, 0.5, 40); }
     return true;
   }
 
@@ -805,7 +806,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     if (t.item.kind === 'lever') { const d = doorOf(t.item); t.angle = d.leverPivot.rotation[d.leverAxis ?? 'x']; }
     if (t.item.kind === 'handle') { t.startY = inputsBySide.get(side)?.pos.y ?? 0; t.lift = 0; }
     if (t.item.kind === 'galley') { t.q0 = inp.quat.clone(); t.base = t.item.mesh.rotation.z; t.item.mesh.userData.held = true; }
-    if (t.item.kind === 'lav') { t.z0 = cabin.lavDoor.group.worldToLocal(inp.pos.clone()).z; t.d0 = cabin.lavDoor.d; }
+    if (t.item.kind === 'lav') { const door = t.item.door ?? cabin.lavDoor; t.z0 = door.group.worldToLocal(inp.pos.clone()).z; t.d0 = door.d; }
     if (KINDS[t.item.kind].two) { // the cart: one hand on a handle takes it; both move it
       t.hands.add(side);
       t.hand ??= side;
@@ -975,7 +976,11 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         }
         const pinT = !h.held && inp.grip.pressed ? pinNear(inp.pos, inp.side) : null;
         if (pinT) { h.pin = pinT.id; pinT.pinHand = inp.side; pulse(inp.side, 0.3, 30); continue; }
-        if (!h.held && inp.grip.pressed) { const id = nearest(inp.pos) ?? takePart(inp.pos); if (id) grab(inp.side, id); }
+        if (!h.held && inp.grip.pressed) {
+          const id = nearest(inp.pos) ?? takePart(inp.pos);
+          if (id && KINDS[cabin.items.get(id)?.kind]?.press) { interact.trigger(id); pulse(inp.side, 0.4, 30); } // a tap, a flush button
+          else if (id) grab(inp.side, id);
+        }
         else if (h.held && !inp.grip.held) { release(inp.side); continue; }
         const t = h.held && things.get(h.held);
         if (!t) continue;
@@ -1042,8 +1047,9 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
           if (!t.lift) t.state = 'home';
         }
         if (t.state === 'closing') { // the lavatory door folds shut by itself
-          cabin.lavDoor.set(cabin.lavDoor.d - dt * 0.6);
-          if (!cabin.lavDoor.d) t.state = 'home';
+          const door = t.item.door ?? cabin.lavDoor;
+          door.set(door.d - dt * 0.6);
+          if (!door.d) t.state = 'home';
         }
         if (t.state === 'returning-path') { // let go before it was put right: it goes back the way it came
           t.u = Math.max(0, t.u - dt * 3);
@@ -1095,7 +1101,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         if (t.item.kind === 'lever') { doorOf(t.item).leverHand = null; t.state = 'home'; }
         else if (t.item.kind === 'handle') { setHandle(t, 0); t.state = 'home'; }
         else if (t.item.kind === 'galley') { t.item.mesh.userData.held = false; t.state = 'home'; }
-        else if (t.item.kind === 'lav') { cabin.lavDoor.set(0); t.state = 'home'; }
+        else if (t.item.kind === 'lav') { (t.item.door ?? cabin.lavDoor).set(0); t.state = 'home'; }
         else if (t.item.kind === 'part') { cabin.parts.drop(t.item.target); cabin.removeItem(t.id); things.delete(t.id); }
         else if (t.motion?.mode === 'path') { setPath(t, 0); t.state = 'home'; }
         else if (t.join) { t.hands.clear(); t.state = 'home'; }

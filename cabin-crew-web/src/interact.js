@@ -98,7 +98,8 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'pickup': return { pick: item.target };
       case 'fault': return { id: 'fix_fault', target: item.target };
       case 'galley': return { id: 'secure_galley' };
-      case 'lav': return { id: 'check_lav' };
+      case 'lav': return item.target === 'E' ? { fx: () => item.door.set(item.door.d > 0.1 ? 0 : item.door.max) } : { id: 'check_lav' };
+      case 'fixture': return { fx: item.use };
       case 'demo': case 'beltend': return { id: `demo_${item.target}` };
       case 'passenger': return { id: 'move_passengers' };
       case 'pax': return paxIntent(item.target);
@@ -252,6 +253,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       const what = intentFor(item);
       if (!what) return { error: 'inert' };
       if (what.local) { hud.toast(what.local, 'info'); return what; }
+      if (what.fx) { what.fx(); return what; } // only on this screen: a lavatory tap, flush, lav E's door
       if (what.calls) { api.openCalls(what.calls); return what; }
       if (what.talk) { api.openTalk(what.talk, item.pos); return what; }
       if (what.quiz) { calls = { quiz: what.quiz, at: item.pos }; api.renderCalls(); return what; }

@@ -517,6 +517,8 @@ window.game = {
   galleyLav: () => ({ latch: cabin.latch?.rotation.z ?? null, lav: cabin.lavDoor?.d ?? null }),
   /** Pictures: push the lavatory door in by d metres (no hand). */
   debugLav: (d) => cabin.lavDoor?.set(d),
+  /** Both lavatories: door (how far pushed in), tap running, flushing. */
+  lavs: () => Object.fromEntries(['D', 'E'].map((k) => [k, { door: cabin.lavDoors?.[k]?.d ?? null, tap: cabin.lavFx?.[k]?.running ?? null, flush: cabin.lavFx?.[k]?.flushing ?? null }])),
   /** Where the middle of a cabin fault's part goes as a hand puts it right (n + 1 world points, u 0 to 1), or null. */
   faultPath: (id, n = 12) => {
     const f = client.state?.flight?.world?.secure?.faults?.find((x) => x.id === id);
