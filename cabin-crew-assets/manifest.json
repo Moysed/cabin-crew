@@ -304,12 +304,12 @@
   },
   "wall-module": {
    "file": "glb/wall-module.glb",
-   "size": [0.8, 2.33, 0.16],
+   "size": [0.8, 2.33, 2.14],
    "bounds": {
     "min": [-0.4, 0, -0.16],
-    "max": [0.4, 2.331, 0]
+    "max": [0.4, 2.331, 1.98]
    },
-   "tris": 340,
+   "tris": 536,
    "origin": "floor, centre of the row; inner face at z = 0, wall goes back to z = -0.16; tile along X every 0.8 m",
    "sockets": {
     "window": [0, 1.13, -0.126],
@@ -320,12 +320,12 @@
   },
   "wall-module-exit": {
    "file": "glb/wall-module-exit.glb",
-   "size": [0.8, 2.33, 0.16],
+   "size": [0.8, 2.33, 2.14],
    "bounds": {
     "min": [-0.4, 0, -0.16],
-    "max": [0.4, 2.331, 0]
+    "max": [0.4, 2.331, 1.98]
    },
-   "tris": 488,
+   "tris": 684,
    "origin": "as wall-module",
    "sockets": {
     "window": [0, 1.13, -0.126],
@@ -337,10 +337,10 @@
   },
   "window-shade": {
    "file": "glb/window-shade.glb",
-   "size": [0.3, 0.34, 0.04],
+   "size": [0.27, 0.35, 0.04],
    "bounds": {
-    "min": [-0.15, -0.34, -0.01],
-    "max": [0.15, 0, 0.027]
+    "min": [-0.135, -0.35, -0.01],
+    "max": [0.135, 0, 0.027]
    },
    "tris": 48,
    "origin": "top edge centre (wall-module socket shade); open = move up 0.34",
@@ -403,6 +403,28 @@
    },
    "tris": 184,
    "origin": "top of the hanger rods (bin-module socket sign or the ceiling)",
+   "sockets": {}
+  },
+  "ceiling-end": {
+   "file": "glb/ceiling-end.glb",
+   "size": [3.92, 0.42, 0.03],
+   "bounds": {
+    "min": [-1.96, 1.92, -0.015],
+    "max": [1.96, 2.335, 0.015]
+   },
+   "tris": 56,
+   "origin": "floor, cabin middle, at the end of the bin rows; spans the cabin width (3.9 m)",
+   "sockets": {}
+  },
+  "exit-sign": {
+   "file": "glb/exit-sign.glb",
+   "size": [0.25, 0.12, 0.06],
+   "bounds": {
+    "min": [-0.125, -0.12, -0.029],
+    "max": [0.125, 0, 0.029]
+   },
+   "tris": 304,
+   "origin": "top of the hanger rods (on the ceiling); faces +Z and -Z",
    "sockets": {}
   },
   "floor-light": {

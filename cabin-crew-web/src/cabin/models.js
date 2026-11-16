@@ -25,7 +25,7 @@ const NAMED = new Set(['status-lamp', 'call-light', 'lav-sign']);
 /** Every model the cabin draws. */
 export const CABIN_MODELS = [
   'seat-base', 'seat-back', 'seat-tray', 'wall-module', 'wall-module-exit', 'window-shade', 'bin-module', 'bin-door',
-  'call-light', 'seatbelt-sign', 'floor-light', 'door-frame', 'door-leaf', 'door-lever', 'door-handle', 'slide',
+  'call-light', 'seatbelt-sign', 'floor-light', 'ceiling-end', 'exit-sign', 'door-frame', 'door-leaf', 'door-lever', 'door-handle', 'slide',
   'galley', 'galley-upper', 'ice-bucket', 'lavatory-shell', 'lav-leaf', 'lav-door-centre', 'rear-locker', 'jump-seat', 'review-card', 'handset-cradle',
   'handset', 'equipment-rack', 'status-tag-ok', 'status-tag-bad', 'demo-stand', 'extinguisher', 'extinguisher-body', 'ext-pin', 'oxygen-bottle',
   'first-aid-kit', 'megaphone', 'smoke-hood', 'fire-bag', 'aed', 'torch', 'life-vests', 'fire-kit',

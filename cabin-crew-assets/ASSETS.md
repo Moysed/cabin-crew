@@ -54,8 +54,10 @@ Sizes are width (x), height (y), depth (z) in metres. "Cabin position" is where 
 ### The cabin shell (one module per seat row, 0.8 m long)
 | id | Size | What |
 |---|---|---|
-| `wall-module` | 0.8 x 2.3 x 0.16 | one row of side wall seen from the aisle: lower panel, a rounded window opening with a deep reveal and sky-blue glass, upper panel that leans in toward the top, an armrest ledge. The inner face is at z = 0 and the wall goes back to z = -0.16 |
-| `wall-module-exit` | same | the exit-row version: an overwing hatch outline in exit green with a red handle recess, instead of the plain panel around the window |
+| `wall-module` | 0.8 x 2.33 x 2.14 | one row of side wall and half the ceiling, shaped after an A320-family cabin (3.70 m wide, about 2.25 m in the aisle [verify]): a dado that slopes in toward the floor with an air-return grille, an armrest ledge, a rounded-rectangle window (about 26 x 35 cm) with a deep reveal, then the ceiling half arching from a cove lip above the bins (2.13 m) to the cabin middle (2.28 m), warm by the cove, cooler in the middle, a panel seam at each row. The inner face is at z = 0, the wall goes back to z = -0.16, the ceiling reaches z 1.98 (the middle is z 1.95) |
+| `wall-module-exit` | same | the exit-row version: a type III overwing hatch outline (about 51 x 86 cm) in exit green with a red handle recess |
+| `ceiling-end` | 3.92 x 0.42 x 0.03 | closes the arched ceiling where the seat rows end and the flat door-area ceiling begins |
+| `exit-sign` | 0.25 x 0.12 x 0.05 | hanging EXIT sign, lit green face, white block letters readable from both sides |
 | `window-shade` | 0.3 x 0.34 x 0.02 | the pull-down shade; origin at its top edge; drawn fully closed |
 | `bin-module` | 0.8 x 0.4 x 0.8 | one row of overhead bin: body, underside with two reading lights and an air vent; open front (the door is separate); origin at the lower back edge centre (where it meets the wall) |
 | `bin-door` | 0.78 x 0.36 x 0.04 | the bin door with a latch; origin at its top edge (the hinge); drawn closed |

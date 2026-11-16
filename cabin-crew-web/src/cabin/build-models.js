@@ -63,11 +63,15 @@ export function buildModelCabin(lib) {
   const own = (id, o, yaw = 0, opts = {}) => lib.put(lib.mesh(id, { own: true, centred: true, ...opts }), o, yaw);
 
   // ------------------------------------------------------------------ the shell: floor, ceiling, wall modules, fillers
-  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, 0, PALETTE.floor));
-  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, 0, '#6e6a66')); // the aisle carpet
+  statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, -0.01, 0, '#4d5669')); // cabin carpet (navy grey)
+  statShell.addGeometry(colourBox(0.62, 0.006, R - F - 0.4, 0, 0.003, 0, '#5a6378')); // the aisle runner
+  for (const [z0, z1] of [[F, rowZ(1) - 0.62], [rowZ(ROWS) + 0.62, R]]) // door areas: hard floor, not carpet
+    statShell.addGeometry(colourBox(W * 2, 0.008, z1 - z0, 0, 0.004, (z0 + z1) / 2, '#9a9c9f'));
   statShell.addGeometry(colourBox(W * 2 + 0.12, 0.02, R - F + 0.12, 0, H + 0.01, 0, '#f6f3ec'));
   for (const end of [-1, 1]) statShell.addGeometry(colourBox(W * 2 + 0.12, H, 0.06, 0, H / 2, (end < 0 ? F : R) + end * 0.03, '#e9e4d8'));
   const rows0 = rowZ(1) - 0.4, rows1 = rowZ(ROWS) + 0.4; // the wall modules cover the seat rows
+  // the arched ceiling is part of each wall module; where it ends the door areas' flat ceiling takes over
+  for (const z of [rows0, rows1]) statShell.add('ceiling-end', matrixAt(0, 0, z));
   for (const side of [-1, 1]) {
     const x = side * (W + 0.03);
     const seg = (z0, z1, y0 = 0, y1 = H) => statShell.addGeometry(colourBox(0.06, y1 - y0, z1 - z0, x, (y0 + y1) / 2, (z0 + z1) / 2, '#e9e4d8'));
@@ -408,6 +412,11 @@ export function buildModelCabin(lib) {
     root.add(pivot);
     return { pivot, plane: null };
   });
+
+  // ------------------------------------------------------------------ EXIT signs over the aisle: between each door pair
+  // and at the overwing exits (lit; on in every phase). The doors keep their own green arrow boards.
+  for (const z of [-4.05, 4.05]) stat.add('exit-sign', matrixAt(0, H, z));
+  stat.add('exit-sign', matrixAt(0, 2.28, EXIT_HATCH.z - 0.3));
 
   // ------------------------------------------------------------------ the static models, merged
   for (const m of stat.build()) root.add(m);

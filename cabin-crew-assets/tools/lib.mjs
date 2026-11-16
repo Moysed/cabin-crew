@@ -104,15 +104,19 @@ export function loft(name, rings, color, o = {}) {
 // Turn a point about the X axis through `pivot` by deg (negative leans the top back, toward -Z).
 export const leanX = (deg, pivot) => (v) => add(rotV(sub(v, pivot), [deg, 0, 0]), pivot);
 
+// A superellipse point: e 2 = oval, bigger = a rounded rectangle (an airliner window is about 3 to 4).
+const se = (c, e) => Math.sign(c) * Math.abs(c) ** (2 / e);
 // A flat panel (front face at z = zf, edges back to zb) with an oval hole whose wall runs back to zh.
-// rect = [x0, y0, x1, y1]; hole centre (cx, cy), half sizes (a, b); n points round the hole.
+// rect = [x0, y0, x1, y1]; hole centre (cx, cy), half sizes (a, b); n points round the hole; o.e = superellipse power.
 export function holePanel(name, color, rect, cx, cy, a, b, zf, zb, zh, n = 16, o = {}) {
   const [x0, y0, x1, y1] = rect;
+  const { e = 2, ...oo } = o;
+  o = oo;
   const m = new MeshB();
   const ov = [], ovB = [], rp = [], side = [];
   for (let i = 0; i < n; i++) {
     const t = (2 * Math.PI * i) / n;
-    const dx = a * Math.cos(t), dy = b * Math.sin(t);
+    const dx = a * se(Math.cos(t), e), dy = b * se(Math.sin(t), e);
     ov.push(m.pt([cx + dx, cy + dy, zf]));
     ovB.push(m.pt([cx + dx, cy + dy, zh]));
     const cands = [];
@@ -159,10 +163,12 @@ export function holePanel(name, color, rect, cx, cy, a, b, zf, zb, zh, n = 16, o
 
 // A raised oval bezel ring: front face at zr between (a,b) and (a+w,b+w); outer wall back to zf, inner wall back to zh.
 export function ovalBezel(name, color, cx, cy, a, b, w, zr, zf, zh, n = 16, o = {}) {
+  const { e = 2, ...oo } = o;
+  o = oo;
   const m = new MeshB();
   const iF = [], oF = [], oB = [], iB = [];
   for (let i = 0; i < n; i++) {
-    const t = (2 * Math.PI * i) / n, c = Math.cos(t), s = Math.sin(t);
+    const t = (2 * Math.PI * i) / n, c = se(Math.cos(t), e), s = se(Math.sin(t), e);
     iF.push(m.pt([cx + a * c, cy + b * s, zr]));
     oF.push(m.pt([cx + (a + w) * c, cy + (b + w) * s, zr]));
     oB.push(m.pt([cx + (a + w) * c, cy + (b + w) * s, zf]));

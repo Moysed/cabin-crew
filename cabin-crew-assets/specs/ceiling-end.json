@@ -1,0 +1,11 @@
+{
+  "name": "Cabin Crew Ceiling End",
+  "description": "The panel where the arched cabin ceiling meets the flat ceiling of a door area: closes the space above the arch and above the last bins.",
+  "tags": ["cabin-crew","aircraft","ceiling","shell"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"end panel","shape":"extrude","points":[[-1.95,1.92],[-1.19,2.05],[-1.25,2.13],[-1,2.185],[-0.7,2.235],[-0.35,2.268],[0,2.28],[0.35,2.268],[0.7,2.235],[1,2.185],[1.25,2.13],[1.19,2.05],[1.95,1.92],[1.96,2.335],[-1.96,2.335]],"depth":0.03,"position":[0,0,0],"color":"#e9e4d8","colorVariance":0}
+  ]
+}

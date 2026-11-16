@@ -1,0 +1,31 @@
+{
+  "name": "Cabin Crew Exit Sign",
+  "description": "A hanging EXIT sign: dark case, lit green face, white block letters on both faces.",
+  "tags": ["cabin-crew","aircraft","sign","exit","shell"],
+  "jitter": 0,
+  "colorVariance": 0.012,
+  "material": {"roughness":0.85,"metalness":0},
+  "parts": [
+    {"name":"hanger rod","shape":"cylinder","radius":0.009,"height":0.03,"segments":8,"position":[0.09,-0.015,0],"color":"#8d939b","mirror":true,"colorVariance":0},
+    {"name":"sign case","shape":"box","size":[0.25,0.1,0.045],"position":[0,-0.07,0],"color":"#3a3f47"},
+    {"name":"sign face","shape":"box","size":[0.235,0.086,0.047],"position":[0,-0.07,0],"color":"#2f8f52","glow":0.9,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[-0.086,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.038,0.011,0.006],"position":[-0.072,-0.0475,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.032,0.011,0.006],"position":[-0.074,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.038,0.011,0.006],"position":[-0.072,-0.0925,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.0627,0.006],"position":[-0.018,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0,"rotation":[0,0,34]},
+    {"name":"letter","shape":"box","size":[0.011,0.0627,0.006],"position":[-0.018,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0,"rotation":[0,0,-34]},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[0.024,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.04,0.011,0.006],"position":[0.062,-0.0475,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[0.062,-0.07,0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[0.086,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.038,0.011,0.006],"position":[0.072,-0.0475,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.032,0.011,0.006],"position":[0.074,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.038,0.011,0.006],"position":[0.072,-0.0925,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.0627,0.006],"position":[0.018,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0,"rotation":[0,0,-34]},
+    {"name":"letter","shape":"box","size":[0.011,0.0627,0.006],"position":[0.018,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0,"rotation":[0,0,34]},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[-0.024,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.04,0.011,0.006],"position":[-0.062,-0.0475,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0},
+    {"name":"letter","shape":"box","size":[0.011,0.056,0.006],"position":[-0.062,-0.07,-0.0255],"color":"#f4f6f2","glow":1.4,"colorVariance":0}
+  ]
+}
