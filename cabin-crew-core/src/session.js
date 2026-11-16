@@ -75,12 +75,13 @@ export class CrewSession {
     return station;
   }
 
-  /** A player is gone. In a flight their station goes to a helper crew member. */
+  /** A player is gone. In a flight their station's jobs become anyone's (no helper crew), their own steps excused. */
   leave(id) {
     if (!this.players.has(id)) return;
     if (this.world?.cart?.holder && this.world.cart.holder === this.seatOf(id)) this.world.cart.holder = null; // the cart is back where it was last parked
     this.players.delete(id);
     for (const st of Object.keys(this.seats)) if (this.seats[st] === id) this.seats[st] = null;
+    if (this.flight && this.phase === 'flight') this.flight.setAway(STATIONS.map((s) => s.station).filter((st) => this.seats[st] == null));
     this.#touch({ type: 'left', player: id });
   }
 
@@ -138,7 +139,7 @@ export class CrewSession {
           if (!right && r.kind !== 'none') { const b = this.world.briefing; b.wrong[station] = (b.wrong[station] ?? 0) + 1; }
           return { ok: true, kind: r.kind, flags: r.flags ?? [], right };
         }
-        const r = this.#do(this.#crew(station), msg.id, msg.target ?? null, id);
+        const r = this.#do(this.#actorFor(station, msg.id, msg.target ?? null), msg.id, msg.target ?? null, id, station);
         return r.kind === 'none' ? { ok: false, reason: 'not_now' } : { ok: true, kind: r.kind, flags: r.flags ?? [] };
       }
       case 'again': {
@@ -236,6 +237,7 @@ export class CrewSession {
     // the more real players, the more lands at once in the cruise (flight.js PEAK)
     const load = STATIONS.filter((s) => this.seats[s.station] != null).length;
     this.flight = new Flight({ seed, crew, phases: this.phases, load });
+    this.flight.setAway(STATIONS.map((s) => s.station).filter((st) => this.seats[st] == null)); // no helper crew: the players do it all
     this.tally = Object.fromEntries(STATIONS.map((s) => [s.station, blankTally()])); // who did what, for the debrief (awards.js)
     for (const s of STATIONS) if (this.seats[s.station] != null) this.#mark(s.station, this.seats[s.station]); // (a player who never lifts a finger is on the list too)
     this.startedAt = now;
@@ -378,13 +380,29 @@ export class CrewSession {
   // ------------------------------------------------------------------ doing things
 
   /** Someone (a player, a helper, the ground staff) does one thing. The flight decides what it meant. */
-  #do(actor, id, target, player = null) {
+  /**
+   * Who a player acts as. No helper crew: a job of a station nobody plays (or of the Purser, when nobody is the
+   * Purser) is done in that station's name, so its cross-check can still be someone else's; a cross-check of my own
+   * door, when the station that would check it is empty, is done in an empty station's name.
+   */
+  #actorFor(station, id, target) {
+    const me = this.#crew(station);
+    const h = this.flight.hints().find((x) => x.action === id && (x.target ?? null) === (target ?? null) && !x.quiet);
+    if (!h) return me;
+    if (h.cover && h.by === 'owner') return this.#crew(h.owner) ?? me;
+    if (h.cover && typeof h.by === 'string' && h.by !== 'any') return this.#crew(STATIONS.find((s) => s.role === h.by)?.station) ?? me;
+    const out = typeof h.by === 'object' ? h.not : h.group ? h.taken : [];
+    if (out.includes(me.id)) return this.flight.crew.find((c) => this.flight.cover.awayIds.has(c.id) && !out.includes(c.id)) ?? me;
+    return me;
+  }
+
+  #do(actor, id, target, player = null, tallyAt = actor.station) {
     const r = this.flight.act({ id, target: target ?? undefined, actor });
     if (r.kind === 'none' || r.kind === 'repeat') return r;
-    if (this.tally[actor.station]) {
-      if (player == null) { if (r.kind === 'step') this.tally[actor.station].helper += 1; }
+    if (this.tally[tallyAt]) {
+      if (player == null) { if (r.kind === 'step') this.tally[tallyAt].helper += 1; }
       else {
-        const c = this.#mark(actor.station, player);
+        const c = this.#mark(tallyAt, player);
         if (r.kind === 'step') {
           c.did += 1;
           c.acts[id] = (c.acts[id] ?? 0) + 1;
@@ -490,27 +508,6 @@ export class CrewSession {
     return this.seats[station] == null;
   }
 
-  /** Which helper, if any, should take this step, and after how long. */
-  #helperFor(h) {
-    const npcs = STATIONS.map((s) => s.station).filter((st) => this.#isNpc(st));
-    const free = (st) => st && npcs.includes(st);
-    if (h.by === 'owner') return free(h.owner) ? [h.owner, NPC.ownDelay] : null;
-    if (h.by === 'self') return free(h.target) ? [h.target, NPC.ownDelay] : null;
-    if (typeof h.by === 'object') {
-      const opposite = OPPOSITE[h.target];
-      if (free(opposite) && !h.not.includes(opposite)) return [opposite, NPC.ownDelay];
-      const other = npcs.find((st) => !h.not.includes(st));
-      return other ? [other, NPC.crossDelay] : null;
-    }
-    if (h.by !== 'any') { // a role
-      const st = STATIONS.find((s) => s.role === h.by)?.station;
-      return free(st) ? [st, NPC.ownDelay] : null;
-    }
-    const pick = npcs.find((st) => !h.taken.includes(st) && this.npc[st].todo == null);
-    if (!pick) return null;
-    return [pick, h.group ? NPC.jobDelay : h.score === 'passengers' ? NPC.serviceDelay : NPC.helpDelay];
-  }
-
   #helpers(t) {
     const hints = this.flight.hints();
     const live = new Set(hints.map((h) => `${h.run}/${h.key}`));
@@ -518,33 +515,11 @@ export class CrewSession {
     // (a step the Captain only warned the Purser about: the helpers have not heard, their wait starts when it begins)
     for (const h of hints) if (!h.quiet && !this.seen.has(`${h.run}/${h.key}`)) this.seen.set(`${h.run}/${h.key}`, t);
 
-    // helpers finish what they started
-    for (const [station, n] of Object.entries(this.npc)) {
-      if (!n.todo || t < n.busyUntil) continue;
-      const todo = n.todo;
-      n.todo = null;
-      if (this.#isNpc(station) && live.has(todo.key)) this.#do(this.#crew(station), todo.action, todo.target, null);
-    }
     if (this.phase !== 'flight') return;
-
-    const claimed = new Set(Object.values(this.npc).map((n) => n.todo?.key).filter(Boolean));
-    for (const h of this.flight.hints()) {
-      const key = `${h.run}/${h.key}`;
-      if (claimed.has(key) || h.unwise || h.quiet) continue; // (helpers do not serve coffee in turbulence)
-      const waited = t - (this.seen.get(key) ?? t);
-      if (h.by === 'ground') {
-        if (waited >= NPC.groundDelay) this.#do(GROUND, h.action, h.target, null);
-        continue;
-      }
-      const pick = this.#helperFor(h);
-      if (!pick) continue;
-      const [station, delay] = pick;
-      const n = this.npc[station];
-      if (n.todo || waited < delay) continue;
-      n.todo = { key, action: h.action, target: h.target };
-      n.busyUntil = t + NPC.actionTime;
-      claimed.add(key);
-      this.events.push({ type: 'helper', crew: station, action: h.action, target: h.target, t });
+    // no helper crew (the players do every job): only the ground staff, who are not crew, still give their signal
+    for (const h of hints) {
+      if (h.by !== 'ground' || h.quiet) continue;
+      if (t - (this.seen.get(`${h.run}/${h.key}`) ?? t) >= NPC.groundDelay) this.#do(GROUND, h.action, h.target, null);
     }
   }
 
@@ -587,7 +562,7 @@ export class CrewSession {
           steps: e.run.steps.map((s) => ({ key: s.key, status: s.status, flags: s.flags, by: s.by })),
         })),
         hints: this.phase === 'flight' ? f.hints().map((h) => ({
-          run: h.run, key: h.key, action: h.action, target: h.target, by: h.by, owner: h.owner, not: h.not,
+          run: h.run, key: h.key, action: h.action, target: h.target, by: h.by, owner: h.owner, cover: !!h.cover, not: h.not,
           group: h.group, taken: h.taken, score: h.score, quiet: !!h.quiet,
           deadline: h.deadline, optional: h.optional, text: h.text,
         })) : [],

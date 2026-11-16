@@ -290,6 +290,7 @@ export class Flight {
     this.phaseIndex = -1;
     this.entries = [];
     this.criticals = [];
+    this.cover = { away: new Set(), awayRoles: new Set(), awayIds: new Set(), present: new Set(crew.map((m) => m.id)) }; // the stations nobody plays (setAway)
   }
 
   start(t = 0) {
@@ -339,13 +340,14 @@ export class Flight {
     for (const e of this.entries) {
       // warned: the crew know it is coming. Its steps can be done, nothing is late yet, its "never" rules sleep.
       if (e.state === 'waiting' && e.warnAt != null && t >= e.warnAt && t < e.opensAt) {
-        e.run = new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx });
+        e.run = new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx, cover: this.cover });
+        e.run.excuse();
         e.state = 'warned';
         e.warned = true;
         out.push({ type: 'warn', run: e.key, id: e.def.id, t: e.warnAt, opensAt: e.opensAt });
       }
       if ((e.state === 'waiting' || e.state === 'warned') && t >= e.opensAt) {
-        e.run ??= new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx });
+        if (!e.run) { e.run = new ProcedureRun(e.def, { t0: e.opensAt, ctx: e.ctx, cover: this.cover }); e.run.excuse(); }
         e.state = 'open';
         out.push({ type: 'open', run: e.key, id: e.def.id, t: e.opensAt });
       }
@@ -358,6 +360,21 @@ export class Flight {
       out.push({ type: 'end', t: this.endsAt });
     }
     return out;
+  }
+
+  /**
+   * The stations nobody plays (no helper crew: the players do every job). Their jobs are anyone's; their own
+   * "self" steps (their briefing question, sitting down in their jump seat) are excused. Called at the start, and
+   * again when a player leaves mid-flight.
+   */
+  setAway(stations) {
+    const away = new Set(stations), c = this.cover;
+    c.away.clear(); c.awayRoles.clear(); c.awayIds.clear(); c.present.clear();
+    for (const m of this.crew) {
+      if (!away.has(m.station)) { c.present.add(m.id); continue; }
+      c.away.add(m.station); c.awayIds.add(m.id); if (m.role) c.awayRoles.add(m.role);
+    }
+    for (const e of this.entries) e.run?.excuse();
   }
 
   /** One thing a crew member did: { id, actor, target, t }. */

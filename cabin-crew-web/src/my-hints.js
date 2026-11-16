@@ -18,6 +18,7 @@ export function isMine(h, seat) {
   // screens until it begins. They can still do the step, when the Purser tells them out loud.
   if (h.quiet && seat.role !== 'purser') return false;
   const st = seat.station;
+  if (h.cover) return true; // no helper crew: a station (or the Purser) nobody plays is everyone's job
   if (h.by === 'any') return !(h.taken ?? []).includes(st);
   if (h.by === 'owner') return h.owner === st;
   if (h.by === 'self') return h.target === st;

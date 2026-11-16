@@ -129,10 +129,11 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'briefscreen': { // the Purser runs the briefing from the screen
         const b = w?.briefing;
         if (!b) return null;
-        if (seat?.role !== 'purser') return { local: 'purserOnly' };
+        const purserAway = !snap?.seats?.find((x) => x.role === 'purser')?.player; // (nobody plays the Purser: anyone runs it)
+        if (seat?.role !== 'purser' && !purserAway) return { local: 'purserOnly' };
         if (!b.started) return { id: 'start_briefing' };
         if (b.go) return { local: 'goAircraft' };
-        if (Object.keys(b.answered).length < 4) return { local: 'notAllAnswered' };
+        if (Object.keys(b.answered).length < (snap?.seats ?? []).filter((x) => x.player).length) return { local: 'notAllAnswered' }; // (only the crew who are here answer)
         return { id: 'go_to_aircraft' };
       }
       case 'briefcard': { // my own safety question

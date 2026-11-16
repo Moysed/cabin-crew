@@ -35,7 +35,7 @@ test('no comma and no middle dot in the Thai briefing words', () => {
   }
 });
 
-test('the briefing: the Purser starts it, a wrong answer is a slip, helpers answer for their stations, and "go" walks the crew over', () => {
+test('the briefing: the Purser starts it, a wrong answer is a slip, empty stations have no question, and "go" walks the crew over', () => {
   const s = new CrewSession({ seed: 11 });
   s.join('a', 'Ann');
   let now = 1000;
@@ -64,8 +64,9 @@ test('the briefing: the Purser starts it, a wrong answer is a slip, helpers answ
   assert.equal(hit.right, true);
   assert.equal(hit.kind, 'step');
 
-  now = until(s, now, 8000); // the helpers at R1 L2 R2 answer their own
-  assert.deepEqual(Object.keys(s.world.briefing.answered).sort(), ['L1', 'L2', 'R1', 'R2']);
+  now = until(s, now, 8000); // nobody plays R1 L2 R2: no helper answers for them, their questions are excused
+  assert.deepEqual(Object.keys(s.world.briefing.answered).sort(), ['L1']);
+  assert.ok(s.flight.entries.find((e) => e.key === 'crew_briefing').run.report().steps.filter((x) => x.status === 'excused').length === 3);
 
   const t0 = s.flight.t;
   assert.ok(s.flight.phaseStart.preflight - t0 > WALK_TO_AIRCRAFT + 10, 'there was briefing time left');

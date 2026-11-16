@@ -18,7 +18,7 @@ export default async function (page) {
   await page.wait(600);
   const lobby = await ev('document.querySelector("#lobby").innerText');
   for (const st of ['L1', 'R1', 'L2', 'R2']) check(lobby.includes(st), `lobby lists ${st}`);
-  check(lobby.split('\n').filter((l) => l.trim() === 'helper crew').length === 3, `lobby shows 3 helper stations: ${lobby}`);
+  check(lobby.split('\n').filter((l) => l.trim() === 'empty').length === 3, `lobby shows 3 empty stations: ${lobby}`);
   check(await ev('game.state.seats.find(s => s.player === game.client.id)?.station') === 'L1', 'I sit at L1');
   check(await ev('!document.querySelector("[data-do=start]").disabled'), 'start is enabled with a Purser');
   page.log('lobby ok; interactables:', await ev('game.interactables.length'), 'draw calls:', await ev('game.drawCalls()'));
@@ -69,8 +69,13 @@ export default async function (page) {
   const armReply = await json('game.replies.at(-1)');
   check(armReply?.ok && armReply.kind === 'step', `arm reply: ${JSON.stringify(armReply)}`);
   check(await ev('game.state.flight.world.doors.L1.armed') === true, 'L1 is armed in the world');
-  await page.waitFor('["R1","L2","R2"].every(d => game.state.flight.world.doors[d].armed)', 12000);
-  page.log('helpers armed R1 L2 R2');
+  // no helper crew: the empty stations' doors are mine to arm too
+  for (const d of ['R1', 'L2', 'R2']) {
+    check((await json('game.glowing()')).includes(`${d}:lever`), `the empty ${d} lever glows for me`);
+    await ev(`game.clickOn("${d}:lever")`);
+  }
+  check(await ev('["R1","L2","R2"].every(d => game.state.flight.world.doors[d].armed)'), 'I armed R1 L2 R2');
+  page.log('armed the empty stations R1 L2 R2');
 
   // ---------------------------------------------------------------- cross-check R1 through its window
   check((await json('game.glowing()')).includes('R1:window'), `R1 window glows: ${await json('game.glowing()')}`);

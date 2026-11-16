@@ -1,6 +1,6 @@
 // Before the flight, offline: the crew room, the briefing, the walk along the jet bridge, and the fade into the cabin.
 //   node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=th" test/browser/offline-briefing.cdp.mjs
-// The player is the Purser (L1); the three helpers stand at the table and answer their own questions.
+// The player is the Purser (L1), alone: no helper crew stand at the table, the empty stations' questions are excused.
 // Throws (exit code 1) on any wrong result or page error.
 const fail = (msg) => { throw new Error(msg); };
 const check = (ok, msg) => { if (!ok) fail(msg); };
@@ -14,7 +14,7 @@ export default async function (page) {
   // ---------------------------------------------------------------- the lobby is the crew room
   let room = await json('game.room()');
   check(room.offCabin, `I start in the crew room, not the cabin: ${JSON.stringify(room.me)}`);
-  check(room.helpers.length === 3, `three helpers stand at the table: ${room.helpers}`);
+  check(room.helpers.length === 0, `no helper crew stand at the table: ${room.helpers}`);
   check(/Fortal Air/.test(await ev('document.querySelector("#lobby .story")?.textContent ?? ""')), 'the lobby tells the story');
   await ev('game.look(Math.PI / 2, -0.05)');
   await page.wait(500);
@@ -56,7 +56,7 @@ export default async function (page) {
   await ev('game.clickOn("brief:card:L1")');
   await ev(`game.call(${right})`);
   await page.waitFor('game.state.flight.world.briefing.answered.L1', 3000);
-  await page.waitFor('["R1","L2","R2"].every(s => game.state.flight.world.briefing.answered[s])', 15000);
+  check(await ev('["R1","L2","R2"].every(s => !game.state.flight.world.briefing.answered[s])'), 'nobody answers for the empty stations');
 
   // ---------------------------------------------------------------- not on board before the briefing is over
   await ev('game.walkTo(-8.6, -4.2)');
@@ -76,7 +76,7 @@ export default async function (page) {
   await page.waitFor('game.state.flight.world.briefing.go', 3000);
   await page.wait(300);
   room = await json('game.room()');
-  check(room.arrows && room.helpers.length === 0 && room.where === 'room', `the way is marked and the helpers have gone ahead: ${JSON.stringify(room)}`);
+  check(room.arrows && room.helpers.length === 0 && room.where === 'room', `the way is marked: ${JSON.stringify(room)}`);
   const left = await json('(game.state.flight.phase.endsAt - game.state.flight.t)');
   check(left <= 15.5, `the briefing now ends after the walk: ${left} s left`);
   await ev('game.walkTo(-8.6, -4.2)');
