@@ -191,6 +191,83 @@ interact = createInteract({
 const prepNow = () => { const s = client.state?.flight?.world?.service; return s && !s.over ? s.prep : null; };
 if (cabin.galley) cabin.galley.onBrewed = () => { if (prepNow() && !prepNow().brewed) client.send({ t: 'act', id: 'brew_coffee' }); };
 if (cabin.service) cabin.service.onHeated = () => { if (prepNow() && !prepNow().heated) client.send({ t: 'act', id: 'heat_meals' }); };
+// shared with the others: where I leave a part (seat back, tray, bin, shade, galley door, the meal carrier) and a tap,
+// flush or coffee maker I use (PROTOCOL.md 'part', 'fx')
+if (cabin.parts) cabin.parts.onMove = (key, u) => { if (client.state?.phase === 'flight') client.send({ t: 'part', key, u }); };
+if (cabin.fixtures) cabin.fixtures.onUse = (id) => { if (client.state?.phase === 'flight') client.send({ t: 'fx', id }); };
+
+// what the others are moving right now, from their pose stream ('e', hands.shared()): a part in their hand follows
+// it, a lav door they push folds, a thing they carry is drawn in their hand (and not on its shelf as well)
+const ghosts = new Map(); // `${player}/${item}` -> { mesh, item, to, seen }
+const lavTheirs = { D: null, E: null };
+const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion();
+function theirHands(dt) {
+  if (!cabin.parts) return;
+  const now = performance.now(), k = 1 - Math.exp(-16 * dt);
+  for (const r of players?.remotes.values() ?? []) {
+    const e = r.extra;
+    if (!e || typeof e !== 'object') continue;
+    if (Array.isArray(e.m)) for (const x of e.m.slice(0, 4)) if (Array.isArray(x) && typeof x[0] === 'string') cabin.parts.follow(x[0], Number(x[1]));
+    if (e.d && typeof e.d === 'object') for (const s of ['D', 'E']) if (Number.isFinite(e.d[s])) lavTheirs[s] = { d: e.d[s], at: now };
+    if (Array.isArray(e.k)) for (const x of e.k.slice(0, 4)) {
+      if (!Array.isArray(x) || x.length !== 8 || typeof x[0] !== 'string' || !x.slice(1).every(Number.isFinite)) continue;
+      const item = cabin.items.get(x[0]);
+      if (!item || hands.holding('left') === x[0] || hands.holding('right') === x[0]) continue;
+      const key = `${r.id}/${x[0]}`;
+      let g = ghosts.get(key);
+      if (!g) {
+        const saved = []; // (three's clone copies userData through JSON: ours points back at itself, so it is set aside)
+        item.mesh.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
+        const mesh = item.mesh.clone(true);
+        for (const [o, u] of saved) o.userData = u;
+        mesh.position.fromArray(x, 1); mesh.quaternion.fromArray(x, 4);
+        mesh.visible = true;
+        cabin.root.add(mesh);
+        g = { mesh, item };
+        ghosts.set(key, g);
+      }
+      g.to = x; g.seen = now;
+    }
+  }
+  for (const [key, g] of ghosts) {
+    const one = g.item.kind !== 'pickup'; // (a pickup is a stock: the galley still has water; anything else is the one thing)
+    if (now - g.seen > 300) { g.mesh.removeFromParent(); ghosts.delete(key); if (one) g.item.mesh.visible = true; continue; }
+    g.mesh.position.lerp(_gv.fromArray(g.to, 1), k);
+    g.mesh.quaternion.slerp(_gq.fromArray(g.to, 4), k);
+    if (one) g.item.mesh.visible = false;
+  }
+  for (const s of ['D', 'E']) {
+    const t = lavTheirs[s], door = cabin.lavDoors?.[s];
+    if (!t || !door) continue;
+    const to = now - t.at < 400 ? t.d : 0; // (let go: it folds shut, as it does for me)
+    door.set(door.d + (to - door.d) * k);
+    if (to === 0 && door.d < 0.002) { door.set(0); lavTheirs[s] = null; }
+  }
+}
+
+// things set down: what I put down or pick up goes to the room (a 'put' intent); what the others did lies here too
+let lastPlaced = {}, placeT = 0;
+const sentPut = new Map(); // id -> { at, t }: told the room, not heard back yet
+const samePlace = (a, b) => (a == null || b == null ? a == null && b == null : a.every((v, i) => Math.abs(v - b[i]) < 0.015));
+function syncPlaced(dt) {
+  placeT -= dt;
+  if (placeT > 0) return;
+  placeT = 0.1;
+  if (client.state?.phase !== 'flight') { lastPlaced = {}; sentPut.clear(); return; }
+  const room = client.state.flight?.world?.down ?? {}, now = performance.now();
+  for (const [id, s] of sentPut) if (samePlace(s.at, room[id] ?? null) || now - s.t > 3000) sentPut.delete(id);
+  const mine = hands.placed(); // (what I did first: told, so the room's older word does not undo it)
+  for (const id of new Set([...Object.keys(mine), ...Object.keys(lastPlaced)])) {
+    const a = mine[id] ?? null;
+    if (samePlace(a, lastPlaced[id] ?? null) || samePlace(a, room[id] ?? null)) continue;
+    if (a === null && hands.holding('left') !== id && hands.holding('right') !== id && !(id in room)) continue;
+    client.send({ t: 'put', id, at: a });
+    sentPut.set(id, { at: a, t: now });
+  }
+  hands.placeFrom(room, (id) => sentPut.has(id));
+  lastPlaced = hands.placed(); // (what the room just placed here is not mine to send back)
+}
+
 // things you take in your hand (the handset to your ear, a card up to your eyes): MR, or a simulated hand in tests
 const hands = createHands({ cabin, interact, camera, lib, hud, state: () => client.state, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
 const simHands = new Map(); // side -> { pos, quat, grip: bool } (window.game.hand: tests drive the hands on a PC)
@@ -322,6 +399,7 @@ client.on('state', (s) => {
 client.on('events', (events) => {
   const me = interact.seat?.station;
   for (const e of events) {
+    if (e.type === 'fx' && e.player !== client.id) cabin.fixtures?.play(e.id); // someone else's tap, flush or coffee
     if (e.type === 'phase') hud.phaseCard(L(PHASES.find((p) => p.id === e.id)?.title) || e.id);
     if (e.type === 'phase' && e.id === 'preflight' && where === 'room' && !(fade?.w === 'cabin')) { // anyone still on the way is taken on board
       goTo('cabin', { station: interact.seat?.station ?? 'L1' });
@@ -450,7 +528,10 @@ renderer.setAnimationLoop((now) => {
   if (hudT <= 0) { hudT = 0.25; hud.tick(); mrHud.update(); }
 
   players?.update(dt);
-  client.net?.sendState(selfState({ camera, mr: mrRig?.mr ?? null }), dt);
+  theirHands(dt);
+  syncPlaced(dt);
+  cabin.parts?.tick(dt);
+  if (client.net) { const sh = hands.shared(); client.net.sendState({ ...selfState({ camera, mr: mrRig?.mr ?? null }), ...(sh ? { e: sh } : {}) }, dt); }
   toon?.update(renderer);
   renderer.render(scene, camera);
 });
@@ -551,6 +632,14 @@ window.game = {
   clickOn: (id) => interact.trigger(id),
   /** Cabin parts (any seat back, tray, bin door, shade): where one is (0 to 1), where a hand takes it at u. */
   part: (key) => cabin.parts?.u(key) ?? null,
+  /** Is a part moving by itself here: 'easing', 'theirs' (another player's hand), or null. */
+  partMoving: (key) => cabin.parts?.moving(key) ?? null,
+  /** What my hands share with the others right now (hands.shared()). */
+  shared: () => hands.shared(),
+  /** Things drawn in the other players' hands: [{ key, at: [x, y, z] (cabin frame) }]. */
+  ghosts: () => [...ghosts.entries()].map(([key, g]) => ({ key, at: g.mesh.position.toArray().map((v) => +v.toFixed(3)), hidden: !g.item.mesh.visible })),
+  /** The lav doors as this screen draws them. */
+  lavDoorsNow: () => ({ D: cabin.lavDoors?.D?.d ?? null, E: cabin.lavDoors?.E?.d ?? null }),
   partGrip: (key, u) => cabin.parts?.grip(key, u) ?? null,
   /** PC: click a part along a ray from (x y z) toward (x y z). */
   partClick: (o, d) => cabin.parts?.click({ origin: new THREE.Vector3(...o), dir: new THREE.Vector3(...d).normalize() }) ?? null,

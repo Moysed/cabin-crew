@@ -318,6 +318,10 @@ export function buildModelCabin(lib) {
     galMeshes[g] = b.build();
     for (const m of galMeshes[g]) { m.userData.galley = g; root.add(m); }
   }
+  // a fixture (tap, flush, coffee maker) used here is told to the others (onFx); one used by someone else plays here
+  const FX = {};
+  const fxUse = (id, fn) => { FX[id] = fn; return () => { fn(); fxHooks.onFx?.(id); }; };
+  const fxHooks = { onFx: null };
   // the sink tap (water runs a few seconds) and the coffee maker (brew: its light goes amber, the jug fills)
   const galley = {};
   for (const g of ['F', 'A']) {
@@ -355,9 +359,9 @@ export function buildModelCabin(lib) {
       brewing: false, coffee: 0, jug,
       get running() { return stream.visible; },
     };
-    interactable(`gtap:${g}`, 'fixture', g, tap, { use: galley[g].tap });
-    interactable(`gknob:${g}`, 'fixture', g, knob, { use: galley[g].tap });
-    interactable(`brew:${g}`, 'fixture', g, brew, { use: galley[g].brew });
+    interactable(`gtap:${g}`, 'fixture', g, tap, { use: fxUse(`gtap:${g}`, galley[g].tap) });
+    interactable(`gknob:${g}`, 'fixture', g, knob, { use: fxUse(`gknob:${g}`, galley[g].tap) });
+    interactable(`brew:${g}`, 'fixture', g, brew, { use: fxUse(`brew:${g}`, galley[g].brew) });
   }
   galley.BREW_S = 8;
   rebuildGalley('F'); rebuildGalley('A');
@@ -384,7 +388,8 @@ export function buildModelCabin(lib) {
   const service = {
     svc,
     /** Put the carrier in oven i (a hand let go of it there, or a PC click): it heats once that door is shut. */
-    intoOven(i) {
+    intoOven(i, theirs = false) {
+      if (!theirs) parts.onMove?.('carrier:F', i); // (the others see it go in too)
       svc.box = 'oven'; svc.oven = i; svc.heatedAt = 0;
       const p = ovenIn(i);
       mealBox.position.set(p.x, p.y + (mealBox.userData.centre?.y ?? 0), p.z);
@@ -400,6 +405,11 @@ export function buildModelCabin(lib) {
     },
     /** For tests: where the carrier goes in oven i, and the top of the cart (cabin frame). */
     ovenIn: (i) => ovenIn(i).toArray(), cartTop: () => cartTop().toArray(),
+    /** From the room: someone else put the carrier in an oven (world.parts['carrier:F'] = the oven). */
+    syncCarrier(map) {
+      const i = map?.['carrier:F'] ?? 0;
+      if ((i === 1 || i === 2) && svc.box === 'locker' && !svc.prep?.meals && !service.held) service.intoOven(i, true);
+    },
     /** For tests: how the meals are doing. */
     state: () => ({ box: svc.box, oven: svc.oven, hot: !!svc.heatedAt }),
     /** From the room: what is on the cart, what is still in the galley. */
@@ -525,8 +535,8 @@ export function buildModelCabin(lib) {
   for (const sg of [lavE.mid.userData.named['lav-sign'], lavE.door.shutSign]) sg?.material.color.set(PALETTE.green);
   interactable('lav2', 'lav', 'E', lavE.mid, { door: lavE.door });
   for (const [k, lav] of [['D', lavD], ['E', lavE]]) {
-    interactable(`tap:${k}`, 'fixture', k, lav.tap, { use: lav.fx.tap });
-    interactable(`flush:${k}`, 'fixture', k, lav.flush, { use: lav.fx.flush });
+    interactable(`tap:${k}`, 'fixture', k, lav.tap, { use: fxUse(`tap:${k}`, lav.fx.tap) });
+    interactable(`flush:${k}`, 'fixture', k, lav.flush, { use: fxUse(`flush:${k}`, lav.fx.flush) });
   }
   const lavSign = lavMid.userData.named['lav-sign'] ?? null;
   const lavHandle = lavMid;
@@ -794,7 +804,9 @@ export function buildModelCabin(lib) {
 
   // ------------------------------------------------------------------ cabin parts any time: every seat back, tray table,
   // bin door and window shade moves by hand (hands.js) whether it is a task or not, and stays where it is left.
-  // Keys: "back:3C", "tray:3C" (the tray on 3C's back), "bin:3:-1", "shade:3:1" (row:side). Local to this player.
+  // Keys: "back:3C", "tray:3C" (the tray on 3C's back), "bin:3:-1", "shade:3:1" (row:side), "oven:F:1"... Shared: where
+  // a part is left goes to the room (onMove -> a 'part' intent, world.parts); one in another player's hand follows it
+  // live (follow, from their pose stream); every change on this screen is eased, never a jump (live).
   const faultParts = new Map(); // fault id -> the part it holds (a fault's part moves by the fault's rules)
   const PART = {
     back: { model: 'seat-back', u: (k) => backU.get(k) ?? 0, raw: (k, u) => backM(k, u) },
@@ -830,6 +842,43 @@ export function buildModelCabin(lib) {
     else { const [r, sd] = k.split(':').map(Number); binsApi.shade(r, sd, u, own); }
   };
   const busy = (key) => [...faultParts.values()].includes(key);
+  // a part moving by itself on this screen: { u, to, mesh, pose, theirs (ms when their hand last moved it) | 0 }
+  const live = new Map();
+  const pending = new Map(); // key -> { u, at }: left here, the room has not said so yet (do not move it back)
+  let roomParts = {}; // the room's last word on where parts are
+  /** Draw a part by a mesh of its own (a hand has it, or it is moving), at u. */
+  const ownMesh = (key, u0) => {
+    const [kind, k] = split(key), P = PART[kind];
+    const c = centreOf(P.model);
+    const mesh = lib.mesh(P.model, { own: true, centred: true });
+    const pose = (u) => P.raw(k, u).multiply(T(c));
+    pose(u0).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    setPart(key, u0, true);
+    owned.set(key, mesh);
+    return { mesh, pose };
+  };
+  const stopLive = (key) => {
+    const l = live.get(key);
+    if (!l) return;
+    live.delete(key);
+    l.mesh.removeFromParent();
+    owned.delete(key);
+    setPart(key, l.to, false);
+  };
+  const startLive = (key, to, theirs) => {
+    let l = live.get(key);
+    if (!l) {
+      if (owned.has(key) || busy(key)) return null; // (in my own hand, or a fault's: not moved from outside)
+      const [kind, k] = split(key);
+      const u = PART[kind].u(k);
+      l = { u, to, theirs: 0, ...ownMesh(key, u) };
+      root.add(l.mesh);
+      live.set(key, l);
+    }
+    l.to = to;
+    if (theirs) l.theirs = performance.now();
+    return l;
+  };
   const parts = {
     /** The free part whose grip point is nearest p (world = cabin frame), within reach, or null. */
     near(p, reach = 0.15) {
@@ -847,39 +896,81 @@ export function buildModelCabin(lib) {
     },
     /** A hand takes a part: it is drawn by a mesh of its own. { mesh, motion: { mode: 'path', pose(u), u0 } } */
     take(key) {
-      const [kind, k] = split(key), P = PART[kind];
-      const u0 = P.u(k), c = centreOf(P.model);
-      const mesh = lib.mesh(P.model, { own: true, centred: true });
-      const pose = (u) => P.raw(k, u).multiply(T(c));
-      pose(u0).decompose(mesh.position, mesh.quaternion, mesh.scale);
-      setPart(key, u0, true);
-      owned.set(key, mesh);
-      return { mesh, motion: { mode: 'path', pose, u0, free: true } };
+      const [kind, k] = split(key);
+      const { mesh, pose } = ownMesh(key, PART[kind].u(k));
+      return { mesh, motion: { mode: 'path', pose, u0: PART[kind].u(k), free: true } };
     },
-    /** Let go: it stays where the hand left it (near an end: at that end), drawn by its instance again. */
+    /** Let go: it stays where the hand left it (near an end: at that end), drawn by its instance again. Told to the room. */
     leave(key, u) {
       if (!owned.has(key)) return;
       owned.delete(key);
-      setPart(key, u < 0.06 ? 0 : u > 0.94 ? 1 : u, false);
+      const end = u < 0.06 ? 0 : u > 0.94 ? 1 : u;
+      setPart(key, end, false);
+      pending.set(key, { u: end, at: performance.now() });
+      parts.onMove?.(key, end);
+    },
+    /** Told by the screen: a 'part' intent to send (key, u). */
+    onMove: null,
+    /** Another player's hand has this part at u right now (their pose stream). */
+    follow(key, u) { if (PART[split(key)[0]] && Number.isFinite(u)) startLive(key, Math.max(0, Math.min(1, u)), true); },
+    /** Ease a part to u on this screen (no one's hand on it). */
+    drive(key, u) { startLive(key, u, false); },
+    /** From the room: where every part was left ({ key: u }, missing = home). */
+    sync(map = {}) {
+      roomParts = map;
+      const now = performance.now();
+      for (const key of allParts) {
+        const to = map[key] ?? 0;
+        const p = pending.get(key);
+        if (p) { if (Math.abs(p.u - to) < 0.002 || now - p.at > 3000) pending.delete(key); else continue; } // (wait for the room to agree)
+        const l = live.get(key);
+        if (l) { if (!l.theirs) l.to = to; continue; }
+        if (owned.has(key) || busy(key)) continue;
+        if (Math.abs(parts.u(key) - to) > 0.002) startLive(key, to, false);
+      }
+    },
+    /** Every frame: move the parts that move by themselves. */
+    tick(dt) {
+      const now = performance.now();
+      for (const [key, l] of live) {
+        if (l.theirs && now - l.theirs > 400) { l.theirs = 0; l.to = roomParts[key] ?? 0; } // their hand let go: it eases to where the room says
+        const d = l.to - l.u;
+        if (l.theirs) l.u += d * (1 - Math.exp(-16 * dt)); // a hand: follow it closely
+        else { // by itself: ease in, at least a little speed so it arrives
+          let step = d * (1 - Math.exp(-9 * dt));
+          if (Math.abs(step) < dt * 0.35) step = Math.sign(d) * Math.min(Math.abs(d), dt * 0.35);
+          l.u += step;
+        }
+        l.pose(l.u).decompose(l.mesh.position, l.mesh.quaternion, l.mesh.scale);
+        if (!l.theirs && Math.abs(l.to - l.u) < 0.002) stopLive(key);
+      }
     },
     /** A part let go when a fault or a new flight takes it over: back to its instance. */
-    drop(key) { const m = owned.get(key); if (m) { m.removeFromParent(); owned.delete(key); } },
+    drop(key) { if (live.has(key)) { stopLive(key); return; } const m = owned.get(key); if (m) { m.removeFromParent(); owned.delete(key); } },
     /** Where a hand takes a part when it is u of the way (cabin frame, [x, y, z]), for tests. */
     grip(key, u) {
       const [kind, k] = split(key), P = PART[kind];
       return new THREE.Vector3().fromArray(gripAt[kind] ??= GRIP[kind]()).applyMatrix4(P.raw(k, u ?? P.u(k))).toArray();
     },
-    /** Where each part is (0 to 1), for tests. */
-    u: (key) => { const [kind, k] = split(key); return PART[kind]?.u(k) ?? null; },
+    /** Where each part is (0 to 1; a moving one: where it is going). */
+    u: (key) => { const l = live.get(key); if (l) return l.to; const [kind, k] = split(key); return PART[kind]?.u(k) ?? null; },
+    /** For tests: is it moving by itself (eased, or in someone else's hand)? */
+    moving: (key) => (live.has(key) ? (live.get(key).theirs ? 'theirs' : 'easing') : null),
     /** Every part back to normal (a new flight). */
-    reset() { for (const key of allParts) if (!busy(key)) { parts.drop(key); setPart(key, 0, false); } },
+    reset() {
+      for (const key of [...live.keys()]) { live.get(key).to = 0; stopLive(key); }
+      pending.clear();
+      roomParts = {};
+      for (const key of allParts) if (!busy(key)) { parts.drop(key); setPart(key, 0, false); }
+    },
     /** PC: a click on a seat back, tray, bin door or window (the ray in the cabin frame): flip it. Returns its key. */
     click(ray, far = 2.5) {
       const rc = new THREE.Raycaster(ray.origin, ray.dir, 0, far);
-      const hit = rc.intersectObjects([seatBack, seatTray, binDoors, shades, walls, exitWalls, ...galMeshes.F, ...galMeshes.A], false)[0];
+      const moving = [...live.entries()].filter(([, l]) => !l.theirs);
+      const hit = rc.intersectObjects([seatBack, seatTray, binDoors, shades, walls, exitWalls, ...galMeshes.F, ...galMeshes.A, ...moving.map(([, l]) => l.mesh)], false)[0];
       if (!hit) return null;
-      let key = null;
-      if (hit.object.userData.galley) { // the nearest oven door, drawer or locker door of that galley
+      let key = moving.find(([, l]) => l.mesh === hit.object)?.[0] ?? null; // (one swinging by itself: turn it round)
+      if (key) { /* found */ } else if (hit.object.userData.galley) { // the nearest oven door, drawer or locker door of that galley
         let bd = 0.3;
         for (const k2 of galKeys) {
           if (k2.split(':')[1] !== hit.object.userData.galley) continue;
@@ -897,15 +988,20 @@ export function buildModelCabin(lib) {
         if (row < 1 || row > ROWS || Math.abs(hit.point.y - SOCKET.wall.window[1]) > 0.25) return null;
         key = `shade:${row}:${side}`;
       }
-      if (owned.has(key) || busy(key)) return null;
-      const [kind, k] = split(key);
-      setPart(key, PART[kind].u(k) > 0.5 ? 0 : 1, false);
+      const l = live.get(key);
+      if ((owned.has(key) && !(l && !l.theirs)) || busy(key)) return null; // (in a hand, mine or theirs: not now; swinging by itself: turn it round)
+      const to = parts.u(key) > 0.5 ? 0 : 1;
+      startLive(key, to, false); // (it swings over, as a hand would)
+      pending.set(key, { u: to, at: performance.now() });
+      parts.onMove?.(key, to);
       return key;
     },
   };
 
   return {
     parts,
+    /** Fixtures: fx(id) plays a tap / flush / brew used by someone else; set fx.onUse to hear mine. */
+    fixtures: { play: (id) => FX[id]?.(), set onUse(fn) { fxHooks.onFx = fn; } },
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
     galley, service, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
   };

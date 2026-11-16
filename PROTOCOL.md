@@ -39,6 +39,9 @@ Plain JSON messages. `n` is optional: a number the room echoes in its reply.
 | `{ t:'act', id:'answer', target:'<my station>:<choice>' }` | briefing | My answer to my own safety question (`world.briefing.questions`, choice 0 to 2). The room says if it was right (`right` in the reply). `answer_safety` and `answer_wrong` sent directly are refused (`bad_action`) |
 | `{ t:'cart', do:'take' }` | flight | Start pushing the drinks cart. Refused (`taken`) while someone else pushes it |
 | `{ t:'cart', do:'park', x, z }` | flight | Leave the cart at that spot. Only the one pushing it (`not_yours`) |
+| `{ t:'part', key, u }` | flight | Where I left a cabin part: `back:3C`, `tray:3C`, `bin:3:-1`, `shade:3:1`, `oven:F:1`, `drawer:A:2`, `locker:F:6` (u 0 = home, 1 = all the way), or `carrier:F` (u = the oven the meal carrier went into, 1 or 2). Kept in `world.parts` (a part at 0 is left out). Anything else is `bad_target` |
+| `{ t:'put', id, at }` | flight | I set a thing down (`at`: `[frame, x, y, z, qx, qy, qz, qw]`, frame 0 = the cabin, 1 = on the cart, riding with it) or picked it up / put it back (`null`). Kept in `world.down`: every screen draws it there and anyone can take it from there |
+| `{ t:'fx', id }` | flight | I used a fixture: `tap:D`, `flush:E`, `gtap:F`, `gknob:A`, `brew:F`... Nothing is kept: the others get an `fx` event and play it |
 | `{ t:'again' }` | debrief | Back to the lobby, seats kept |
 | `{ t:'skip' }` | flight, dev rooms only | Jump to the next phase |
 
@@ -111,6 +114,7 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 - A **quiet** hint belongs to something that has not begun: the Captain has warned the Purser, and nobody else. It is mine only if I am the Purser. Every other screen must show nothing of it (no checklist line, no glow, no count), but the room accepts the step from anyone: the Purser tells the crew out loud, and whoever hears can do it.
 - **No helper crew.** Nobody plays a station? Nobody does its work for you: the real players do every job. A hint with `cover: true` is a job of a station nobody plays (an `owner` step, like arming R2's door), of a role nobody plays (the Purser's, when nobody sits at L1 mid-flight), or a cross-check that every player is ruled out of (I armed L1, so I can't check it, but empty R1 can: I do it in R1's name). It is **everyone's**. The room does it in that station's name and puts the work on the card of the player who did it. The empty stations' own steps (their briefing question, sitting in their jump seat, their silent review) are **excused**: done by nobody, not in the score, `status: 'excused'` in the report. A player who leaves mid-flight makes their station empty the same way. Only the ground staff (not crew) still give their signal by themselves.
 - Crew ids are station names (`L1`, `R1`, `L2`, `R2`).
+- **What hands move, live.** A screen adds `e` to its SDK pose message (20 a second) while its hands move something: `{ m: [[part key, u]], d: { D|E: lav door push in metres }, k: [[item id, x, y, z, qx, qy, qz, qw]] }` (k: a thing carried, its pose in the cabin frame). The others make that part follow the hand, fold that lav door, and draw the thing in that hand (and hide it on its shelf, unless it is a stock like the galley water). When a key stops coming (400 ms), the part eases to where `world.parts` has it. Every change a screen makes by itself is eased, never a jump.
 - `world` is what the cabin looks like. Draw from it every time; never keep your own copy of whether a door is armed.
 
 ## 5. Events (room to everyone)
@@ -123,6 +127,9 @@ SDK messages (`s`, `ping`, `rtc`, `set`, `spectate`) keep working as the SDK def
 | `started` | `seed` | flight begins |
 | `phase` | `id`, `t` | new flight phase: chime, title card |
 | `cart` | `do` (`take` or `park`), `crew`, `player` | someone took or parked the drinks cart |
+| `part` | `key`, `u`, `crew`, `player` | someone left a cabin part somewhere (the snapshot's `world.parts` has it too) |
+| `put` | `id`, `down`, `crew`, `player` | someone set a thing down (`down: true`) or picked it up |
+| `fx` | `id`, `crew`, `player` | someone used a tap, a flush or the coffee maker: play it (not on the sender's own screen: they already did) |
 | `warn` | `run`, `id`, `t`, `opensAt` | the Captain calls the Purser: this procedure opens at `opensAt` (30 s ahead for turbulence). Tell the Purser only |
 | `open` / `close` | `run`, `id`, `complete` | a procedure starts or ends |
 | `did` | `kind`, `id`, `target`, `crew`, `player` (null = ground staff), `run`, `step`, `flags`, `critical`, `violation` | someone did something: tick sound, flash on the object |

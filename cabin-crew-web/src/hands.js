@@ -155,11 +155,11 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   /** Can this kind be taken in a hand right now (some only in this cabin, some only at one moment)? */
   const usable = (it) => GRABBABLE.has(it.kind) && (!KINDS[it.kind].needs || KINDS[it.kind].needs(cabin)) && (!KINDS[it.kind].when || KINDS[it.kind].when(state(), it) || things.get(it.id)?.state === 'down');
 
-  function thing(id) {
+  function thing(id, force = false) {
     let t = things.get(id);
     const item = cabin.items.get(id);
     if (t && t.item === item) return t;
-    if (!item || !usable(item)) return null;
+    if (!item || !GRABBABLE.has(item.kind) || (!force && !usable(item))) return null;
     const motion = KINDS[item.kind].motion ? motionOf(item) : null;
     if (KINDS[item.kind].motion && !motion) return null;
     const m = item.mesh;
@@ -918,7 +918,76 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   const headPos = new THREE.Vector3(), headDir = new THREE.Vector3();
   const inputsBySide = new Map();
 
+  const fromRoom = new Set(); // things lying where the room says (someone set them down)
+  const _inv = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _pp = new THREE.Vector3(), _pq = new THREE.Quaternion(), _ps = new THREE.Vector3();
+  const r3 = (n) => Math.round(n * 1000) / 1000;
   const api = {
+    /**
+     * What my hands are moving, for the others to see live (it goes out in my pose stream, 'e'):
+     * { m: [[part key, u]], d: { D|E: lav door push }, k: [[item id, x, y, z, qx, qy, qz, qw]] (cabin frame) }, or null.
+     */
+    shared() {
+      const out = { m: [], d: {}, k: [] };
+      cabin.root.updateWorldMatrix(true, false);
+      _inv.copy(cabin.root.matrixWorld).invert();
+      for (const t of things.values()) {
+        if (t.state !== 'held') continue;
+        if (t.item.kind === 'part') { out.m.push([t.item.target, r3(t.u ?? 0)]); continue; }
+        if (t.item.kind === 'lav') { const door = t.item.door ?? cabin.lavDoor; out.d[door === cabin.lavDoors?.E ? 'E' : 'D'] = r3(door.d); continue; }
+        if (!t.hold) continue; // (pushed, pulled, swung: not carried)
+        t.item.mesh.updateWorldMatrix(true, false);
+        _pm.multiplyMatrices(_inv, t.item.mesh.matrixWorld).decompose(_pp, _pq, _ps);
+        out.k.push([t.id, ..._pp.toArray().map(r3), ..._pq.toArray().map(r3)]);
+      }
+      return out.m.length || out.k.length || Object.keys(out.d).length ? out : null;
+    },
+    /** Things set down on this screen (not home, not in a hand): { id: [frame 0 cabin | 1 cart, x, y, z, qx, qy, qz, qw] }. */
+    placed() {
+      const out = {};
+      cabin.root.updateWorldMatrix(true, false);
+      _inv.copy(cabin.root.matrixWorld).invert();
+      const r2 = (n) => Math.round(n * 100) / 100;
+      for (const t of things.values()) {
+        if (t.state !== 'down' || t.hand) continue;
+        const m = t.item.mesh, onCart = !!cabin.cart && m.parent === cabin.cart.group;
+        if (onCart) { _pp.copy(m.position); _pq.copy(m.quaternion); } else { m.updateWorldMatrix(true, false); _pm.multiplyMatrices(_inv, m.matrixWorld).decompose(_pp, _pq, _ps); }
+        out[t.id] = [onCart ? 1 : 0, ..._pp.toArray().map(r2), ..._pq.toArray().map(r2)];
+      }
+      return out;
+    },
+    /**
+     * From the room: where things are set down (world.down). Each one lies there on this screen too, and can be taken
+     * from there; one the room no longer lists (picked up, or back on its shelf) goes home. skip(id): mine, not heard yet.
+     */
+    placeFrom(map = {}, skip = () => false) {
+      const mine = api.placed();
+      for (const [id, at] of Object.entries(map)) {
+        if (skip(id) || !Array.isArray(at) || at.length !== 8) continue;
+        fromRoom.add(id);
+        const now = mine[id];
+        if (now && now.every((v, i) => Math.abs(v - at[i]) < 0.015)) continue; // (already there)
+        const t = thing(id, true);
+        if (!t || t.hand) continue; // (in my hand: mine to put down)
+        const m = t.item.mesh;
+        if (at[0] === 1 && cabin.cart) {
+          cabin.cart.group.add(m);
+          m.position.fromArray(at, 1); m.quaternion.fromArray(at, 4); m.scale.copy(t.home.scale);
+        } else {
+          (t.homeParent === cabin.cart?.group ? cabin.root : t.homeParent ?? m.parent).add(m);
+          cabin.root.updateWorldMatrix(true, false);
+          setWorld(m, _m.compose(_v.fromArray(at, 1), _q.fromArray(at, 4), _s.set(1, 1, 1)).premultiply(cabin.root.matrixWorld), t.home.scale);
+        }
+        m.updateMatrixWorld(true);
+        t.state = 'down';
+        cord(t);
+      }
+      for (const id of new Set([...fromRoom, ...Object.keys(mine)])) { // (mine too: once the room has heard me, it decides)
+        if (id in map || skip(id)) continue;
+        fromRoom.delete(id);
+        const t = things.get(id);
+        if (t && t.state === 'down' && !t.hand) goHome(t);
+      }
+    },
     /** The thing a hand holds (item id) or null. */
     holding: (side) => hands.get(side)?.held ?? (hands.get(side)?.pin ? 'pin' : null),
     /** Is this hold (interact's) the real thing in one of my hands? (then the floating copy is not drawn) */

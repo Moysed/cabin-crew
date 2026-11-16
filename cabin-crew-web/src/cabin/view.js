@@ -182,7 +182,11 @@ export function createView(cabin) {
       drawDemo(world?.demo ?? []);
       syncFaults(world?.secure);
       const sec = world?.secure;
-      if (cabin.models) { cabin.models.setSecure(sec); cabin.service?.apply(world?.service ?? null); }
+      if (cabin.models) {
+        cabin.models.setSecure(sec);
+        cabin.service?.apply(world?.service ?? null);
+        if (world) { cabin.parts?.sync(world.parts ?? {}); cabin.service?.syncCarrier(world.parts ?? {}); } // (what the others moved)
+      }
       else {
         cabin.latch.material.color.set(sec ? (sec.galley ? PALETTE.green : PALETTE.amber) : PALETTE.metal);
         cabin.lavHandle.material.color.set(sec ? (sec.lav ? PALETTE.green : PALETTE.amber) : PALETTE.metal);

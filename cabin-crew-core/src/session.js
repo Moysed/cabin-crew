@@ -34,6 +34,11 @@ export const WALK_TO_AIRCRAFT = 15;
 // The phases before the passengers come on board: nobody to talk to yet.
 export const NO_PASSENGERS = new Set(['briefing', 'preflight']);
 
+// what a 'part' and an 'fx' intent may name (the screens' keys: PROTOCOL.md)
+const PART_KEY = /^(back|tray|bin|shade|oven|drawer|locker|carrier):[A-Za-z0-9:-]{1,12}$/;
+const FX_ID = /^(tap|flush|gtap|gknob|brew):[A-Z]$/;
+const ITEM_ID = /^[A-Za-z0-9:_-]{1,40}$/;
+
 const NPC = {
   actionTime: 3, // seconds a helper takes to do one thing
   ownDelay: 1.5, // wait before doing a step that is plainly theirs
@@ -199,6 +204,39 @@ export class CrewSession {
         if (r.solved) mine.solved += 1;
         this.#touch({ type: 'talk', seat: msg.seat, q: msg.q, crew: station, player: id, found: r.found ?? null, solved: r.solved ?? null, t });
         return { ok: true, kind: r.kind, line: r.line };
+      }
+      case 'part': { // { t:'part', key, u }: where a player left a cabin part (seat back, tray, bin, shade, galley door, the meal carrier)
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.key !== 'string' || !PART_KEY.test(msg.key)) return { ok: false, reason: 'bad_target' };
+        if (!Number.isFinite(msg.u) || msg.u < 0 || msg.u > 3) return { ok: false, reason: 'bad_target' };
+        const parts = (this.world.parts ??= {});
+        const u = Math.round(msg.u * 1000) / 1000;
+        if (u === 0) delete parts[msg.key]; else parts[msg.key] = u; // (a part that is home is not listed: the snapshot stays small)
+        this.#touch({ type: 'part', key: msg.key, u, crew: station, player: id });
+        return { ok: true };
+      }
+      case 'put': { // { t:'put', id, at }: a thing set down (at: [frame 0 cabin | 1 cart, x, y, z, qx, qy, qz, qw]) or picked up (null)
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.id !== 'string' || !ITEM_ID.test(msg.id)) return { ok: false, reason: 'bad_target' };
+        const at = msg.at;
+        const okAt = at === null || (Array.isArray(at) && at.length === 8 && at.every(Number.isFinite) && (at[0] === 0 || at[0] === 1) && at.slice(1, 4).every((v) => Math.abs(v) < 20) && at.slice(4).every((v) => Math.abs(v) <= 1.01));
+        if (!okAt) return { ok: false, reason: 'bad_target' };
+        const down = (this.world.down ??= {});
+        if (at === null) delete down[msg.id]; else down[msg.id] = at.map((v) => Math.round(v * 1000) / 1000);
+        this.#touch({ type: 'put', id: msg.id, down: at !== null, crew: station, player: id });
+        return { ok: true };
+      }
+      case 'fx': { // { t:'fx', id }: a tap, a flush or the coffee maker was used: the others see and hear it (nothing is kept)
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.id !== 'string' || !FX_ID.test(msg.id)) return { ok: false, reason: 'bad_target' };
+        this.events.push({ type: 'fx', id: msg.id, crew: station, player: id });
+        return { ok: true };
       }
       case 'skip': {
         if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };

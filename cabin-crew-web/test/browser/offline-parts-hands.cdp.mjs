@@ -67,6 +67,8 @@ export default async function (page) {
   const k = await json(`game.partClick([0, 1.6, ${rowZ(5)}], [-1, 0.3, 0])`);
   check(k === 'bin:5:-1', `the click is on bin 5 left: ${k}`);
   check((await part('bin:5:-1')) === 1, 'clicked: open');
+  check(await json('game.partMoving("bin:5:-1")') === 'easing', 'it swings open, not a jump');
+  await page.waitFor('game.partMoving("bin:5:-1") === null', 3000); // (open: the next click is on the open door)
   await json(`game.partClick([0, 1.6, ${rowZ(5)}], [-1, 0.42, 0])`);
   check((await part('bin:5:-1')) === 0, `clicked again: shut: ${await part('bin:5:-1')}`);
 
