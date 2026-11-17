@@ -1,18 +1,20 @@
 // Place the game on your real floor by hand (Mond 2026-11-17: "ตั้งค่าพื้นห้อง", picked "place it by hand"). In MR, before
 // play, two steps:
-// 1. The floor's height, Order Up!'s way (hosted-setup.js there; Mond: "ไปดูของ Order up! ... เอาอันนั้นมา"). An orange
-//    ring grid round your feet shows where the floor is taken to be. Point the right controller's laser at the real
-//    floor (the headset's room scan: WebXR hit-test) and pull the trigger; or rest the controller on the floor and hold
-//    it still a second (a ring fills round it); or B (the panel's button too): Quest's own floor. The grid glows green.
+// 1. The floor's height, after Order Up!'s (hosted-setup.js there; Mond: "ไปดูของ Order up! ... เอาอันนั้นมา"), by the
+//    controller's own position (Mond, on a headset: the room scan's floor was off and far, "เซตได้โดยตำแหน่งจอยเลย"). An
+//    orange ring grid round your feet follows the right controller's lowest point: put it on the real floor and pull the
+//    trigger, or hold it still there a second (a ring fills round it); B (the panel's button too): Quest's own floor.
+//    The grid glows green. No room scan, no limit on how far Quest's floor is off: only HEAD m under the eyes.
 // 2. Where the game lies: a ghost outline of its floor plan (walls, bench, doors: the game draws it) on that floor. Point
 //    and pull the trigger to put it there; either stick turns it; "Start here" plays. The spot you put down is where the
 //    game's `spot` (where you stand at the start, facing its way) lies in your room.
 // On a Quest that can keep anchors (SavedRoom, sdk/xr/saved-room.js) the place is saved on the headset (two anchors at
-// floor height): next time both steps are done for you, and "Start here" is all it takes. (Same file in Woodshop and
+// floor height): next time the ghost waits where you left it (the floor is still set each time; a saved place more
+// than FAR_SAVED m away is dropped), and "Start here" is all it takes. (Same file in Woodshop and
 // Cabin Crew: copied, not shared; a fix in one goes to the other by hand.)
 //   const fp = createFloorPlace({ scene, camera, ghost, spot, words, saved });
 //   fp.start(input)   input: an MrSession ({ ray, stick, btn, headYaw, pulse, controllers, session, renderer }), or for
-//                     tests the same with floorHit() -> { p: [x, y, z], up } | null and lowPoint() -> [x, y, z] | null
+//                     tests the same with lowPoint() -> [x, y, z] | null (the controller's lowest point)
 //   every frame while fp.running: fp.update(dt) (the game freezes its own sticks and hides the world meanwhile; the rig
 //                     stays at identity, so world space is the headset's floor space)
 //   rig = fp.rigFor({ x, z, yaw })   { x, y, z, yaw }: where the rig goes so that game spot stands on the placed spot
@@ -21,9 +23,9 @@ import { Panel } from './sdk/xr/panel.js';
 
 const TURN_SPEED = 1.6; // rad/s at full stick
 const AMBER = '#f0b44c', ORANGE = '#ff8a3d', GREEN = '#8dffb0';
-/** The floor step (Order Up!'s HOSTED): a laser hit within FAR of Quest's floor and HEAD under the eyes; a controller
- *  resting within NEAR of it, still (STILL m up and down, MOVE m along) for HOLD s, lost for under LOST s it waits. */
-export const LEVEL = Object.freeze({ FAR: 1.2, NEAR: 0.6, HEAD: 0.45, HOLD: 1, STILL: 0.02, MOVE: 0.12, LOST: 0.25, BELOW: 0.03, DONE: 1.2 });
+/** The floor step: the controller's lowest point HEAD m under the eyes at least; a trigger there sets it, or resting still
+ *  (STILL m up and down, MOVE m along) for HOLD s (lost for under LOST s it waits). FAR_SAVED m: a saved place farther is dropped. */
+export const LEVEL = Object.freeze({ HEAD: 0.45, HOLD: 1, STILL: 0.02, MOVE: 0.12, LOST: 0.25, BELOW: 0.03, DONE: 1.2, FAR_SAVED: 10 });
 
 /** The rig for a game spot s ({ x, z, yaw } in the game frame, yaw as the rig's) standing on a headset floor point p
  *  ([x, z]) facing headset yaw th, the real floor at height y: game point g and headset point h are g = R(a) h + t,
@@ -59,12 +61,8 @@ function floorGuide() {
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
   }));
   for (const o of [grid, fill, arc]) { o.renderOrder = 997; o.frustumCulled = false; }
-  const laser = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3)),
-    new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.85, depthTest: false }));
-  laser.renderOrder = 997;
-  laser.frustumCulled = false;
   return {
-    root, arc, laser,
+    root, arc,
     paint(hex, dim = false) {
       grid.material.color.set(hex); fill.material.color.set(hex); arc.material.uniforms.color.value.set(hex);
       grid.material.opacity = 0.85 * (dim ? 0.4 : 1); fill.material.opacity = 0.12 * (dim ? 0.4 : 1);
@@ -73,41 +71,9 @@ function floorGuide() {
   };
 }
 
-/** WebXR hit-test from the right controller's ray: where it lands on what the headset knows of the room. */
-function hitTester(input) {
-  const session = input.session;
-  if (typeof session?.requestHitTestSource !== 'function') return null;
-  let src = null, source = null, on = false;
-  const ask = () => {
-    const s = [...(session.inputSources ?? [])].find((x) => x.handedness === 'right' && x.targetRaySpace);
-    if (!on || !s || s === src) return;
-    source?.cancel?.(); source = null; src = s;
-    const want = (o) => session.requestHitTestSource(o);
-    want({ space: s.targetRaySpace, entityTypes: ['plane', 'mesh'] }).catch(() => want({ space: s.targetRaySpace }))
-      .then((h) => { if (on && src === s) source = h; else h.cancel(); }).catch(() => {});
-  };
-  session.addEventListener?.('inputsourceschange', ask);
-  const q = new THREE.Quaternion(), up = new THREE.Vector3();
-  return {
-    start() { on = true; src = null; ask(); },
-    stop() { on = false; source?.cancel?.(); source = null; src = null; },
-    hit() {
-      if (!on) return null;
-      ask();
-      const xr = input.renderer?.xr, frame = xr?.getFrame?.(), ref = frame && xr.getReferenceSpace?.();
-      const pose = source && ref ? frame.getHitTestResults(source)[0]?.getPose(ref) : null;
-      if (!pose) return null;
-      const { position: p, orientation: o } = pose.transform;
-      up.set(0, 1, 0).applyQuaternion(q.set(o.x, o.y, o.z, o.w));
-      return { p: [p.x, p.y, p.z], up: up.y >= 0.9 };
-    },
-  };
-}
-
 export function createFloorPlace({ scene, camera, ghost, spot, words, saved = null, key = 'game.floorPlace' }) {
   let input = null, p = [0, 0], th = 0, placed = null, running = false, resolve = null, pointing = false;
   let fromSaved = false, step = 'place', y = 0, lastY = null, floorFrom = null, hold = null, doneLeft = 0, aimOk = false, holding = false;
-  let hits = null;
   // the ghost: the game's floor plan, drawn in the game frame, held in a group that maps it onto the headset floor
   const root = new THREE.Group();
   root.name = 'floor-place';
@@ -115,8 +81,8 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
   root.add(ghost);
   scene.add(root);
   const guide = floorGuide();
-  guide.root.visible = guide.arc.visible = guide.laser.visible = false;
-  scene.add(guide.root, guide.arc, guide.laser);
+  guide.root.visible = guide.arc.visible = false;
+  scene.add(guide.root, guide.arc);
   // where the right ray meets the floor: a ring
   const cursor = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false }));
   cursor.renderOrder = 998;
@@ -167,17 +133,14 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     guide.paint(ORANGE, true);
     guide.root.visible = true;
     doneLeft = 0;
-    hits ??= hitTester(input);
-    hits?.start();
     draw();
   }
   /** The real floor is at height h (Quest's floor is 0): the grid glows green there, then the ghost step. */
   function level(h, from) {
     y = h; lastY = h; floorFrom = from;
-    hits?.stop();
     guide.paint(GREEN);
     guide.root.position.y = h + 0.002;
-    guide.arc.visible = guide.laser.visible = false;
+    guide.arc.visible = false;
     doneLeft = LEVEL.DONE;
     input.pulse?.('right', 0.4, 40);
     step = 'place';
@@ -186,35 +149,21 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     draw();
   }
   function updateLevel(dt, trig) {
-    const eyes = feet().y;
-    const at = feet();
-    // the laser on the floor (hit-test), bright where it counts
-    const hit = input.floorHit ? input.floorHit() : hits?.hit();
-    const hp = hit ? new THREE.Vector3(...hit.p) : null;
-    const ok = !!hp && hit.up && Math.abs(hp.y) <= LEVEL.FAR && eyes - hp.y >= LEVEL.HEAD;
-    const ray = input.ray('right');
-    guide.laser.visible = !!ray && !!hits;
-    if (ray && hits) {
-      const end = hp ?? ray.origin.clone().addScaledVector(ray.dir, 3);
-      const a = guide.laser.geometry.attributes.position;
-      a.setXYZ(0, ray.origin.x, ray.origin.y, ray.origin.z); a.setXYZ(1, end.x, end.y, end.z); a.needsUpdate = true;
-      guide.laser.material.color.set(ok ? ORANGE : '#9c8b7a');
-      guide.laser.material.opacity = ok ? 0.85 : 0.4;
-    }
-    if (ok && trig) return level(hp.y, 'laser');
-    // the controller resting on the floor, held still
+    const at = feet(), eyes = at.y;
+    // the controller's lowest point: the floor goes there on a trigger, or after resting still there
     const lp = lowPoint();
-    const rest = !!lp && Math.abs(lp.y) <= LEVEL.NEAR && eyes - lp.y >= LEVEL.HEAD;
-    if (!rest) {
+    const ok = !!lp && eyes - lp.y >= LEVEL.HEAD;
+    if (ok && trig) return level(lp.y, 'controller');
+    if (!ok) {
       if (hold && !lp && (hold.lost += dt) < LEVEL.LOST) { /* (tracking dropped a frame: the hold waits) */ } else hold = null;
     } else if (hold && Math.abs(lp.y - hold.at.y) < LEVEL.STILL && Math.hypot(lp.x - hold.at.x, lp.z - hold.at.z) < LEVEL.MOVE) {
       hold.held += dt; hold.sum += lp.y; hold.n++; hold.lost = 0; hold.p = lp;
     } else hold = { at: lp.clone(), p: lp, held: 0, sum: lp.y, n: 1, lost: 0 };
     const k = hold ? Math.min(1, hold.held / LEVEL.HOLD) : 0;
-    const touch = hold?.p ?? (ok ? hp : null);
-    guide.paint(ORANGE, !touch);
-    guide.root.position.set(at.x, (hold ? hold.sum / hold.n : ok ? hp.y : 0) + 0.002, at.z);
-    guide.arc.visible = !!hold && k > 0;
+    // the grid at the controller's height (where the floor would go), dim at Quest's floor while it is too high
+    guide.paint(ORANGE, !ok);
+    guide.root.position.set(at.x, (hold ? hold.sum / hold.n : ok ? lp.y : 0) + 0.002, at.z);
+    guide.arc.visible = !!hold && k > 0.05;
     if (hold) guide.arc.position.set(hold.p.x, hold.p.y + 0.003, hold.p.z);
     guide.arc.material.uniforms.k.value = k;
     if (!!hold !== holding || ok !== aimOk) { holding = !!hold; aimOk = ok; draw(); }
@@ -245,7 +194,7 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     },
     stop() {
       running = false; root.visible = false; cursor.visible = false; panel.mesh.visible = false; saved?.hide?.();
-      hits?.stop(); guide.root.visible = guide.arc.visible = guide.laser.visible = false; doneLeft = 0;
+      guide.root.visible = guide.arc.visible = false; doneLeft = 0;
     },
     /** Every frame while running (and a moment after, for the floor's green glow to fade). */
     update(dt) {
@@ -256,14 +205,16 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       }
       if (!running) return;
       saved?.update?.(dt);
-      if (saved && saved.state === 'found' && !placed && !fromSaved) { // the saved place: from its two anchors (red = the spot, blue = 1 m ahead), at the floor's height
-        const a = saved.pos.red, b = saved.pos.blue;
-        p = [a.x, a.z];
-        th = Math.atan2(-(b.x - a.x), -(b.z - a.z));
-        if (step === 'level') level(a.y, 'saved');
-        y = a.y;
-        placed = true; fromSaved = true;
-        layout(); draw();
+      if (saved && saved.state === 'found' && !placed && !fromSaved) { // the saved place: from its two anchors (red = the spot, blue = 1 m ahead): where the ghost goes
+        const a = saved.pos.red, b = saved.pos.blue, me = feet();
+        fromSaved = true; // (looked at once: a far one is not taken again)
+        if (Math.hypot(a.x - me.x, a.z - me.z) <= LEVEL.FAR_SAVED) {
+          p = [a.x, a.z];
+          th = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+          placed = true;
+          layout();
+          if (step === 'place') draw();
+        } else fromSaved = false, saved.hide?.();
       }
       panel.follow(camera, dt, { dist: 1.1, below: 0.35 });
       // the panel's buttons first (the ray on the panel)
@@ -318,7 +269,7 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     info: () => ({ running, step, y: +y.toFixed(3), floorFrom, holdK: hold ? +Math.min(1, hold.held / LEVEL.HOLD).toFixed(2) : 0, placed: !!placed, p: p.map((n) => +n.toFixed(3)), th: +th.toFixed(3), pointing, cursor: cursor.visible ? [+cursor.position.x.toFixed(3), +cursor.position.z.toFixed(3)] : null, fromSaved }),
     panels: () => [panel],
     /** What it adds to the scene (the game leaves these shown while it hides the world). */
-    objects: () => [root, cursor, panel.mesh, guide.root, guide.arc, guide.laser],
+    objects: () => [root, cursor, panel.mesh, guide.root, guide.arc],
   };
   return api;
 }

@@ -133,7 +133,7 @@ const WORDS = {
   fpTurn: { en: 'A stick turns it. Pull the trigger on the floor to move it. Let the aisle run along your room.', th: 'โยกสติ๊กเพื่อหมุน กดไกปืนที่พื้นเพื่อย้าย ให้ทางเดินวิ่งไปตามความยาวห้อง' },
   fpOk: { en: 'Start here', th: 'เริ่มตรงนี้' },
   fpLevelTitle: { en: 'Set the floor', th: 'ตั้งระดับพื้น' },
-  fpLevelAim: { en: 'Point at the floor and pull the trigger. Or rest the controller on the floor and hold it still.', th: 'ชี้ไปที่พื้นแล้วกดไกปืน หรือวางคอนโทรลเลอร์บนพื้นแล้วค้างไว้นิ่งๆ' },
+  fpLevelAim: { en: 'Put the right controller on the floor and pull the trigger. Or hold it still there.', th: 'วางคอนโทรลเลอร์ขวาที่พื้นแล้วกดไกปืน หรือวางค้างไว้นิ่งๆ' },
   fpLevelHold: { en: 'Hold it still on the floor...', th: 'ค้างไว้นิ่งๆ บนพื้น...' },
   fpLevelKeep: { en: 'Same floor as before', th: 'ใช้ระดับพื้นเดิม' },
   fpLevelQuest: { en: "Use Quest's floor (B)", th: 'ใช้พื้นของ Quest (B)' },

@@ -15,7 +15,7 @@ import { STATION } from './cabin/layout.js';
 export { mrSupported };
 
 export async function enterMr({ renderer, scene, rig, camera }) {
-  return startMr({ renderer, scene, rig, camera, hands: false, anchors: true, features: ['hit-test'] }); // the first await: keep it inside the click (hit-test: the floor step's laser; anchors: the saved place, floor-place.js)
+  return startMr({ renderer, scene, rig, camera, hands: false, anchors: true }); // the first await: keep it inside the click (anchors: the saved place, floor-place.js)
 }
 
 export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton }) {

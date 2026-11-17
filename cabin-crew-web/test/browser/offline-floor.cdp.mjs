@@ -26,17 +26,17 @@ export default async function (page) {
   info = await json('game.floorInfo()');
   check(near(info.y, 0.05) && info.floorFrom === 'rest', `the floor where the controller rested: ${JSON.stringify(info)}`);
   await ev('__fp.low = null');
-  // again, by laser: the room scan's floor 4 cm under Quest's, and the trigger
+  // again, by the trigger: the controller on a floor 4 cm under Quest's (the grid follows it first)
   await ev('game.floorButton("fp:level")');
   await frames(2);
   check((await json('game.floorInfo()')).step === 'level', 'the floor step again');
-  await ev('__fp.hit = { p: [0.5, -0.04, -1], up: true }');
+  await ev('__fp.low = [0.5, -0.04, -1]');
   await frames(2);
   await ev('__fp.trig = true');
   await frames(3);
   info = await json('game.floorInfo()');
-  check(info.step === 'place' && near(info.y, -0.04) && info.floorFrom === 'laser', `the floor where the laser landed: ${JSON.stringify(info)}`);
-  await ev('__fp.hit = null');
+  check(info.step === 'place' && near(info.y, -0.04) && info.floorFrom === 'controller', `the floor where the controller was: ${JSON.stringify(info)}`);
+  await ev('__fp.low = null');
 
 
   await ev('__fp.ray = { o: [0, 1.4, 0], d: [1, -1.44, -2] }'); // (to the floor as set, 4 cm down)

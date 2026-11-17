@@ -635,7 +635,6 @@ window.game = {
       stick: () => f.stick,
       btn: () => { const pr = f.trig; f.trig = false; return { pressed: pr, held: pr, released: false }; },
       headYaw: () => f.yaw,
-      floorHit: () => f.hit ?? null, // ({ p: [x, y, z], up }: where the laser lands on the room scan)
       lowPoint: () => f.low ?? null, // ([x, y, z]: the controller's lowest point, resting on the floor)
     });
     return true;
