@@ -54,3 +54,36 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 - None of this has been tried on a headset: grip offsets, ear distance, twist axis, how high "held up" is, how near "to the passenger" is, the belt's click distance and the pointing angle (25 degrees) are all guesses to tune on a Quest.
 - A thing set down is only on this player's screen: the room does not share where it lies (another player sees it back in its place).
 - Pointing down at the floor lights may count a little early if a relaxed hand already points down the aisle (only during the exits step).
+
+## Placing the cabin on your floor, and the TV (2026-11-17)
+
+Woodshop got both the same day. Its `docs/TV-AND-FLOOR.md` has the full story.
+
+**Placing the cabin (MR).** On entering MR, the cabin's plan lies on your real floor as a ghost (`src/cabin/ghost.js`).
+It shows the walls with the four doors, the seat rows, the galleys and the lavatories, plus a ring with an arrow at your
+L1 door spot.
+
+- Point the right controller at the floor and pull the trigger to put the ghost there. A stick turns it.
+- "Start here" starts play. Every station move then puts you back on that same real spot (`rig-mr.js` `floor`).
+- "Place the cabin again" on the lobby board does it over.
+- When the headset allows it, the place is kept as Quest anchors.
+- Code: `src/floor-place.js`, copied from Woodshop. Test: `offline-floor.cdp.mjs`.
+
+**The TV (`?tv=1&room=<room>`).** It joins as a spectator, not as crew (`src/tv.js`).
+
+- Shots:
+  - the crew room during the briefing
+  - down the aisle when a phase starts
+  - the burning seat when the battery fire breaks out
+  - from the back during turbulence
+  - a crew member's shoulder, or their door, when they do a step
+  - with nothing happening, it takes turns: forward, a shoulder, aft
+- On screen:
+  - the phase and its clock
+  - safety slips
+  - the crew at their doors
+  - flashes (red for a safety slip)
+  - the debrief stars
+- Test: `online-tv.cdp.mjs`. A crew member joins over a raw socket, takes L1 and starts the flight.
+
+None of this has been tried on a headset or a real TV.

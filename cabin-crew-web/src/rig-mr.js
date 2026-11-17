@@ -9,6 +9,7 @@
 // - Left stick walks (head-relative), right stick snap-turns 30 degrees.
 import * as THREE from 'three';
 import { startMr, mrSupported } from './sdk/xr/mr.js';
+import { rigFrom } from './floor-place.js';
 import { STATION } from './cabin/layout.js';
 
 export { mrSupported };
@@ -30,17 +31,21 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
   const api = {
     mr,
     /** Put the player at their station, facing their door. */
+    /** Where the cabin lies on my real floor (floor-place.js: { p, th }), or null: around where I stood at the start. */
+    floor: null,
     place(station) {
       const st = STATION[station ?? 'L1'];
-      rig.position.set(st.stand.x, 0, st.stand.z);
-      rig.rotation.set(0, st.stand.yaw, 0);
+      const at = api.floor ? rigFrom(st.stand, api.floor.p, api.floor.th) : st.stand;
+      rig.position.set(at.x, 0, at.z);
+      rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
     },
 
     /** Put the player at a spot ({ x, z, yaw } in the cabin frame, yaw as the PC rig's): the crew room before the flight. */
     placeAt(spot) {
-      rig.position.set(spot.x, 0, spot.z);
-      rig.rotation.set(0, spot.yaw, 0);
+      const at = api.floor ? rigFrom(spot, api.floor.p, api.floor.th) : spot;
+      rig.position.set(at.x, 0, at.z);
+      rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
     },
 

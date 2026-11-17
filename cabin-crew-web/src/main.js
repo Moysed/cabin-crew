@@ -20,13 +20,18 @@ import { createHud } from './hud.js';
 import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
 import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
+import { createFloorPlace } from './floor-place.js';
+import { cabinGhost } from './cabin/ghost.js';
+import { SavedRoom } from './sdk/xr/saved-room.js';
+import { createTv } from './tv.js';
 import { mySeat, callsFor, stepWords, flightNow } from './my-hints.js';
 import { t, L, lang } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
-const offline = params.get('offline') === '1';
+const TV = params.get('tv') === '1'; // the TV cast (tv.js): a spectator in the room, a live broadcast
+const offline = params.get('offline') === '1' && !TV;
 const roomName = params.get('room') || 'lobby';
-const playerName = (params.get('name') || (offline ? (lang === 'th' ? 'คุณ' : 'You') : '')).slice(0, 16) || `Crew ${Math.floor(Math.random() * 90 + 10)}`;
+const playerName = TV ? 'TV' : (params.get('name') || (offline ? (lang === 'th' ? 'คุณ' : 'You') : '')).slice(0, 16) || `Crew ${Math.floor(Math.random() * 90 + 10)}`;
 
 // ------------------------------------------------------------------ three.js
 const app = document.getElementById('app');
@@ -328,10 +333,12 @@ async function startMrFromClick() {
   hands.reset();
   mrRig = createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton: panelButton });
   place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
+  startFloorPlace(mr, new SavedRoom(mr, 'cabin-crew.savedFloor'));
   cabin.seeThrough(true);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
   mr.onEnd = () => {
+    if (fp.running) endFloorPlace(null);
     hands.reset();
     mrRig.dispose();
     mrRig = null;
@@ -352,6 +359,7 @@ function panelButton(id) {
   if (what === 'again') client.send({ t: 'again' });
   if (what === 'call') interact.call(Number(arg));
   if (what === 'closecalls') interact.closeCalls();
+  if (what === 'floor' && mrRig) startFloorPlace(mrRig.mr, new SavedRoom(mrRig.mr, 'cabin-crew.savedFloor'));
 }
 
 // status bar: where I am, language, the MR button
@@ -462,6 +470,53 @@ const NAME = {
   belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
 
+// ------------------------------------------------------------------ placing the cabin on your real floor by hand (floor-place.js)
+// In MR at the start: the cabin's plan lies as a ghost on the real floor; point and pull the trigger to put it, a stick
+// turns it, "Start here". Your door's spot lands there; every move to a station puts you back on that real spot.
+const fp = createFloorPlace({
+  scene, camera, key: 'cabin-crew.floorPlace',
+  ghost: cabinGhost({ front: t('fpFront'), aisle: t('fpAisle'), rear: t('fpRear') }),
+  spot: () => STATION.L1.stand,
+  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved') },
+});
+let fpHidden = null, fpSavedRoom = null;
+function startFloorPlace(input, saved = null) {
+  if (fp.running) return;
+  fpSavedRoom?.dispose?.();
+  fpSavedRoom = saved;
+  const mine = new Set(fp.objects());
+  fpHidden = scene.children.filter((o) => o !== rig && !mine.has(o)).map((o) => [o, o.visible]);
+  for (const [o] of fpHidden) o.visible = false;
+  if (mrRig) mrRig.floor = null;
+  rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.updateMatrixWorld(true); // (the headset's own floor while placing)
+  fp.start(input, saved).then((at) => endFloorPlace(at));
+}
+function endFloorPlace(at) {
+  if (fp.running) fp.stop();
+  if (fpHidden) for (const [o, v] of fpHidden) o.visible = v;
+  fpHidden = null;
+  if (mrRig) {
+    mrRig.floor = at ? { p: at.p, th: at.th } : null;
+    place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
+  }
+}
+
+// ------------------------------------------------------------------ the TV cast (?tv=1)
+let tv = null;
+if (TV && client.net) {
+  client.net.send({ t: 'spectate' }); // (the room drops me from the crew: no avatar, no say)
+  desktop.enabled = false;
+  camera.removeFromParent(); scene.add(camera); // (the director moves the camera itself)
+  tv = createTv({
+    camera, players, state: () => client.state, show,
+    phaseLeft: (s) => { const f = s.flight; if (!f?.phase) return ''; const left = Math.max(0, Math.round(f.phase.endsAt - flightNow(s, client.now()))); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; },
+    phaseTitle: (id) => L(PHASES.find((p) => p.id === id)?.title) || id,
+    stepWords: (e) => L(hintText.get(`${e.run}/${e.step}`) ?? stepWords(e.run, e.step, e.violation)) || '',
+  });
+  client.on('state', (s) => tv.state(s));
+  client.on('events', (evs) => { for (const e of evs) tv.event(e); });
+}
+
 // ------------------------------------------------------------------ frame loop
 const timer = new THREE.Timer();
 const eyesAt = new THREE.Vector3();
@@ -469,6 +524,22 @@ let hudT = 0;
 renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 0.1), time = timer.getElapsed();
+  if (fp.running) { // (placing the cabin: nothing else moves)
+    mrRig?.mr.update(dt);
+    fp.update(dt);
+    toon?.update(renderer);
+    renderer.render(scene, camera);
+    return;
+  }
+  if (tv) {
+    tv.frame(dt);
+    players?.update(dt);
+    theirHands(dt);
+    view.update(dt, time);
+    toon?.update(renderer);
+    renderer.render(scene, camera);
+    return;
+  }
   let sources;
   if (mrRig) {
     mrRig.update(dt);
@@ -554,6 +625,22 @@ window.game = {
   /** Straight to the room, no object involved. */
   act: (id, target) => client.send({ t: 'act', id, ...(target != null ? { target } : {}) }),
   send: (msg) => client.send(msg),
+  tv: () => tv?.info() ?? null,
+  /** Placing the cabin on a PC with a pretend controller (see Woodshop's offline-floor test). */
+  floorTest() {
+    const f = { ray: null, trig: false, stick: [0, 0], yaw: 0 };
+    window.__fp = f;
+    startFloorPlace({
+      ray: () => (f.ray ? { origin: new THREE.Vector3(...f.ray.o), dir: new THREE.Vector3(...f.ray.d).normalize() } : null),
+      stick: () => f.stick,
+      btn: () => { const pr = f.trig; f.trig = false; return { pressed: pr, held: pr, released: false }; },
+      headYaw: () => f.yaw,
+    });
+    return true;
+  },
+  floorButton: (id) => fp.button(id),
+  floorInfo: () => fp.info(),
+  floorRig: (at) => fp.rigFor(STATION.L1.stand, at),
   teleport: (x, z, yaw) => desktop.teleport(x, z, yaw),
   look: (yaw, pitch) => desktop.look(yaw, pitch),
   /** Test pictures: a narrower view (degrees) for close-ups; no argument puts it back. */

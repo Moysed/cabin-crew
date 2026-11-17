@@ -37,6 +37,7 @@ export function createMrHud({ scene, client }) {
       const holder = s.seats.find((x) => x.station === station)?.player;
       if (!holder) out.push({ text: `${t('take')} ${station}`, button: `seat:${station}`, size: 26, icon: 'person' });
       if (me && s.seats.find((x) => x.station === 'L1')?.player) out.push({ text: t('start'), button: 'start', size: 26, primary: true, icon: 'plane' });
+      out.push({ text: t('fpAgain'), button: 'floor', size: 22, icon: 'dot' });
       return out;
     }
     if (s.phase === 'flight') {
