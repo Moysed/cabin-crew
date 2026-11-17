@@ -87,3 +87,20 @@ L1 door spot.
 - Test: `online-tv.cdp.mjs`. A crew member joins over a raw socket, takes L1 and starts the flight.
 
 None of this has been tried on a headset or a real TV.
+
+**Later the same day: the floor height first, then red and blue tape marks.** These work the same way as in Woodshop
+(see its `docs/TV-AND-FLOOR.md`). The steps:
+
+1. The right controller set on the floor plus the trigger sets the floor height.
+2. The host places the ghost and then shoots the red and blue marks on real tape. The room keeps this layout
+   (`worker/layout.js`).
+3. Everyone else shoots the same two spots and lands where the host did.
+
+When everyone is lined up on the marks, the cabin stays put for the whole crew:
+- you walk to your own door
+- the sticks do nothing
+- the crew room shows up at door L1's spot, around L1's place at the table
+
+Alone, without marks, each station's spot still lands where you placed the ghost.
+
+Test: `online-marks.cdp.mjs`.

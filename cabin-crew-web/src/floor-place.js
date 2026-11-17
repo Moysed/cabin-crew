@@ -8,13 +8,23 @@
 // 2. Where the game lies: a ghost outline of its floor plan (walls, bench, doors: the game draws it) on that floor. Point
 //    and pull the trigger to put it there; either stick turns it; "Start here" plays. The spot you put down is where the
 //    game's `spot` (where you stand at the start, facing its way) lies in your room.
-// On a Quest that can keep anchors (SavedRoom, sdk/xr/saved-room.js) the place is saved on the headset (two anchors at
-// floor height): next time the ghost waits where you left it (the floor is still set each time; a saved place more
-// than FAR_SAVED m away is dropped), and "Start here" is all it takes. (Same file in Woodshop and
-// Cabin Crew: copied, not shared; a fix in one goes to the other by hand.)
-//   const fp = createFloorPlace({ scene, camera, ghost, spot, words, saved });
-//   fp.start(input)   input: an MrSession ({ ray, stick, btn, headYaw, pulse, controllers, session, renderer }), or for
-//                     tests the same with lowPoint() -> [x, y, z] | null (the controller's lowest point)
+// 3. Online, the red and blue tape marks, Order Up!'s way (Mond: "ทำไมไม่ใช้วิธียิง marker แดง น้ำเงิน", "แม่น"), so
+//    everyone in one real room sees the game in the same place. The room keeps one layout (worker/layout.js): the two
+//    marks' places in the game frame.
+//    - No layout yet: you are the host. After "Start here", shoot the red mark at a real spot on the floor (a bit of
+//      tape), then the blue one at another spot a few steps away. The layout goes to the room. ("Only me here" skips it.)
+//    - A layout: after the floor, no ghost. Shoot the same red, then the same blue spot: the game lands where the host's
+//      is. ("Place it myself" makes you the host instead.)
+//    - A new layout later (someone placed it again): your marks are still where you shot them, so the game moves to it.
+// On a Quest that can keep anchors (SavedRoom, sdk/xr/saved-room.js) a ghost placed alone is saved on the headset (two
+// anchors at floor height): next time the ghost waits where you left it (the floor is still set each time; a saved place
+// more than FAR_SAVED m away is dropped). (Same file in Woodshop and Cabin Crew: copied, not shared; a fix in one goes to
+// the other by hand.)
+//   const fp = createFloorPlace({ scene, camera, ghost, spot, words, saved, onMove });
+//   fp.start(input, saved, { layout, share })   layout: the room's (or null); share(layout): send one to the room (null: offline)
+//                     input: an MrSession ({ ray, stick, btn, headYaw, pulse, controllers }), or for tests the same with
+//                     lowPoint() -> [x, y, z] | null (the controller's lowest point)
+//   fp.setLayout(layout)   the room's layout changed (after start too: onMove({ p, th, y, shared }) when the game moves)
 //   every frame while fp.running: fp.update(dt) (the game freezes its own sticks and hides the world meanwhile; the rig
 //                     stays at identity, so world space is the headset's floor space)
 //   rig = fp.rigFor({ x, z, yaw })   { x, y, z, yaw }: where the rig goes so that game spot stands on the placed spot
@@ -35,6 +45,19 @@ export function rigFrom(s, p, th, y = 0) {
   // R(a) [x, z] = [x c + z sn, -x sn + z c] (three.js rotation.y)
   return { yaw: a, x: s.x - (p[0] * c + p[1] * sn), y: -y || 0, z: s.z - (-p[0] * sn + p[1] * c) };
 }
+
+/** Where the game spot s lies on the headset floor ({ p, th } as rigFrom takes them) when the layout's red and blue (game
+ *  frame [x, y, z]) are the headset floor points R and B ([x, z]): the turn takes the blue-from-red heading onto the
+ *  layout's, then red onto red. (A heading: atan2(x, z); R(a) adds a to it.) */
+export function marksPlace(s, layout, R, B) {
+  const dg = [layout.blue[0] - layout.red[0], layout.blue[2] - layout.red[2]], dh = [B[0] - R[0], B[1] - R[1]];
+  const a = Math.atan2(dg[0], dg[1]) - Math.atan2(dh[0], dh[1]), c = Math.cos(a), sn = Math.sin(a);
+  const tx = layout.red[0] - (R[0] * c + R[1] * sn), tz = layout.red[2] - (-R[0] * sn + R[1] * c); // t = red_g - R(a) R
+  const dx = s.x - tx, dz = s.z - tz; // p = R(-a) (s - t)
+  return { p: [dx * c - dz * sn, dx * sn + dz * c], th: s.yaw - a };
+}
+/** m: the two marks this far apart at least (the farther, the truer the turn). */
+export const MARK_GAP = 0.5;
 
 /** The floor grid round the feet (rings and spokes), its fill, and the hold's arc. */
 function floorGuide() {
@@ -71,8 +94,10 @@ function floorGuide() {
   };
 }
 
-export function createFloorPlace({ scene, camera, ghost, spot, words, saved = null, key = 'game.floorPlace' }) {
+export function createFloorPlace({ scene, camera, ghost, spot, words, saved = null, key = 'game.floorPlace', onMove = null }) {
   let input = null, p = [0, 0], th = 0, placed = null, running = false, resolve = null, pointing = false;
+  // the marks: role 'host' (placed the ghost, sends the layout) or 'join' (lands on the room's); red / blue: headset [x, z]
+  let roomLayout = null, share = null, role = null, red = null, blue = null, tooClose = false, usedLayout = null, tape = null;
   let fromSaved = false, step = 'place', y = 0, lastY = null, floorFrom = null, hold = null, doneLeft = 0, aimOk = false, holding = false;
   // the ghost: the game's floor plan, drawn in the game frame, held in a group that maps it onto the headset floor
   const root = new THREE.Group();
@@ -89,6 +114,13 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
   cursor.visible = false;
   scene.add(cursor);
   const panel = new Panel(scene, { width: 0.62, height: 0.4, px: 768 });
+  // the two marks as shot: a red and a blue disc on the floor
+  const disc = (color) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.09, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false }));
+    m.renderOrder = 998; m.visible = false; scene.add(m);
+    return m;
+  };
+  const redDisc = disc('#ff3b30'), blueDisc = disc('#2f7bff');
   const v = new THREE.Vector3();
 
   function layout() {
@@ -105,6 +137,14 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       lines.push({ text: words.levelTitle, size: 40, color: AMBER }, { text: holding ? words.levelHold : words.levelAim, size: 26 });
       if (lastY != null) lines.push({ text: words.levelKeep, button: 'fp:keep', size: 28, color: AMBER });
       lines.push({ text: words.levelQuest, button: 'fp:quest', size: 26, color: AMBER });
+    } else if (step === 'red' || step === 'blue') {
+      lines.push({ text: words.marksTitle, size: 40, color: AMBER });
+      lines.push({ text: step === 'red' ? words.markRed : words.markBlue, size: 28, color: step === 'red' ? '#ff7a70' : '#7fb0ff' });
+      lines.push({ text: role === 'host' ? words.marksHost : words.marksJoin, size: 22 });
+      if (tooClose) lines.push({ text: words.marksClose, size: 22, color: '#ff9a8a' });
+      if (step === 'blue') lines.push({ text: words.marksRedo, button: 'fp:redo', size: 24, color: AMBER });
+      lines.push(role === 'host' ? { text: words.marksSolo, button: 'fp:solo', size: 24, color: AMBER } : { text: words.marksBeHost, button: 'fp:host', size: 24, color: AMBER });
+      lines.push({ text: words.levelAgain, button: 'fp:level', size: 22, color: '#c9c0b4' });
     } else {
       lines.push({ text: words.title, size: 40, color: AMBER }, { text: placed ? words.turn : words.aim, size: 28 });
       if (fromSaved) lines.push({ text: words.saved, size: 24, color: '#9fd49a' });
@@ -143,10 +183,67 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     guide.arc.visible = false;
     doneLeft = LEVEL.DONE;
     input.pulse?.('right', 0.4, 40);
+    if (share && roomLayout) return startMarks('join');
     step = 'place';
     root.visible = true;
     layout();
     draw();
+  }
+  function startMarks(as) {
+    role = as;
+    step = 'red';
+    red = blue = null;
+    tooClose = false;
+    redDisc.visible = blueDisc.visible = false;
+    root.visible = as === 'host'; // (the host sees the game where they put it; a joiner sees it once the marks are in)
+    draw();
+  }
+  /** Both marks shot: the host sends the layout, a joiner lands on the room's. */
+  function marksDone() {
+    tape = { red: [...red], blue: [...blue], y };
+    if (role === 'host') {
+      const r = rigFrom(spot(), p, th, y), c = Math.cos(r.yaw), sn = Math.sin(r.yaw);
+      const g = (h) => [+(h[0] * c + h[1] * sn + r.x).toFixed(4), 0, +(-h[0] * sn + h[1] * c + r.z).toFixed(4)];
+      const l = { id: Math.random().toString(36).slice(2, 12), red: g(red), blue: g(blue) };
+      usedLayout = l;
+      roomLayout = { ...l };
+      share?.(l);
+    } else {
+      usedLayout = roomLayout;
+      ({ p, th } = marksPlace(spot(), roomLayout, red, blue));
+    }
+    finish(role);
+  }
+  function updateMarks(trig, ray) {
+    cursor.visible = false;
+    pointing = false;
+    if (!ray || ray.dir.y > -0.05) return;
+    const k = (y - ray.origin.y) / ray.dir.y;
+    if (!(k > 0 && k < 30)) return;
+    pointing = true;
+    const at = [ray.origin.x + ray.dir.x * k, ray.origin.z + ray.dir.z * k];
+    cursor.position.set(at[0], y + 0.01, at[1]);
+    cursor.material.color.set(step === 'red' ? '#ff3b30' : '#2f7bff');
+    cursor.visible = true;
+    if (!trig) return;
+    if (step === 'red') {
+      red = at; redDisc.position.set(at[0], y + 0.005, at[1]); redDisc.visible = true;
+      step = 'blue'; tooClose = false;
+      input.pulse?.('right', 0.5, 40);
+      return draw();
+    }
+    if (Math.hypot(at[0] - red[0], at[1] - red[1]) < MARK_GAP) { tooClose = true; input.pulse?.('right', 0.2, 120); return draw(); }
+    blue = at; blueDisc.position.set(at[0], y + 0.005, at[1]); blueDisc.visible = true;
+    input.pulse?.('right', 0.5, 40);
+    marksDone();
+  }
+  /** Placing is over: { p, th, y, shared } to the game. */
+  function finish(shared) {
+    const out = { p: [...p], th, y, shared };
+    api.stop();
+    cursor.material.color.set('#ffffff');
+    resolve?.(out);
+    resolve = null;
   }
   function updateLevel(dt, trig) {
     const at = feet(), eyes = at.y;
@@ -174,9 +271,12 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     get running() { return running; },
     get place() { return { p: [...p], th, y }; },
     /** Start placing; resolves { p, th, y } on "Start here". */
-    start(inp, sv = saved) {
+    start(inp, sv = saved, { layout: l = roomLayout, share: sh = null } = {}) {
       input = inp;
       saved = sv;
+      roomLayout = l;
+      share = sh;
+      role = null;
       running = true;
       placed = null;
       fromSaved = false;
@@ -194,6 +294,7 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     },
     stop() {
       running = false; root.visible = false; cursor.visible = false; panel.mesh.visible = false; saved?.hide?.();
+      redDisc.visible = blueDisc.visible = false;
       guide.root.visible = guide.arc.visible = false; doneLeft = 0;
     },
     /** Every frame while running (and a moment after, for the floor's green glow to fade). */
@@ -228,6 +329,7 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
         if (input.btn('right', 'b').pressed) return level(0, 'quest');
         return updateLevel(dt, trig && !hit);
       }
+      if (step === 'red' || step === 'blue') return updateMarks(trig && !hit, hit ? null : ray);
       cursor.visible = false;
       pointing = false;
       if (ray && !hit && ray.dir.y < -0.05) {
@@ -253,6 +355,9 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       if (id === 'fp:quest') return level(0, 'quest');
       if (id === 'fp:keep' && lastY != null) return level(lastY, 'kept');
       if (id === 'fp:level') return startLevel();
+      if (id === 'fp:redo' && step === 'blue') { red = null; redDisc.visible = false; step = 'red'; tooClose = false; return draw(); }
+      if (id === 'fp:solo' && role === 'host') return finish(null);
+      if (id === 'fp:host' && role === 'join') { role = null; step = 'place'; root.visible = true; layout(); return draw(); }
       if (step !== 'place') return;
       if (id === 'fp:here') { camera.getWorldPosition(v); p = [v.x, v.z]; th = input.headYaw(); placed = true; fromSaved = false; layout(); draw(); return; }
       if (id !== 'fp:ok' || !placed) return;
@@ -260,16 +365,25 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       try { localStorage.setItem(key, JSON.stringify({ ...out, at: Date.now() })); } catch { /* private window */ }
       // keep it on the headset: two anchors at the floor's height, the spot and 1 m ahead of it (only inside an XR frame; a panel press is one)
       if (saved?.can) saved.saveMarks({ set: 'floor', red: new THREE.Vector3(p[0], y, p[1]), blue: new THREE.Vector3(p[0] - Math.sin(th), y, p[1] - Math.cos(th)) });
-      api.stop();
-      resolve?.(out);
-      resolve = null;
+      if (share) return startMarks('host'); // online: the tape marks next, for everyone else
+      finish(null);
     },
+    /** The room's layout (from its welcome, then each change). Not placing and lined up by marks: the game moves to a new one. */
+    setLayout(l) {
+      roomLayout = l ?? null;
+      if (running || !l || !tape || l.id === usedLayout?.id) return;
+      usedLayout = l;
+      ({ p, th } = marksPlace(spot(), l, tape.red, tape.blue));
+      y = tape.y;
+      onMove?.({ p: [...p], th, y, shared: 'join' });
+    },
+    get layout() { return roomLayout; },
     rigFor: (s, at = { p, th, y }) => rigFrom(s, at.p, at.th, at.y ?? 0),
     /** Tests: the step, what the ray points at, the floor as set. */
-    info: () => ({ running, step, y: +y.toFixed(3), floorFrom, holdK: hold ? +Math.min(1, hold.held / LEVEL.HOLD).toFixed(2) : 0, placed: !!placed, p: p.map((n) => +n.toFixed(3)), th: +th.toFixed(3), pointing, cursor: cursor.visible ? [+cursor.position.x.toFixed(3), +cursor.position.z.toFixed(3)] : null, fromSaved }),
+    info: () => ({ running, step, y: +y.toFixed(3), floorFrom, holdK: hold ? +Math.min(1, hold.held / LEVEL.HOLD).toFixed(2) : 0, placed: !!placed, p: p.map((n) => +n.toFixed(3)), th: +th.toFixed(3), pointing, cursor: cursor.visible ? [+cursor.position.x.toFixed(3), +cursor.position.z.toFixed(3)] : null, fromSaved, role, red, blue, tooClose, layoutId: usedLayout?.id ?? null }),
     panels: () => [panel],
     /** What it adds to the scene (the game leaves these shown while it hides the world). */
-    objects: () => [root, cursor, panel.mesh, guide.root, guide.arc],
+    objects: () => [root, cursor, panel.mesh, guide.root, guide.arc, redDisc, blueDisc],
   };
   return api;
 }

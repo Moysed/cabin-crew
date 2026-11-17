@@ -477,8 +477,10 @@ const fp = createFloorPlace({
   scene, camera, key: 'cabin-crew.floorPlace',
   ghost: cabinGhost({ front: t('fpFront'), aisle: t('fpAisle'), rear: t('fpRear') }),
   spot: () => STATION.L1.stand,
-  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved'), levelTitle: t('fpLevelTitle'), levelAim: t('fpLevelAim'), levelHold: t('fpLevelHold'), levelKeep: t('fpLevelKeep'), levelQuest: t('fpLevelQuest'), levelAgain: t('fpLevelAgain') },
+  onMove: (at) => { if (mrRig && !fp.running) { mrRig.floor = { p: at.p, th: at.th, y: at.y ?? 0, shared: at.shared }; place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' }); } }, // (a new layout from the room)
+  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved'), levelTitle: t('fpLevelTitle'), levelAim: t('fpLevelAim'), levelHold: t('fpLevelHold'), levelKeep: t('fpLevelKeep'), levelQuest: t('fpLevelQuest'), levelAgain: t('fpLevelAgain'), marksTitle: t('fpMarksTitle'), markRed: t('fpMarkRed'), markBlue: t('fpMarkBlue'), marksHost: t('fpMarksHost'), marksJoin: t('fpMarksJoin'), marksClose: t('fpMarksClose'), marksRedo: t('fpMarksRedo'), marksSolo: t('fpMarksSolo'), marksBeHost: t('fpMarksBeHost') },
 });
+client.on('layout', (l) => fp.setLayout(l)); // the room's tape marks (worker/layout.js)
 let fpHidden = null, fpSavedRoom = null;
 function startFloorPlace(input, saved = null) {
   if (fp.running) return;
@@ -489,14 +491,14 @@ function startFloorPlace(input, saved = null) {
   for (const [o] of fpHidden) o.visible = false;
   if (mrRig) mrRig.floor = null;
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.updateMatrixWorld(true); // (the headset's own floor while placing)
-  fp.start(input, saved).then((at) => endFloorPlace(at));
+  fp.start(input, saved, { layout: client.layout ?? null, share: client.net ? (l) => client.net.send({ t: 'layout', layout: l }) : null }).then((at) => endFloorPlace(at));
 }
 function endFloorPlace(at) {
   if (fp.running) fp.stop();
   if (fpHidden) for (const [o, v] of fpHidden) o.visible = v;
   fpHidden = null;
   if (mrRig) {
-    mrRig.floor = at ? { p: at.p, th: at.th, y: at.y ?? 0 } : null;
+    mrRig.floor = at ? { p: at.p, th: at.th, y: at.y ?? 0, shared: at.shared ?? null } : null;
     place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   }
 }

@@ -3,6 +3,7 @@
 import { routeRoom } from './sdk/router.js';
 import { FortalRoom } from './sdk/room.js';
 import { CrewSession } from '../../cabin-crew-core/src/session.js';
+import { checkLayout, LAYOUT_KEY } from './layout.js';
 
 export default {
   async fetch(request, env) {
@@ -40,6 +41,36 @@ function roomConfig(name, env) {
 export class GameRoom extends FortalRoom {
   maxPlayers = 8;
   saved = ['seat'];
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.layout = null; // the host's tape marks (worker/layout.js): kept in storage, it outlives a session
+    ctx.blockConcurrencyWhile(async () => { this.layout = (await ctx.storage.get(LAYOUT_KEY)) ?? null; });
+  }
+
+  /** The host's layout (or null): kept, and sent to everyone. */
+  setLayout(layout) {
+    this.layout = layout;
+    if (layout) this.ctx.storage.put(LAYOUT_KEY, layout);
+    else this.ctx.storage.delete(LAYOUT_KEY);
+    this.broadcast({ t: 'layout', layout });
+  }
+
+  /** The SDK forgets an empty room's storage after a while; the layout stays (the same room tomorrow). */
+  async alarm() {
+    await super.alarm();
+    if (this.layout && !(await this.ctx.storage.get(LAYOUT_KEY))) await this.ctx.storage.put(LAYOUT_KEY, this.layout);
+  }
+
+  /** The layout's messages ({ t:'layout' } from a player, { t:'layoutClear' }): true when it was one. */
+  layoutMessage(me, msg, now) {
+    if (me.spec) return msg.t === 'layout' || msg.t === 'layoutClear';
+    if (msg.t === 'layoutClear') { if (this.layout) this.setLayout(null); return true; }
+    if (msg.t !== 'layout') return false;
+    const layout = checkLayout(msg.layout);
+    if (layout) this.setLayout({ ...layout, by: me.name ?? '', at: now });
+    return true;
+  }
 
   async fetch(request) {
     const name = new URL(request.url).pathname.split('/')[3];
@@ -86,7 +117,7 @@ export class GameRoom extends FortalRoom {
   }
 
   welcomeExtra() {
-    return { cc: this.room().snapshot(Date.now()) };
+    return { cc: this.room().snapshot(Date.now()), layout: this.layout };
   }
 
   onJoin(me, ws) {
@@ -109,6 +140,7 @@ export class GameRoom extends FortalRoom {
   }
 
   onMessage(ws, me, msg, now) {
+    if (this.layoutMessage(me, msg, now)) return true;
     if (!INTENTS.has(msg.t)) return false;
     const s = this.room();
     this.tick();

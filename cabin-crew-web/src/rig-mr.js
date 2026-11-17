@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { startMr, mrSupported } from './sdk/xr/mr.js';
 import { rigFrom } from './floor-place.js';
-import { STATION } from './cabin/layout.js';
+import { STATION, ROOM_SPOT, offCabin } from './cabin/layout.js';
 
 export { mrSupported };
 
@@ -31,11 +31,15 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
   const api = {
     mr,
     /** Put the player at their station, facing their door. */
-    /** Where the cabin lies on my real floor (floor-place.js: { p, th, y }), or null: around where I stood at the start. */
+    /** Where the cabin lies on my real floor (floor-place.js: { p, th, y, shared }: where door L1's spot is), or null:
+     *  around where I stood at the start. Alone, each station's spot lands there (you need little room); lined up on the
+     *  room's tape marks (shared) the cabin stays put for everyone and you walk to your door (no sticks either). */
     floor: null,
+    get locked() { return !!api.floor?.shared; },
     place(station) {
       const st = STATION[station ?? 'L1'];
-      const at = api.floor ? rigFrom(st.stand, api.floor.p, api.floor.th, api.floor.y) : st.stand;
+      const f = api.floor, from = f?.shared ? STATION.L1.stand : st.stand;
+      const at = f ? rigFrom(from, f.p, f.th, f.y) : st.stand;
       rig.position.set(at.x, at.y ?? 0, at.z);
       rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
@@ -43,7 +47,9 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
 
     /** Put the player at a spot ({ x, z, yaw } in the cabin frame, yaw as the PC rig's): the crew room before the flight. */
     placeAt(spot) {
-      const at = api.floor ? rigFrom(spot, api.floor.p, api.floor.th, api.floor.y) : spot;
+      // (lined up: the crew room for everyone where door L1's spot is, at L1's place at the table)
+      const f = api.floor, from = f?.shared ? (offCabin(spot) ? ROOM_SPOT.L1 : STATION.L1.stand) : spot;
+      const at = f ? rigFrom(from, f.p, f.th, f.y) : spot;
       rig.position.set(at.x, at.y ?? 0, at.z);
       rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
@@ -77,13 +83,13 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
     update(dt) {
       mr.update(dt);
       // walk with the left stick, head-relative; snap turn with the right
-      const [sx, sy] = mr.stick('left');
+      const [sx, sy] = api.locked ? [0, 0] : mr.stick('left'); // (lined up on the tape marks: you walk)
       if (sx || sy) {
         const yaw = mr.headYaw();
         rig.position.x += (Math.cos(yaw) * sx + -Math.sin(yaw) * -sy) * 1.6 * dt;
         rig.position.z += (-Math.sin(yaw) * sx + -Math.cos(yaw) * -sy) * 1.6 * dt;
       }
-      const [tx] = mr.stick('right');
+      const [tx] = api.locked ? [0] : mr.stick('right');
       if (Math.abs(tx) > 0.7 && turnArmed) { mr.turn(tx > 0 ? -Math.PI / 6 : Math.PI / 6); turnArmed = false; }
       if (Math.abs(tx) < 0.3) turnArmed = true;
 
