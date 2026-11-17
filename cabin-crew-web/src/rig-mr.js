@@ -15,7 +15,7 @@ import { STATION } from './cabin/layout.js';
 export { mrSupported };
 
 export async function enterMr({ renderer, scene, rig, camera }) {
-  return startMr({ renderer, scene, rig, camera, hands: false }); // the first await: keep it inside the click
+  return startMr({ renderer, scene, rig, camera, hands: false, anchors: true, features: ['hit-test'] }); // the first await: keep it inside the click (hit-test: the floor step's laser; anchors: the saved place, floor-place.js)
 }
 
 export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton }) {
@@ -31,20 +31,20 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
   const api = {
     mr,
     /** Put the player at their station, facing their door. */
-    /** Where the cabin lies on my real floor (floor-place.js: { p, th }), or null: around where I stood at the start. */
+    /** Where the cabin lies on my real floor (floor-place.js: { p, th, y }), or null: around where I stood at the start. */
     floor: null,
     place(station) {
       const st = STATION[station ?? 'L1'];
-      const at = api.floor ? rigFrom(st.stand, api.floor.p, api.floor.th) : st.stand;
-      rig.position.set(at.x, 0, at.z);
+      const at = api.floor ? rigFrom(st.stand, api.floor.p, api.floor.th, api.floor.y) : st.stand;
+      rig.position.set(at.x, at.y ?? 0, at.z);
       rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
     },
 
     /** Put the player at a spot ({ x, z, yaw } in the cabin frame, yaw as the PC rig's): the crew room before the flight. */
     placeAt(spot) {
-      const at = api.floor ? rigFrom(spot, api.floor.p, api.floor.th) : spot;
-      rig.position.set(at.x, 0, at.z);
+      const at = api.floor ? rigFrom(spot, api.floor.p, api.floor.th, api.floor.y) : spot;
+      rig.position.set(at.x, at.y ?? 0, at.z);
       rig.rotation.set(0, at.yaw, 0);
       rig.updateMatrixWorld(true);
     },

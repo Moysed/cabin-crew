@@ -17,10 +17,10 @@ export async function mrSupported() {
 }
 
 /** Start MR. Call it straight from a click (browsers need the user's gesture), before any other await. */
-export async function startMr({ renderer, scene, rig, camera, hands = true, anchors = false }) {
+export async function startMr({ renderer, scene, rig, camera, hands = true, anchors = false, features = [] }) {
   const session = await navigator.xr.requestSession('immersive-ar', {
     requiredFeatures: ['local-floor'],
-    optionalFeatures: ['bounded-floor', ...(anchors ? ['anchors'] : []), ...(hands ? ['hand-tracking'] : [])], // (anchors: a saved booth, client/xr/saved-room.js; asked only when used: Quest may ask about spatial data)
+    optionalFeatures: ['bounded-floor', ...features, ...(anchors ? ['anchors'] : []), ...(hands ? ['hand-tracking'] : [])], // (anchors: a saved booth, client/xr/saved-room.js; asked only when used: Quest may ask about spatial data)
   });
   const mr = new MrSession({ renderer, scene, rig, camera, session });
   await mr.begin();

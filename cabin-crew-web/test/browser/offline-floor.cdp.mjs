@@ -17,8 +17,29 @@ export default async function (page) {
   await frames(4);
   let info = await json('game.floorInfo()');
   check(info.running && !info.placed, `placing, nothing put down yet: ${JSON.stringify(info)}`);
+  // ---- step 1, the floor's height (Order Up!'s way): rest the controller on the floor, held still a second
+  check(info.step === 'level', `the floor step first: ${info.step}`);
+  await ev('__fp.low = [0.2, 0.05, -0.4]');
+  await page.waitFor('game.floorInfo().holdK > 0.3', 3000);
+  await page.shot('cabin-floor-0-level-hold');
+  await page.waitFor('game.floorInfo().step === "place"', 4000);
+  info = await json('game.floorInfo()');
+  check(near(info.y, 0.05) && info.floorFrom === 'rest', `the floor where the controller rested: ${JSON.stringify(info)}`);
+  await ev('__fp.low = null');
+  // again, by laser: the room scan's floor 4 cm under Quest's, and the trigger
+  await ev('game.floorButton("fp:level")');
+  await frames(2);
+  check((await json('game.floorInfo()')).step === 'level', 'the floor step again');
+  await ev('__fp.hit = { p: [0.5, -0.04, -1], up: true }');
+  await frames(2);
+  await ev('__fp.trig = true');
+  await frames(3);
+  info = await json('game.floorInfo()');
+  check(info.step === 'place' && near(info.y, -0.04) && info.floorFrom === 'laser', `the floor where the laser landed: ${JSON.stringify(info)}`);
+  await ev('__fp.hit = null');
 
-  await ev('__fp.ray = { o: [0, 1.4, 0], d: [1, -1.4, -2] }');
+
+  await ev('__fp.ray = { o: [0, 1.4, 0], d: [1, -1.44, -2] }'); // (to the floor as set, 4 cm down)
   await frames(5);
   info = await json('game.floorInfo()');
   check(info.pointing && info.cursor && near(info.cursor[0], 1) && near(info.cursor[1], -2), `the cursor is where the ray meets the floor: ${JSON.stringify(info.cursor)}`);
@@ -38,7 +59,8 @@ export default async function (page) {
   info = await json('game.floorInfo()');
   check(!info.running, 'placing is over');
   const s = STATION.L1.stand;
-  const r = await json(`game.floorRig({ p: [1, -2], th: ${info.th} })`);
+  const r = await json(`game.floorRig({ p: [1, -2], th: ${info.th}, y: -0.04 })`);
+  check(near(r.y, 0.04), `the rig 4 cm up, so the cabin's floor is on the real one: ${r.y}`);
   const c = Math.cos(r.yaw), sn = Math.sin(r.yaw);
   const g = [1 * c + -2 * sn + r.x, -1 * sn + -2 * c + r.z];
   check(near(g[0], s.x) && near(g[1], s.z), `the floor point is L1's spot in the cabin: ${g}`);

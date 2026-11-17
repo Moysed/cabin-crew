@@ -477,7 +477,7 @@ const fp = createFloorPlace({
   scene, camera, key: 'cabin-crew.floorPlace',
   ghost: cabinGhost({ front: t('fpFront'), aisle: t('fpAisle'), rear: t('fpRear') }),
   spot: () => STATION.L1.stand,
-  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved') },
+  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved'), levelTitle: t('fpLevelTitle'), levelAim: t('fpLevelAim'), levelHold: t('fpLevelHold'), levelKeep: t('fpLevelKeep'), levelQuest: t('fpLevelQuest'), levelAgain: t('fpLevelAgain') },
 });
 let fpHidden = null, fpSavedRoom = null;
 function startFloorPlace(input, saved = null) {
@@ -496,7 +496,7 @@ function endFloorPlace(at) {
   if (fpHidden) for (const [o, v] of fpHidden) o.visible = v;
   fpHidden = null;
   if (mrRig) {
-    mrRig.floor = at ? { p: at.p, th: at.th } : null;
+    mrRig.floor = at ? { p: at.p, th: at.th, y: at.y ?? 0 } : null;
     place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   }
 }
@@ -628,13 +628,15 @@ window.game = {
   tv: () => tv?.info() ?? null,
   /** Placing the cabin on a PC with a pretend controller (see Woodshop's offline-floor test). */
   floorTest() {
-    const f = { ray: null, trig: false, stick: [0, 0], yaw: 0 };
+    const f = { ray: null, trig: false, stick: [0, 0], yaw: 0, hit: null, low: null };
     window.__fp = f;
     startFloorPlace({
       ray: () => (f.ray ? { origin: new THREE.Vector3(...f.ray.o), dir: new THREE.Vector3(...f.ray.d).normalize() } : null),
       stick: () => f.stick,
       btn: () => { const pr = f.trig; f.trig = false; return { pressed: pr, held: pr, released: false }; },
       headYaw: () => f.yaw,
+      floorHit: () => f.hit ?? null, // ({ p: [x, y, z], up }: where the laser lands on the room scan)
+      lowPoint: () => f.low ?? null, // ([x, y, z]: the controller's lowest point, resting on the floor)
     });
     return true;
   },
