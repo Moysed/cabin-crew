@@ -98,7 +98,7 @@ None of this has been tried on a headset or a real TV.
 
 When everyone is lined up on the marks, the cabin stays put for the whole crew:
 - you walk to your own door
-- the sticks do nothing
+- the left stick still walks, but the right stick does not turn
 - the crew room shows up at door L1's spot, around L1's place at the table
 
 Alone, without marks, each station's spot still lands where you placed the ghost.

@@ -83,13 +83,13 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
     update(dt) {
       mr.update(dt);
       // walk with the left stick, head-relative; snap turn with the right
-      const [sx, sy] = api.locked ? [0, 0] : mr.stick('left'); // (lined up on the tape marks: you walk)
+      const [sx, sy] = mr.stick('left'); // (lined up on the tape marks too: Mond 2026-11-17 "เอาจอยเดินได้ออกด้วย")
       if (sx || sy) {
         const yaw = mr.headYaw();
         rig.position.x += (Math.cos(yaw) * sx + -Math.sin(yaw) * -sy) * 1.6 * dt;
         rig.position.z += (-Math.sin(yaw) * sx + -Math.cos(yaw) * -sy) * 1.6 * dt;
       }
-      const [tx] = api.locked ? [0] : mr.stick('right');
+      const [tx] = api.locked ? [0] : mr.stick('right'); // (lined up: no snap turn, the cabin stays the right way round)
       if (Math.abs(tx) > 0.7 && turnArmed) { mr.turn(tx > 0 ? -Math.PI / 6 : Math.PI / 6); turnArmed = false; }
       if (Math.abs(tx) < 0.3) turnArmed = true;
 
