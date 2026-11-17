@@ -263,6 +263,9 @@ export const ROOM_CARD = Object.fromEntries(Object.entries(ROOM_SPOT).map(([st, 
 export const offCabin = (p) => p.x < -CABIN.halfWidth - 0.05;
 /** Walking this far along the jet bridge takes you into the aircraft (a fade to the cabin). */
 export const BRIDGE_END = BRIDGE.x1 - 0.55;
+/** Lined up on a real court (MR on tape): you board a step into the jet bridge instead. Its end lies 8.4 m from the
+ *  table, more than the Happitat court is wide (7 m): at its mouth it is 3.7 m (the LowPoly plan, 2026-11-17). */
+export const BRIDGE_MOUTH = BRIDGE.x0 + 0.5;
 
 // Where a body (radius r) may stand: the cabin; or the jet bridge, the crew room and the doorway between them.
 // The two are separate scenes (a fade between them), so there is no way through door L1. For the PC rig.

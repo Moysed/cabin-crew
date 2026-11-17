@@ -13,7 +13,7 @@ import { updatePaxLife, PAX_U } from './cabin/pax-life.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { createCrewRoom } from './cabin/crew-room.js';
-import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END } from './cabin/layout.js';
+import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END, BRIDGE_MOUTH } from './cabin/layout.js';
 import { createInteract } from './interact.js';
 import { createHands } from './hands.js';
 import { createHud } from './hud.js';
@@ -21,6 +21,7 @@ import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
 import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
 import { createFloorPlace } from './floor-place.js';
+import { createControllerHands } from './controller-hands.js';
 import { venueMarks } from './venue.js';
 // Happitat unless ?venue=home (Mond 2026-11-17: "ล็อกให้ใช้ Happitat place ไปเลย"): in MR the cabin is fitted to its tape.
 const VENUE = (() => { const k = new URLSearchParams(location.search).get('venue') ?? 'happitat'; return k === 'home' ? null : venueMarks(k); })();
@@ -43,6 +44,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 app.append(renderer.domElement);
 const scene = new THREE.Scene();
+const gloves = createControllerHands(scene); // your hands on the controllers in MR (controller-hands.js)
 scene.background = new THREE.Color(PALETTE.bg);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 60);
 const rig = new THREE.Group();
@@ -340,9 +342,12 @@ async function startMrFromClick() {
   cabin.seeThrough(true);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
+  gloves.load();
+  gloves.show(true);
   mr.onEnd = () => {
     if (fp.running) endFloorPlace(null);
     hands.reset();
+    gloves.show(false);
     mrRig.dispose();
     mrRig = null;
     mrHud.show(false);
@@ -532,6 +537,7 @@ renderer.setAnimationLoop((now) => {
   if (fp.running) { // (placing the cabin: nothing else moves)
     mrRig?.mr.update(dt);
     fp.update(dt);
+    if (mrRig) { rig.updateMatrixWorld(true); gloves.update(mrRig.mr, dt); }
     toon?.update(renderer);
     renderer.render(scene, camera);
     return;
@@ -548,6 +554,8 @@ renderer.setAnimationLoop((now) => {
   let sources;
   if (mrRig) {
     mrRig.update(dt);
+    rig.updateMatrixWorld(true);
+    gloves.update(mrRig.mr, dt);
     sources = mrRig.sources();
   } else {
     desktop.update(dt);
@@ -566,7 +574,8 @@ renderer.setAnimationLoop((now) => {
   view.placeCart(interact.cart);
   if (!fade) {
     const me = interact.mePos(), inRoom = offCabin(me);
-    if (where === 'room' && inRoom && me.x > BRIDGE_END) { // the end of the jet bridge: through the aircraft door, and on board
+    const boardAt = mrRig?.locked ? BRIDGE_MOUTH : BRIDGE_END; // (lined up on a court: the bridge's end lies off it, so its mouth)
+    if (where === 'room' && inRoom && me.x > boardAt) { // the end of the jet bridge: through the aircraft door, and on board
       if (canBoard(client.state)) goTo('cabin', { station: interact.seat?.station ?? 'L1' });
       else {
         if (mrRig) rig.position.x -= 0.15; else desktop.move(-0.15, 0); // (not yet: a step back)
@@ -631,6 +640,26 @@ window.game = {
   act: (id, target) => client.send({ t: 'act', id, ...(target != null ? { target } : {}) }),
   send: (msg) => client.send(msg),
   tv: () => tv?.info() ?? null,
+  /** The controller hands on a PC: pretend controllers in front of the camera, the trigger / grip / thumb as given
+   *  ([0..1] each); the gloves drawn there. Returns gloves.info(). */
+  async gloveTest(curl = [0, 0, 0]) {
+    await gloves.load();
+    const mk = (side, x) => {
+      const grip = new THREE.Object3D(), ray = new THREE.Object3D();
+      camera.updateMatrixWorld(true); // (in front of the camera, a bit low, the controllers pointing ahead and down)
+      grip.position.set(x * 1.4, -0.1, -0.45).applyMatrix4(camera.matrixWorld);
+      ray.position.copy(grip.position);
+      ray.quaternion.copy(camera.getWorldQuaternion(new THREE.Quaternion())).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0)));
+      scene.add(grip, ray);
+      return { grip, ray };
+    };
+    window.__gloveMr ??= { controllers: { right: mk('right', 0.14), left: mk('left', -0.14) }, usingHands: false, session: { inputSources: [] } };
+    const b = (v, touched = false) => ({ value: v, pressed: v > 0.5, touched });
+    window.__gloveMr.session.inputSources = ['right', 'left'].map((handedness) => ({ handedness, gamepad: { buttons: [b(curl[0]), b(curl[1]), b(0), b(0), b(0, curl[2] > 0.5), b(0)] } }));
+    gloves.show(true);
+    for (let i = 0; i < 20; i++) gloves.update(window.__gloveMr, 0.05);
+    return gloves.info();
+  },
   /** Placing the cabin on a PC with a pretend controller (see Woodshop's offline-floor test). */
   floorTest() {
     const f = { ray: null, trig: false, stick: [0, 0], yaw: 0, hit: null, low: null };

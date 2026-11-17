@@ -110,3 +110,9 @@ tape and pull the trigger (this also sets the floor height), then touch or point
 and no host. The venue file is `src/venues/happitat.json`. The cabin lies along the court: its middle is 0.3 m toward
 -z, clear of the electrical cabinet and the admin desk. It stays fixed for the whole crew: you walk to your door, and
 the crew room shows at door L1's spot. Test: `offline-venue.cdp.mjs`.
+
+**Hands, and boarding on the court (later the same day).** In MR each controller shows Order Up!'s glove
+(`src/controller-hands.js`, `assets/hands/glove.fbx`), with its fingers curling from the trigger, the grip and the
+thumb (test: `offline-gloves.cdp.mjs`). Lined up on tape, you board a step into the jet bridge (`BRIDGE_MOUTH`)
+rather than at its end. The LowPoly plan of Happitat showed the end 4 m off the court: from the table it was 8.4 m
+to walk, more than the court is wide. Now it is 3.7 m. LowPoly scene: zc3gddtlas99 in project Cabin Crew.
