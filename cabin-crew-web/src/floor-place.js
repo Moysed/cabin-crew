@@ -16,12 +16,17 @@
 //    - A layout: after the floor, no ghost. Shoot the same red, then the same blue spot: the game lands where the host's
 //      is. ("Place it myself" makes you the host instead.)
 //    - A new layout later (someone placed it again): your marks are still where you shot them, so the game moves to it.
+// At a venue (Mond 2026-11-17: "ทำไมไม่ล็อกให้ใช้ Happitat place ไปเลย"): its tape marks are known (src/venues/), so
+//    there is no floor step, no ghost and no host. Touch the RED tape with the right controller and pull the trigger
+//    (that is the floor's height too), then touch the BLUE tape or point the laser at it and pull the trigger: the game
+//    lands where the venue's plan puts it, the same for everyone.
 // On a Quest that can keep anchors (SavedRoom, sdk/xr/saved-room.js) a ghost placed alone is saved on the headset (two
 // anchors at floor height): next time the ghost waits where you left it (the floor is still set each time; a saved place
 // more than FAR_SAVED m away is dropped). (Same file in Woodshop and Cabin Crew: copied, not shared; a fix in one goes to
 // the other by hand.)
 //   const fp = createFloorPlace({ scene, camera, ghost, spot, words, saved, onMove });
-//   fp.start(input, saved, { layout, share })   layout: the room's (or null); share(layout): send one to the room (null: offline)
+//   fp.start(input, saved, { layout, share, venue })   layout: the room's (or null); share(layout): send one to the room
+//                     (null: offline); venue: { name, layout } its marks in the game frame (then neither of the others)
 //                     input: an MrSession ({ ray, stick, btn, headYaw, pulse, controllers }), or for tests the same with
 //                     lowPoint() -> [x, y, z] | null (the controller's lowest point)
 //   fp.setLayout(layout)   the room's layout changed (after start too: onMove({ p, th, y, shared }) when the game moves)
@@ -97,7 +102,7 @@ function floorGuide() {
 export function createFloorPlace({ scene, camera, ghost, spot, words, saved = null, key = 'game.floorPlace', onMove = null }) {
   let input = null, p = [0, 0], th = 0, placed = null, running = false, resolve = null, pointing = false;
   // the marks: role 'host' (placed the ghost, sends the layout) or 'join' (lands on the room's); red / blue: headset [x, z]
-  let roomLayout = null, share = null, role = null, red = null, blue = null, tooClose = false, usedLayout = null, tape = null;
+  let roomLayout = null, share = null, venue = null, role = null, red = null, blue = null, tooClose = false, usedLayout = null, tape = null;
   let fromSaved = false, step = 'place', y = 0, lastY = null, floorFrom = null, hold = null, doneLeft = 0, aimOk = false, holding = false;
   // the ghost: the game's floor plan, drawn in the game frame, held in a group that maps it onto the headset floor
   const root = new THREE.Group();
@@ -140,11 +145,15 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     } else if (step === 'red' || step === 'blue') {
       lines.push({ text: words.marksTitle, size: 40, color: AMBER });
       lines.push({ text: step === 'red' ? words.markRed : words.markBlue, size: 28, color: step === 'red' ? '#ff7a70' : '#7fb0ff' });
-      lines.push({ text: role === 'host' ? words.marksHost : words.marksJoin, size: 22 });
+      if (role === 'venue') {
+        lines[0] = { text: `${words.venueTitle} ${venue.name ?? ''}`.trim(), size: 40, color: AMBER };
+        lines[1] = { text: step === 'red' ? words.venueRed : words.venueBlue, size: 28, color: step === 'red' ? '#ff7a70' : '#7fb0ff' };
+      } else lines.push({ text: role === 'host' ? words.marksHost : words.marksJoin, size: 22 });
       if (tooClose) lines.push({ text: words.marksClose, size: 22, color: '#ff9a8a' });
       if (step === 'blue') lines.push({ text: words.marksRedo, button: 'fp:redo', size: 24, color: AMBER });
-      lines.push(role === 'host' ? { text: words.marksSolo, button: 'fp:solo', size: 24, color: AMBER } : { text: words.marksBeHost, button: 'fp:host', size: 24, color: AMBER });
-      lines.push({ text: words.levelAgain, button: 'fp:level', size: 22, color: '#c9c0b4' });
+      if (role === 'host') lines.push({ text: words.marksSolo, button: 'fp:solo', size: 24, color: AMBER });
+      if (role === 'join') lines.push({ text: words.marksBeHost, button: 'fp:host', size: 24, color: AMBER });
+      if (role !== 'venue') lines.push({ text: words.levelAgain, button: 'fp:level', size: 22, color: '#c9c0b4' });
     } else {
       lines.push({ text: words.title, size: 40, color: AMBER }, { text: placed ? words.turn : words.aim, size: 28 });
       if (fromSaved) lines.push({ text: words.saved, size: 24, color: '#9fd49a' });
@@ -209,14 +218,26 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       roomLayout = { ...l };
       share?.(l);
     } else {
-      usedLayout = roomLayout;
-      ({ p, th } = marksPlace(spot(), roomLayout, red, blue));
+      usedLayout = role === 'venue' ? venue.layout : roomLayout;
+      ({ p, th } = marksPlace(spot(), usedLayout, red, blue));
     }
     finish(role);
   }
   function updateMarks(trig, ray) {
     cursor.visible = false;
     pointing = false;
+    if (role === 'venue') {
+      const lp = lowPoint(), touch = !!lp && feet().y - lp.y >= LEVEL.HEAD && (step === 'red' || Math.abs(lp.y - y) < 0.15);
+      if (touch) {
+        cursor.position.set(lp.x, lp.y + 0.01, lp.z);
+        cursor.material.color.set(step === 'red' ? '#ff3b30' : '#2f7bff');
+        cursor.visible = true;
+        if (!trig) return;
+        if (step === 'red') { y = lp.y; lastY = y; floorFrom = 'venue'; }
+        return shoot([lp.x, lp.z]);
+      }
+      if (step === 'red') return; // (the red is touched: it gives the floor's height)
+    }
     if (!ray || ray.dir.y > -0.05) return;
     const k = (y - ray.origin.y) / ray.dir.y;
     if (!(k > 0 && k < 30)) return;
@@ -226,6 +247,9 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     cursor.material.color.set(step === 'red' ? '#ff3b30' : '#2f7bff');
     cursor.visible = true;
     if (!trig) return;
+    shoot(at);
+  }
+  function shoot(at) {
     if (step === 'red') {
       red = at; redDisc.position.set(at[0], y + 0.005, at[1]); redDisc.visible = true;
       step = 'blue'; tooClose = false;
@@ -271,11 +295,12 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
     get running() { return running; },
     get place() { return { p: [...p], th, y }; },
     /** Start placing; resolves { p, th, y } on "Start here". */
-    start(inp, sv = saved, { layout: l = roomLayout, share: sh = null } = {}) {
+    start(inp, sv = saved, { layout: l = roomLayout, share: sh = null, venue: vn = null } = {}) {
       input = inp;
-      saved = sv;
+      saved = vn ? null : sv;
       roomLayout = l;
-      share = sh;
+      share = vn ? null : sh;
+      venue = vn;
       role = null;
       running = true;
       placed = null;
@@ -288,6 +313,7 @@ export function createFloorPlace({ scene, camera, ghost, spot, words, saved = nu
       th = input.headYaw();
       y = 0;
       if (kept && saved?.stored()) saved.start();
+      if (venue) { startMarks('venue'); guide.root.visible = false; return new Promise((r) => { resolve = r; }); }
       startLevel();
       layout();
       return new Promise((r) => { resolve = r; });

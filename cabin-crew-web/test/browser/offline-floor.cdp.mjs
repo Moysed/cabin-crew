@@ -1,7 +1,7 @@
 // Placing the cabin on the real floor by hand (floor-place.js), on a PC with a pretend right controller: point at the
 // floor and pull the trigger (the ghost goes there), turn it with the stick, "Start here". The rig it gives then puts
 // the L1 door station's spot exactly on that floor point, facing the way the ghost's arrow pointed.
-//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-floor.cdp.mjs
+//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&venue=home&lang=en" test/browser/offline-floor.cdp.mjs
 import { STATION } from '../../src/cabin/layout.js';
 
 const check = (ok, what) => { if (!ok) throw new Error(`FAILED: ${what}`); };

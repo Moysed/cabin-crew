@@ -21,6 +21,9 @@ import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
 import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
 import { createFloorPlace } from './floor-place.js';
+import { venueMarks } from './venue.js';
+// Happitat unless ?venue=home (Mond 2026-11-17: "ล็อกให้ใช้ Happitat place ไปเลย"): in MR the cabin is fitted to its tape.
+const VENUE = (() => { const k = new URLSearchParams(location.search).get('venue') ?? 'happitat'; return k === 'home' ? null : venueMarks(k); })();
 import { cabinGhost } from './cabin/ghost.js';
 import { SavedRoom } from './sdk/xr/saved-room.js';
 import { createTv } from './tv.js';
@@ -333,7 +336,7 @@ async function startMrFromClick() {
   hands.reset();
   mrRig = createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton: panelButton });
   place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
-  startFloorPlace(mr, new SavedRoom(mr, 'cabin-crew.savedFloor'));
+  startFloorPlace(mr, VENUE ? null : new SavedRoom(mr, 'cabin-crew.savedFloor'));
   cabin.seeThrough(true);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
@@ -359,7 +362,7 @@ function panelButton(id) {
   if (what === 'again') client.send({ t: 'again' });
   if (what === 'call') interact.call(Number(arg));
   if (what === 'closecalls') interact.closeCalls();
-  if (what === 'floor' && mrRig) startFloorPlace(mrRig.mr, new SavedRoom(mrRig.mr, 'cabin-crew.savedFloor'));
+  if (what === 'floor' && mrRig) startFloorPlace(mrRig.mr, VENUE ? null : new SavedRoom(mrRig.mr, 'cabin-crew.savedFloor'));
 }
 
 // status bar: where I am, language, the MR button
@@ -478,7 +481,7 @@ const fp = createFloorPlace({
   ghost: cabinGhost({ front: t('fpFront'), aisle: t('fpAisle'), rear: t('fpRear') }),
   spot: () => STATION.L1.stand,
   onMove: (at) => { if (mrRig && !fp.running) { mrRig.floor = { p: at.p, th: at.th, y: at.y ?? 0, shared: at.shared }; place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' }); } }, // (a new layout from the room)
-  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved'), levelTitle: t('fpLevelTitle'), levelAim: t('fpLevelAim'), levelHold: t('fpLevelHold'), levelKeep: t('fpLevelKeep'), levelQuest: t('fpLevelQuest'), levelAgain: t('fpLevelAgain'), marksTitle: t('fpMarksTitle'), markRed: t('fpMarkRed'), markBlue: t('fpMarkBlue'), marksHost: t('fpMarksHost'), marksJoin: t('fpMarksJoin'), marksClose: t('fpMarksClose'), marksRedo: t('fpMarksRedo'), marksSolo: t('fpMarksSolo'), marksBeHost: t('fpMarksBeHost') },
+  words: { title: t('fpTitle'), aim: t('fpAim'), turn: t('fpTurn'), ok: t('fpOk'), here: t('fpHere'), saved: t('fpSaved'), levelTitle: t('fpLevelTitle'), levelAim: t('fpLevelAim'), levelHold: t('fpLevelHold'), levelKeep: t('fpLevelKeep'), levelQuest: t('fpLevelQuest'), levelAgain: t('fpLevelAgain'), marksTitle: t('fpMarksTitle'), markRed: t('fpMarkRed'), markBlue: t('fpMarkBlue'), marksHost: t('fpMarksHost'), marksJoin: t('fpMarksJoin'), marksClose: t('fpMarksClose'), marksRedo: t('fpMarksRedo'), marksSolo: t('fpMarksSolo'), marksBeHost: t('fpMarksBeHost'), venueTitle: t('fpVenueTitle'), venueRed: t('fpVenueRed'), venueBlue: t('fpVenueBlue') },
 });
 client.on('layout', (l) => fp.setLayout(l)); // the room's tape marks (worker/layout.js)
 let fpHidden = null, fpSavedRoom = null;
@@ -491,7 +494,7 @@ function startFloorPlace(input, saved = null) {
   for (const [o] of fpHidden) o.visible = false;
   if (mrRig) mrRig.floor = null;
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.updateMatrixWorld(true); // (the headset's own floor while placing)
-  fp.start(input, saved, { layout: client.layout ?? null, share: client.net ? (l) => client.net.send({ t: 'layout', layout: l }) : null }).then((at) => endFloorPlace(at));
+  fp.start(input, saved, { layout: client.layout ?? null, share: client.net ? (l) => client.net.send({ t: 'layout', layout: l }) : null, venue: VENUE ? { name: VENUE.title, layout: { id: `venue-${VENUE.venue}`, red: [VENUE.red[0], 0, VENUE.red[1]], blue: [VENUE.blue[0], 0, VENUE.blue[1]] } } : null }).then((at) => endFloorPlace(at));
 }
 function endFloorPlace(at) {
   if (fp.running) fp.stop();

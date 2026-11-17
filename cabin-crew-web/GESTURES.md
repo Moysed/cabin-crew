@@ -104,3 +104,9 @@ When everyone is lined up on the marks, the cabin stays put for the whole crew:
 Alone, without marks, each station's spot still lands where you placed the ghost.
 
 Test: `online-marks.cdp.mjs`.
+
+**Locked to Happitat (later the same day).** Without `?venue=home`, MR fits the cabin to Happitat's tape. Touch the red
+tape and pull the trigger (this also sets the floor height), then touch or point at the blue tape. There is no ghost
+and no host. The venue file is `src/venues/happitat.json`. The cabin lies along the court: its middle is 0.3 m toward
+-z, clear of the electrical cabinet and the admin desk. It stays fixed for the whole crew: you walk to your door, and
+the crew room shows at door L1's spot. Test: `offline-venue.cdp.mjs`.

@@ -3,7 +3,7 @@
 // and the blue mark. A second player on a raw socket must get the layout from the room. Then the page places again:
 // with the room's layout it is a joiner (no ghost), shoots the same two spots, and must land exactly where the host did.
 // A new layout from the room (the raw socket sends one) moves the game by itself.
-//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?room=marks-<n>&lang=en" test/browser/online-marks.cdp.mjs
+//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?room=marks-<n>&venue=home&lang=en" test/browser/online-marks.cdp.mjs
 // (Woodshop has the same test: its own copy.)
 const check = (ok, what) => { if (!ok) throw new Error(`FAILED: ${what}`); };
 const near = (a, b, e = 0.01) => Math.abs(a - b) < e;

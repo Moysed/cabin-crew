@@ -1,0 +1,84 @@
+{
+  "id": "happitat",
+  "name": "Happitat Game Zone",
+  "title": "Happitat",
+  "lowpoly": {
+    "project": "q96gpxtfa0r2",
+    "scene": "q4ziaupv9x2b",
+    "template": "v436pb92zru7"
+  },
+  "play": {
+    "x0": -3.5,
+    "x1": 3.5,
+    "z0": -8.5,
+    "z1": 8.5,
+    "entrance": "+z"
+  },
+  "_cabin": "The cabin frame in the venue: the aisle along the court (z), the cockpit end toward -z, its middle 0.3 m toward -z. Cabin x -1.95..1.95 and z -5.0..5.6 land on x -1.95..1.95 and z -5.3..5.3: clear of the electrical cabinet (x under -2) and the admin desk (x over 2.5, z over 7.9).",
+  "cabin": {
+    "position": [
+      0,
+      0,
+      -0.3
+    ],
+    "yaw": 0
+  },
+  "sets": [
+    {
+      "name": "Desk",
+      "default": true,
+      "red": [
+        0.2,
+        0,
+        8.1
+      ],
+      "blue": [
+        -2,
+        0,
+        8.2
+      ]
+    },
+    {
+      "name": "Long",
+      "red": [
+        0,
+        0,
+        8
+      ],
+      "blue": [
+        0,
+        0,
+        -8
+      ]
+    },
+    {
+      "name": "Centre",
+      "red": [
+        0,
+        0,
+        0
+      ],
+      "blue": [
+        0,
+        0,
+        -3
+      ]
+    }
+  ],
+  "keepOut": [
+    {
+      "name": "Electrical cabinet",
+      "x0": -3.95,
+      "x1": -2.0,
+      "z0": 3.0,
+      "z1": 9.0
+    },
+    {
+      "name": "Admin desk",
+      "x0": 2.525,
+      "x1": 3.875,
+      "z0": 7.925,
+      "z1": 9.875
+    }
+  ]
+}
