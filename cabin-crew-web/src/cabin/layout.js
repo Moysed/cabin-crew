@@ -44,7 +44,6 @@ export const SOCKET = {
   lavatory: { handle: [0.3, 1, 0.413] },
   locker: { blanket: [-0.08, 0.025, 0], sickbag: [0.165, 0.025, 0] },
   cart: { water: [0, 0.925, 0.2], juice: [0, 0.925, 0], coffee: [0, 0.925, -0.2], brake: [-0.07, 0.07, 0.385], cups: [-0.09, 1.035, 0.02] },
-  demoStand: { pegs: [[-0.16, 1.45], [0.16, 1.45], [-0.16, 1.15], [0.16, 1.15], [-0.16, 0.85], [0.16, 0.85]], z: 0.085 },
 };
 /** Model heights (manifest sizes), for the middle of a thing that stands on its base. */
 export const KIT_H = { extinguisher: 0.43, oxygen: 0.41, first_aid: 0.23, megaphone: 0.22, smoke_hood: 0.29, fire_bag: 0.34, aed: 0.27, torch: 0.2, life_vests: 0.25 };
@@ -140,14 +139,19 @@ export const BLOCKS = [GALLEY, LAV, LAV2, AFT_GALLEY];
 // Overhead bins over each seat block, |x| from inner to the wall: the bin-module on its wall-module socket
 export const BINS = { y0: 1.65, y1: 2.05, inner: 1.21 };
 
-// The demo stand at the head of the aisle: six props in the order they are shown, two per shelf.
+// The safety-demo props, in the order they are shown. No stand in the aisle (a real crew has none: Mond 2026-11-24):
+// they lie flat on top of the drinks cart, which waits at the front galley by door L1 and the first rows, and the
+// crew take them from there. DEMO_ON_CART: [x, z] on the cart's top (its frame: the long side along z), beside the
+// drinks (x 0) and clear of the cups (x -0.09, z -0.06 .. 0.12) and the meal carrier's spot (z 0.33).
 export const DEMO_ORDER = ['belt', 'exits', 'mask', 'vest', 'card', 'devices'];
-export const DEMO_STAND = { x: 0, z: -3.55 };
-/** The middle of a demo prop, hanging just under its peg on the demo-stand (two per shelf, left then right). */
+// Each at least 0.18 m from the next, more than a hand's 0.16 m reach (hands.js), so a hand on one never takes its
+// neighbour (the exits card, pointed at and never taken, most of all).
+export const DEMO_ON_CART = { belt: [0.1, -0.3], mask: [0.1, -0.12], vest: [0.1, 0.06], card: [0.1, 0.24], exits: [-0.09, -0.28], devices: [-0.1, 0.3] };
+export const DEMO_TOP = 1.045; // just above the cart's top (the cups stand at 1.035)
+/** Where a demo prop lies while the cart is at home (world, the cabin frame); the model look keeps them on the cart itself. */
 export const demoAt = (id) => {
-  const i = DEMO_ORDER.indexOf(id);
-  const [px, py] = SOCKET.demoStand.pegs[i];
-  return { x: DEMO_STAND.x + px, y: py - 0.1, z: DEMO_STAND.z + SOCKET.demoStand.z + 0.03 };
+  const [x, z] = DEMO_ON_CART[id];
+  return { x: CART_HOME.x + x, y: DEMO_TOP, z: CART_HOME.z + z };
 };
 
 /** Where a cabin fault (from world.secure.faults) shows, by its kind. */
@@ -239,6 +243,8 @@ export const HANDOVER = { x: -1.72, y: 1.0, z: STATION.L1.door.z, staff: { x: -2
 const L1Z = -4.2; // = STATION.L1.door.z
 /** The jet bridge: from the fuselage outside door L1 to the crew room. Inner faces. */
 export const BRIDGE = { x0: -7.7, x1: -2.01, z0: L1Z - 0.8, z1: L1Z + 0.8, height: 2.3 };
+/** How much of the jet bridge the cabin scene draws outside door L1 (crew-room.js stub): boarding passengers walk up it. */
+export const BRIDGE_STUB = 5.6; // (all of it, to the gate's door: the crew room is the other scene's end of it)
 /** The crew room at the gate. Inner faces; its doorway into the jet bridge is on its +X wall. */
 export const CREW_ROOM = {
   x0: -12.9, x1: -7.7, z0: -6.8, z1: -1.6, height: 2.6,
@@ -343,6 +349,11 @@ export function objectFor(action, target, station = null) {
     case 'silent_review': return `${target}:card`;
     case 'fix_fault': return `fault:${target}`;
     case 'secure_galley': return 'galley';
+    // the service from scratch (build-models.js): the front coffee maker fills the jug the cart pot is poured from
+    case 'brew_coffee': return 'brew:F';
+    case 'fill_pot': return 'gal:jug';
+    case 'load_cart': return 'gal:pack';
+    case 'heat_meals': case 'load_meals': return 'gal:meals';
     case 'check_lav': return 'lav';
     case 'extinguish': case 'pour_water': case 'bag_device': case 'pickup_device': case 'use_ice': case 'monitor_device':
       return 'fire';
@@ -359,12 +370,22 @@ export function objectFor(action, target, station = null) {
     case 'brake_cart': return 'cart:brake';
     case 'fasten_belt': return `belt:${target}`;
     case 'start_briefing': case 'go_to_aircraft': return 'brief:screen';
-    case 'answer_safety': return target ? `brief:card:${target}` : null;
+    case 'answer_safety': case 'sign_in': return target ? `brief:card:${target}` : null;
+    case 'search_zone': return target ? `search:${target}` : null;
     default:
       if (action?.startsWith('demo_')) return `demo:${action.slice(5)}`;
       return null;
   }
 }
+
+// The security search before boarding (core flight.js SEARCH_ZONES): one spot per zone, where its crew member
+// searches. The forward and aft galley stowage, and the overhead bins over rows 1-4 (left) and 5-8 (right).
+export const SEARCH_SPOTS = {
+  'zone:fwd': { x: 0, y: 1.75, z: CABIN.front + 0.32, w: 0.9, h: 0.4, d: 0.3 },
+  'zone:rows1': { x: -1.45, y: 1.85, z: rowZ(2.5), w: 0.6, h: 0.3, d: 2.6 },
+  'zone:rows5': { x: 1.45, y: 1.85, z: rowZ(6.5), w: 0.6, h: 0.3, d: 2.6 },
+  'zone:aft': { x: 0, y: 1.75, z: CABIN.rear - 0.32, w: 0.9, h: 0.4, d: 0.3 },
+};
 
 /** Reach rules from PROTOCOL.md section 6. */
 export const REACH = { hand: 0.25, look: 2.5 };

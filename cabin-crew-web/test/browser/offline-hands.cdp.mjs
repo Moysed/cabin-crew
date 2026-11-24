@@ -16,15 +16,18 @@ export default async function (page) {
   await ev('document.querySelector("[data-do=start]").click()');
   await page.waitFor('game.state.phase === "flight" && game.state.flight.phase.id === "briefing"', 5000);
   await page.wait(300);
+  await ev('game.clickOn("brief:card:L1")'); // (sign in for duty first)
+  await page.waitFor('game.state.flight.world.briefing.signed.L1', 3000);
   await ev('game.clickOn("brief:screen")');
   await page.waitFor('game.state.flight.world.briefing.started', 3000);
+  await page.waitFor('game.room().where === "room" && !game.room().fading', 20000); // (settled at my spot before reaching)
 
   // ---------------------------------------------------------------- the question card: pick it up, read it
   const cardAt = await json('game.itemNow("brief:card:L1")');
   await hand({ pos: cardAt, grip: false });
   await page.wait(100);
   let h = await hand({ pos: cardAt, grip: true });
-  await page.wait(150);
+  await page.waitFor('game.hands().right === "brief:card:L1"', 2000).catch(() => {}); // (a frame or two, on a busy GPU)
   h = await json('game.hands()');
   check(h.right === 'brief:card:L1', `the hand closes on my card: ${JSON.stringify(h)}`);
   check(!h.calls, 'nothing opens until I read it');
@@ -36,6 +39,11 @@ export default async function (page) {
   await page.shot('hands-1-card');
   const right = await ev('game.client.session.flight.world.quiz.L1.right');
   await ev(`game.call(${right})`);
+  await page.waitFor('game.state.flight.world.briefing.questions.L1.kind === "aid"', 3000); // (then the first-aid question, on the same card)
+  await page.wait(200);
+  check((await json('game.hands()')).calls?.quiz === 'L1', 'still held up: the first-aid question is open');
+  const aidRight = await ev('game.client.session.flight.world.aid.L1.right');
+  await ev(`game.call(${aidRight})`);
   await page.waitFor('game.state.flight.world.briefing.answered.L1', 3000);
   // let go over the table: it drops onto it and stays there
   const over = [cardAt[0] + 0.35, cardAt[1] + 0.25, cardAt[2]];

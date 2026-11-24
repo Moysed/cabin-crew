@@ -398,6 +398,79 @@ const KID = {
 };
 const OWN = { elder: ELDER, kid: KID };
 
+// The exit row, out loud (Mond 2026-11-24: "unexpected answers, people asking back"). What a passenger says when asked
+// if they will open the exit (by what they are: fit, unwilling, injured, the child, the parent), what they say when
+// moved, and the parent cutting in when you ask their child.
+const EXIT = {
+  answer: {
+    fit: [
+      S('Yes, no problem.', 'ได้{k} ไม่มีปัญหา'),
+      S('Sure. Pull the handle, then push the door out?', 'ได้{k} ดึงที่จับแล้วดันประตูออกไปใช่ไหม{q}'),
+      S('Yes... is it heavy, though?', 'ได้{k} ว่าแต่ประตูมันหนักไหม{q}'),
+      S('Of course. Do I get a free drink for this?', 'ได้อยู่แล้ว{k} แบบนี้ได้น้ำฟรีไหม{q}'),
+      S('Yes. I always read the safety card, you know.', 'ได้{k} การ์ดความปลอดภัยอ่านทุกรอบเลยนะ{q}'),
+      S('Yes. Wait, do I have to do anything now?', 'ได้{k} เดี๋ยวนะ ตอนนี้ต้องทำอะไรไหม{q}'),
+    ],
+    unwilling: [
+      S("Honestly? I'd rather not. I just wanted the legroom.", 'พูดตรงๆ ไม่อยากรับหน้าที่นี้{k} แค่อยากได้ที่วางขากว้างๆ'),
+      S('Me? No, no. Ask someone else.', 'ให้ทำเหรอ{q} ไม่ดีกว่า ให้คนอื่นเถอะ'),
+      S("If something happens I'll freeze. I know myself.", 'ถ้ามีอะไรเกิดขึ้นคงทำอะไรไม่ถูก รู้ตัวดี{k}'),
+    ],
+    injured: [
+      S("I'd like to, but my shoulder's still healing. I can't lift much.", 'อยากช่วยนะ{k} แต่ไหล่ยังไม่หายดี ยกของหนักไม่ได้'),
+      S('I just had knee surgery. I can barely stand up quickly.', 'เพิ่งผ่าตัดเข่ามา{k} ลุกเร็วๆ ยังไม่ได้เลย'),
+    ],
+    child: [
+      S("I can do it! I'm really strong!", 'หนูทำได้ค่ะ หนูแรงเยอะมาก'),
+      S('Is the door going to open in the sky?', 'ประตูจะเปิดตอนบินอยู่เหรอคะ'),
+    ],
+    parent: [
+      S("She's with me. If anything happens I'm grabbing her, not the door.", 'มากับลูก{k} ถ้ามีอะไรเกิดขึ้นคงคว้าลูกก่อน ไม่ใช่ประตู'),
+      S("We're together. Can we both sit somewhere else?", 'เรามาด้วยกัน{k} ย้ายไปนั่งที่อื่นด้วยกันได้ไหม{q}'),
+    ],
+  },
+  // the parent, cutting in while you ask their child
+  cutIn: [
+    S("Sorry, she's seven. She's with me.", 'ขอโทษ{k} ลูกเพิ่งเจ็ดขวบ นั่งมาด้วยกัน'),
+    S("She's my daughter. We didn't know these were exit seats.", 'ลูกเอง{k} ตอนจองไม่รู้ว่าเป็นแถวทางออก'),
+  ],
+  moved: {
+    child: [S('Can I have the window seat?', 'หนูขอนั่งริมหน้าต่างได้ไหมคะ'), S('Bye bye, door!', 'บ๊ายบายประตูค่ะ')],
+    parent: [S("Thank you. That's much better for us.", 'ขอบคุณมาก{k} แบบนี้ดีกว่าเยอะ'), S('Come on, sweetie. New seats.', 'มาลูก ไปนั่งที่ใหม่กัน')],
+    unwilling: [S('Oh, thank goodness. Thanks.', 'โล่งไปที ขอบคุณ{k}'), S('Fine by me. Less pressure.', 'ก็ดี{k} ไม่ต้องกดดัน')],
+    injured: [S("That's kind of you. Thank you.", 'ใจดีจัง ขอบคุณมาก{k}')],
+    fit: [S('Wait, I said yes. Why are you moving me?', 'เดี๋ยวนะ{k} ก็ตอบว่าได้แล้วนี่ ย้ายทำไม{q}'), S('Hm? But I wanted this seat...', 'อ้าว ก็อยากนั่งตรงนี้นะ{q}')],
+  },
+  // the parent, when you try to move one of them before you have asked them both
+  together: [
+    S("No. We stay together. She's not sitting anywhere without me.", 'ไม่ได้{k} เราต้องนั่งด้วยกัน จะให้ลูกไปนั่งคนเดียวไม่ได้'),
+    S("Hold on, you're splitting us up? We're a family.", 'เดี๋ยว จะแยกเราเหรอ{q} เรามาด้วยกันนะ{q}'),
+  ],
+};
+
+// Someone next to the one you are talking to cuts in with their own question (nothing to do about it: people).
+const CUT_IN = {
+  boarding: [
+    S('Sorry, is there room up there for my bag?', 'ขอโทษ{k} ข้างบนยังมีที่วางกระเป๋าไหม{q}'),
+    S('Excuse me, which way is the toilet?', 'ขอโทษ{k} ห้องน้ำไปทางไหน{q}'),
+    S('Are we leaving on time?', 'เครื่องจะออกตรงเวลาไหม{q}'),
+  ],
+  cruise: [
+    S('Sorry, could I get some water too?', 'ขอโทษ{k} ขอน้ำด้วยได้ไหม{q}'),
+    S('Is there Wi-Fi on this flight?', 'บนเครื่องมีไวไฟไหม{q}'),
+    S('Excuse me, what time do we land?', 'ขอโทษ{k} จะถึงกี่โมง{q}'),
+  ],
+  bumpy: [
+    S("Is this normal? It's getting worse.", 'แบบนี้ปกติไหม{q} สั่นแรงขึ้นเรื่อยๆ'),
+    S('Should I put my belt on too?', 'ต้องคาดเข็มขัดด้วยไหม{q}'),
+  ],
+  landing: [
+    S('Can I still use the toilet?', 'ยังเข้าห้องน้ำได้ไหม{q}'),
+    S('Will my connection be in the same terminal?', 'ไฟลต์ต่ออยู่อาคารเดียวกันไหม{q}'),
+  ],
+  kid: [S('Can I talk too?', 'หนูขอคุยด้วยได้ไหมคะ'), S('Are you the pilot?', 'พี่เป็นนักบินเหรอคะ')],
+};
+
 const WHY = {
   title: S('Checking in on passengers', 'ดูแลผู้โดยสาร'),
   missed: (c) => ({
@@ -425,6 +498,16 @@ function pool(voice, cat, key) {
   return null;
 }
 
+/** The file a spoken line is in (assets/voice/<key>.mp3): who says it, the language, the words. cyrb53, no crypto (the game computes it too). */
+export function voiceKey(voice, lang, text) {
+  const str = `${voice}|${lang}|${text}`;
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+
 /** Every line anyone can say, in every voice that can say it (for tests): [{ voice, cat, en, th }]. */
 export function everyLine() {
   const out = [];
@@ -435,6 +518,14 @@ export function everyLine() {
   };
   for (const [cat, node] of Object.entries(LINES)) for (const voice of ['m', 'f', 'elder']) walk(node, voice, cat);
   for (const [voice, own] of Object.entries(OWN)) for (const [cat, node] of Object.entries(own)) walk(node, voice, cat);
+  // the exit row and the cut-ins: the child's lines in the child's voice, the rest in any grown-up's
+  const KIDS = new Set(['exit.answer.child', 'exit.moved.child', 'cutIn.kid']);
+  const each = (node, path) => {
+    if (Array.isArray(node)) { for (const voice of KIDS.has(path) ? ['kid'] : ['m', 'f', 'elder']) walk(node, voice, path); return; }
+    for (const [k, x] of Object.entries(node)) each(x, `${path}.${k}`);
+  };
+  each(EXIT, 'exit');
+  each(CUT_IN, 'cutIn');
   return out;
 }
 
@@ -567,6 +658,24 @@ export function createTalk(seed, passengers, busy = [], phases = []) {
         default:
           return null;
       }
+    },
+    /** The exit row out loud: what is said when asked (what: fit | unwilling | injured | child | parent), moved, or cut in. */
+    exit(seat, kind, what, kid = false) {
+      const p = people.get(seat);
+      const voice = kid ? 'kid' : p?.voice ?? 'm', v = p?.v ?? 0;
+      const list = kind === 'answer' || kind === 'moved' ? EXIT[kind][what] : EXIT[kind];
+      const n = p ? (p.ex = (p.ex ?? -1) + 1) : 0; // (asked twice, they say it another way)
+      return list ? inVoice(list[(v + n) % list.length], voice) : null;
+    },
+    /** Every few times a crew member talks to someone, the person beside them cuts in (null: not this time). */
+    cutIn(seat, { phase, turbulence = false, kid = false } = {}) {
+      const p = people.get(seat);
+      if (!p) return null;
+      p.cuts = (p.cuts ?? 0) + 1;
+      if ((hash(seat) + p.cuts) % 4 !== 0) return null; // (one time in four, and not the same times for everyone)
+      const list = kid ? CUT_IN.kid : turbulence ? CUT_IN.bumpy : phase === 'landing' ? CUT_IN.landing
+        : phase === 'boarding' || phase === 'doors' ? CUT_IN.boarding : CUT_IN.cruise;
+      return inVoice(list[(p.v + p.cuts) % list.length], kid ? 'kid' : p.voice);
     },
     /** The problems a crew member has found (for the screens): [{ seat, kind, label, item, solved }]. */
     known: () => [...people].filter(([, p]) => p.found).map(([seat, p]) => ({ seat, kind: p.concern, label: CONCERNS[p.concern].label, item: CONCERNS[p.concern].item, solved: p.solved })),

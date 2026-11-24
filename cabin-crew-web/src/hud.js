@@ -1,8 +1,9 @@
 // The PC screen's HUD: a DOM overlay. Lobby (stations, ready, start), flight (phase, time left, my checklist,
 // toasts, the alarm), the handset call panel, and the debrief. MR uses hud-mr.js (3D boards) with the same words.
 import { t, L, lang } from './i18n.js';
-import { mySeat, myHints, flightNow } from './my-hints.js';
+import { mySeat, myHints, flightNow, didIt, hintKey as keyOf } from './my-hints.js';
 import { svgIcon, svgMark, iconFor, ICON } from './brand.js';
+import { motion } from './motion.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,7 +22,7 @@ const flapHtml = (s) => letters(s).map((c, i) => `<span${c === ' ' ? ' class="sp
 /** Set innerHTML only when it changes (keeps focus, hover and animations). */
 const put = (el, html) => { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } };
 
-export function createHud({ client, onCall, onCloseCalls }) {
+export function createHud({ client, onCall, onCloseCalls, onSendCalls }) {
   const els = {
     lobby: $('#lobby'), flight: $('#flight'), debrief: $('#debrief'), calls: $('#calls'), toasts: $('#toasts'),
     alarm: $('#alarm'), card: $('#card'), aim: $('#aim'), status: $('#status'), help: $('#help'), cross: $('#crosshair'),
@@ -43,6 +44,7 @@ export function createHud({ client, onCall, onCloseCalls }) {
     if (what === 'again') client.send({ t: 'again' });
     if (what === 'call') onCall(Number(arg));
     if (what === 'closecalls') onCloseCalls();
+    if (what === 'sendcalls') onSendCalls();
   });
 
   function lobby(s) {
@@ -77,10 +79,10 @@ export function createHud({ client, onCall, onCloseCalls }) {
       <div class="me"></div>
       <div class="body"><div class="extra"></div>
         <h2><span>${t('todo')}</span><span>${t('when')}</span></h2>
-        <ul class="todo"></ul><p class="none dim" hidden>${t('nothing')}</p><p class="others dim small" hidden></p>
+        <ul class="todo"></ul><p class="more dim small" hidden></p><p class="none dim" hidden>${t('nothing')}</p><p class="others dim small" hidden></p>
         <div class="msgs" aria-live="polite"></div></div>`;
     const q = (sel) => els.flight.querySelector(sel);
-    fl = { fno: q('.fno'), title: q('.phase b'), time: q('.time'), me: q('.me'), extra: q('.extra'), todo: q('.todo'), none: q('.none'), others: q('.others'), msgs: q('.msgs') };
+    fl = { fno: q('.fno'), title: q('.phase b'), time: q('.time'), me: q('.me'), extra: q('.extra'), todo: q('.todo'), more: q('.more'), none: q('.none'), others: q('.others'), msgs: q('.msgs') };
     return fl;
   }
 
@@ -108,35 +110,130 @@ export function createHud({ client, onCall, onCloseCalls }) {
         <div>${esc(t('storyLine').replace('{h}', Math.floor(st.mins / 60)).replace('{m}', st.mins % 60).replace('{n}', st.pax))}</div>
         <div class="dim">${esc(t(f.world.briefing?.go ? 'room_go' : 'storyGo'))}</div></div>` : '';
     put(b.extra, story + call);
-    // my rows, keyed: a new one flips in; the soonest clock is on top (myHints sorts them)
-    const ul = b.todo, old = new Map([...ul.children].map((li) => [li.dataset.key, li]));
-    let prev = null;
-    for (const h of mine) {
-      const key = `${h.run ?? ''}/${h.key ?? ''}/${h.action}/${h.target ?? ''}`;
-      let li = old.get(key);
-      if (li) old.delete(key);
-      else {
-        li = document.createElement('li');
-        li.dataset.key = key;
-        li.classList.add('new');
-        li.addEventListener('animationend', () => li.classList.remove('new'), { once: true });
-      }
-      const left = h.deadline != null ? h.deadline - now : null;
-      const when = left == null ? (h.optional ? `<span class="dim">${t('optional')}</span>` : '')
-        : left < 0 ? `<b class="chip late">${t('late')}</b>` : `<b class="chip">${secs(left)}</b>`;
-      li.classList.toggle('quiet', !!h.quiet);
-      li.classList.toggle('timed', left != null && left >= 10);
-      li.classList.toggle('urgent', left != null && left >= 0 && left < 10);
-      li.classList.toggle('late', left != null && left < 0);
-      put(li, `${svgIcon(iconFor(h.action))}<span class="tx">${h.quiet ? `<i class="tag">${t('quietTag')}</i>` : ''}${esc(L(h.text))}</span><span class="tm">${when}</span>`);
-      const at = prev ? prev.nextSibling : ul.firstChild;
-      if (at !== li) ul.insertBefore(li, at);
-      prev = li;
-    }
-    for (const li of old.values()) li.remove();
+    rowsFor(s, f, me, mine, now);
     b.none.hidden = mine.length > 0;
     b.others.hidden = !(others > 0);
     if (others > 0) put(b.others, `${others} ${t('others')}`);
+  }
+
+  // My rows, one at a time: at most ROWS on the board, the soonest clock on top (myHints sorts them), the rest a
+  // "+N more" count. A row flips in once. When I finish it, it turns to a green tick, holds, flaps away, the rows
+  // below close up and the next one flips into the free slot. A row pushed down by a more urgent one just leaves.
+  // States (li.dataset.state): in -> up -> done -> out (removed). Done and leaving rows keep their slot until gone.
+  const ROWS = 4, HOLD = 600;
+  const rows = new Map(); // key -> { li, state, h }
+  let rowsPhase = null;
+  const EASE_IN = 'cubic-bezier(0.16, 1, 0.3, 1)', EASE_OUT = 'cubic-bezier(0.4, 0, 1, 1)';
+  function rowHtml(h, now) {
+    const left = h.deadline != null ? h.deadline - now : null;
+    const when = left == null ? (h.optional ? `<span class="dim">${t('optional')}</span>` : '')
+      : left < 0 ? `<b class="chip late">${t('late')}</b>` : `<b class="chip">${secs(left)}</b>`;
+    return { left, html: `${svgIcon(iconFor(h.action))}<span class="tx">${h.quiet ? `<i class="tag">${t('quietTag')}</i>` : ''}${esc(L(h.text))}</span><span class="tm">${when}</span>` };
+  }
+  /** Move rows to their new places, sliding each from where it was (FLIP). */
+  function placeRows(ul, order) {
+    const before = motion ? new Map(order.map((r) => [r.li, r.li.getBoundingClientRect().top])) : null;
+    let prev = null;
+    for (const r of order) {
+      const at = prev ? prev.nextSibling : ul.firstChild;
+      if (at !== r.li) ul.insertBefore(r.li, at);
+      prev = r.li;
+    }
+    if (!before) return;
+    for (const r of order) {
+      const was = before.get(r.li);
+      if (was == null || !r.li.isConnected) continue;
+      const dy = was - r.li.getBoundingClientRect().top;
+      if (Math.abs(dy) > 0.5 && r.state !== 'in') r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 180, easing: EASE_IN });
+    }
+  }
+  function leave(key, r) {
+    r.state = 'out';
+    r.li.dataset.state = 'out';
+    const gone = () => {
+      const ul = r.li.parentNode;
+      r.li.remove();
+      rows.delete(key);
+      if (ul && motion) placeRows(ul, [...ul.children].map((li) => rows.get(li.dataset.key)).filter(Boolean));
+      if (snap?.phase === 'flight') flight(snap); // (the free slot fills now, not at the next tick)
+    };
+    if (!motion) return gone();
+    r.li.animate([{ transform: 'perspective(500px) rotateX(0)', opacity: 1 }, { transform: 'perspective(500px) rotateX(88deg)', opacity: 0 }],
+      { duration: 200, easing: EASE_OUT, fill: 'forwards' }).finished.then(gone, gone);
+  }
+  function rowsFor(s, f, me, mine, now) {
+    const ul = fl.todo;
+    // a new phase: a clean board, its first rows flipping in one after another
+    const phase = f.phase?.id ?? null;
+    let stagger = false;
+    if (phase !== rowsPhase) {
+      rowsPhase = phase;
+      for (const r of rows.values()) r.li.getAnimations().forEach((a) => a.cancel());
+      rows.clear();
+      ul.textContent = '';
+      stagger = true;
+    }
+    const want = mine.slice(0, ROWS), wantKeys = new Set(want.map(keyOf)), mineKeys = new Set(mine.map(keyOf));
+    // rows that are up but no longer wanted: done (a tick, hold, then away) or just away
+    for (const [key, r] of rows) {
+      if (r.state !== 'up' && r.state !== 'in') continue;
+      if (wantKeys.has(key)) continue;
+      if (!mineKeys.has(key) && didIt(f, r.h, me)) {
+        r.state = 'done';
+        r.li.dataset.state = 'done';
+        r.li.classList.remove('now', 'timed', 'urgent', 'late', 'quiet');
+        put(r.li, `${svgIcon('check')}<span class="tx">${esc(L(r.h.text))}</span><span class="tm"></span>`);
+        setTimeout(() => { if (rows.get(key) === r && r.state === 'done') leave(key, r); }, HOLD);
+      } else leave(key, r);
+    }
+    // the rows I keep, brought up to date
+    for (const h of want) {
+      const r = rows.get(keyOf(h));
+      if (!r || (r.state !== 'up' && r.state !== 'in')) continue;
+      r.h = h;
+    }
+    // new rows into free slots, in list order
+    let n = 0;
+    for (const h of want) {
+      const key = keyOf(h);
+      if (rows.has(key) || rows.size >= ROWS) continue;
+      const li = document.createElement('li');
+      li.dataset.key = key;
+      li.dataset.state = 'in';
+      const r = { li, state: 'in', h };
+      rows.set(key, r);
+      ul.appendChild(li);
+      const up = () => { if (r.state === 'in') { r.state = 'up'; li.dataset.state = 'up'; } };
+      if (motion) {
+        li.animate([{ transform: 'perspective(500px) rotateX(-88deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }],
+          { duration: 420, delay: stagger ? n * 70 : 0, easing: EASE_IN, fill: 'backwards' }).finished.then(up, up);
+      } else up();
+      n++;
+    }
+    // contents and colours of the live rows; the first of my list is the one to do now
+    const first = want[0] && keyOf(want[0]);
+    for (const [key, r] of rows) {
+      if (r.state !== 'up' && r.state !== 'in') continue;
+      const { left, html } = rowHtml(r.h, now);
+      r.li.classList.toggle('now', key === first);
+      r.li.classList.toggle('quiet', !!r.h.quiet);
+      r.li.classList.toggle('timed', left != null && left >= 10);
+      r.li.classList.toggle('urgent', left != null && left >= 0 && left < 10);
+      r.li.classList.toggle('late', left != null && left < 0);
+      put(r.li, html);
+    }
+    // order: live rows follow the list; done and leaving rows keep the slot they are in
+    const slots = [...ul.children].map((li) => rows.get(li.dataset.key)).filter(Boolean);
+    const live = slots.filter((r) => r.state === 'up' || r.state === 'in').sort((a, b) => want.indexOf(a.h) - want.indexOf(b.h));
+    let i = 0;
+    const order = slots.map((r) => (r.state === 'up' || r.state === 'in' ? live[i++] : r));
+    if (order.some((r, j) => r !== slots[j])) placeRows(ul, order);
+    // the rest of my list, as a count
+    // (counted against the board's slots, not the rows up this instant: a slot waiting for its next row does not
+    // make the count jump up and back)
+    const more = mine.length - Math.min(mine.length, ROWS);
+    fl.more.hidden = more <= 0;
+    if (more > 0) put(fl.more, `+${more} ${esc(t('more'))}`);
   }
 
   function debrief(s) {
@@ -253,13 +350,15 @@ export function createHud({ client, onCall, onCloseCalls }) {
       els.calls.hidden = !c;
       if (!c) return;
       els.card.hidden = true; // the phase title card would sit on top of the panel
-      const btn = (x, i) => `<button data-do="call:${i}" data-call="${x.action}${x.target ? `:${x.target}` : ''}" class="${x.ready ? 'primary' : 'ghost'}"><span class="k">${i + 1}</span><span>${esc(x.label)}<small>${esc(x.text)}</small></span></button>`;
+      const btn = (x, i) => `<button data-do="call:${i}" data-call="${x.action}${x.target ? `:${x.target}` : ''}" aria-pressed="${!!x.picked}" class="${x.ready ? 'primary' : 'ghost'}${x.picked ? ' picked' : ''}"><span class="k">${i + 1}</span><span>${esc(x.label)}<small>${esc(x.text)}</small></span></button>`;
+      const pick = c.picked != null; // (the handset: tick, then call)
       const now = c.list.map((x, i) => [x, i]).filter(([x]) => x.ready), other = c.list.map((x, i) => [x, i]).filter(([x]) => !x.ready);
       els.calls.innerHTML = `${brand(c.station ?? '')}<div class="in">
         <h2>${c.title ? esc(c.title) : `${t('calls')} ${c.station}`}</h2>
         ${c.list.length || c.talk ? '' : `<p class="dim">${t('noCalls')}</p>`}
         ${now.length ? `${c.talk ? '' : `<h3>${t('callsNow')}</h3>`}${now.map(([x, i]) => btn(x, i)).join('')}` : ''}
         ${other.length ? `<h3>${t('callsOther')}</h3>${other.map(([x, i]) => btn(x, i)).join('')}` : ''}
+        ${pick && c.list.length ? `<p class="dim pickhint">${t('callPick')}</p><button data-do="sendcalls" class="send"${c.picked ? '' : ' disabled'}>${t('callSend')}${c.picked ? ` ${c.picked}` : ''} (Enter)</button>` : ''}
         <button data-do="closecalls" class="ghost close">${t('close')} (Esc)</button></div>`;
     },
   };

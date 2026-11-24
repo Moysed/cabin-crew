@@ -31,6 +31,18 @@ export function isMine(h, seat) {
 export const myHints = (snap, seat) => (snap?.flight?.hints ?? []).filter((h) => isMine(h, seat))
   .map((h, i) => [h, i]).sort(([a, i], [b, j]) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || i - j).map(([h]) => h);
 
+/** A hint's identity across snapshots (the same step for the same target). */
+export const hintKey = (h) => `${h.run ?? ''}/${h.key ?? ''}/${h.action}/${h.target ?? ''}`;
+
+/** A hint of mine has left my list: did I do it (rather than it closing, or someone else taking it)? */
+export function didIt(flight, h, seat) {
+  const step = flight?.runs?.find((r) => r.key === h.run)?.steps.find((x) => x.key === h.key);
+  if (step?.status === 'done') return true;
+  // a step each crew member must do (by "any"): mine is done once my station is in its taken list
+  const still = flight?.hints?.find((x) => hintKey(x) === hintKey(h));
+  return !!(still && seat && (still.taken ?? []).includes(seat.station));
+}
+
 /** The interactable ids that should glow "do this now" for me. */
 export function glowIds(snap, seat) {
   const out = new Set();

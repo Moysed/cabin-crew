@@ -10,4 +10,4 @@ export { disarmDoors } from './disarm-doors.js';
 export { exitRowBriefing, seatMixup, giantBag } from './boarding.js';
 export { cartService, callBell, DRINKS, NEEDS } from './service.js';
 export { turbulenceLight, TURBULENCE_WARNING } from './turbulence.js';
-export { crewBriefing, SAFETY_QUESTIONS, ROUTES } from './crew-briefing.js';
+export { crewBriefing, SAFETY_QUESTIONS, FIRST_AID_QUESTIONS, captainBrief, ROUTES } from './crew-briefing.js';

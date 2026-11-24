@@ -193,3 +193,21 @@ test('names and labels fill in the words in both languages', () => {
   assert.equal(s.text.en, 'Arm door front left');
   assert.equal(s.text.th, 'Arm ประตู หน้าซ้าย');
 });
+
+test('equipment: the cabin is not "ready" until every zone has had its security search, each by its own crew', () => {
+  const ctx = { equipment: ['L1:oxygen'], defects: [], zones: ['zone:fwd', 'zone:rows1'], ownerOf: { 'L1:oxygen': 'L1', 'zone:fwd': 'L1', 'zone:rows1': 'R1' } };
+  const run = new ProcedureRun(equipmentCheck, { ctx });
+  run.act({ id: 'check_item', target: 'L1:oxygen', actor: purser, t: 1 });
+  run.act({ id: 'search_zone', target: 'zone:fwd', actor: purser, t: 2 });
+  assert.deepEqual(run.act({ id: 'search_zone', target: 'zone:rows1', actor: purser, t: 3 }).flags, ['wrong_crew'], 'rows 1-4 are the R1 zone, not the Purser one');
+  const half = new ProcedureRun(equipmentCheck, { ctx });
+  half.act({ id: 'check_item', target: 'L1:oxygen', actor: purser, t: 1 });
+  half.act({ id: 'search_zone', target: 'zone:fwd', actor: purser, t: 2 });
+  assert.equal(half.act({ id: 'report_cabin_ready', actor: purser, t: 4 }).critical, true, 'ready with a zone unsearched is a false report');
+  const clean = new ProcedureRun(equipmentCheck, { ctx });
+  clean.act({ id: 'check_item', target: 'L1:oxygen', actor: purser, t: 1 });
+  clean.act({ id: 'search_zone', target: 'zone:fwd', actor: purser, t: 2 });
+  assert.equal(clean.act({ id: 'search_zone', target: 'zone:rows1', actor: r1, t: 3 }).kind, 'step');
+  assert.equal(clean.act({ id: 'report_cabin_ready', actor: purser, t: 4 }).kind, 'step');
+  assert.equal(clean.complete, true);
+});

@@ -8,10 +8,12 @@ import { Players, selfState } from './sdk/players.js';
 import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
 import { loadModels, MAT } from './cabin/models.js';
+import { initPaxVoice, voiceStats } from './cabin/pax-voice.js';
 import { applyToon } from './cabin/toon.js';
 import { updatePaxLife, PAX_U } from './cabin/pax-life.js';
 import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
+import { createOutside } from './cabin/outside.js';
 import { createCrewRoom } from './cabin/crew-room.js';
 import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END, BRIDGE_MOUTH } from './cabin/layout.js';
 import { createInteract } from './interact.js';
@@ -29,7 +31,12 @@ import { cabinGhost } from './cabin/ghost.js';
 import { SavedRoom } from './sdk/xr/saved-room.js';
 import { createTv } from './tv.js';
 import { mySeat, callsFor, stepWords, flightNow } from './my-hints.js';
-import { t, L, lang } from './i18n.js';
+import { createGuide } from './guide-mr.js';
+import { nextStep } from './guide-steps.js';
+import { objectFor, sitAt, standAt, PAX, CREW_ROOM } from './cabin/layout.js';
+import { createDoneFx } from './cabin/done-fx.js';
+import { createPathGuide } from './cabin/path-guide.js';
+import { targetName, t, L, lang } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 const TV = params.get('tv') === '1'; // the TV cast (tv.js): a spectator in the room, a live broadcast
@@ -47,6 +54,7 @@ const scene = new THREE.Scene();
 const gloves = createControllerHands(scene); // your hands on the controllers in MR (controller-hands.js)
 scene.background = new THREE.Color(PALETTE.bg);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 60);
+initPaxVoice(camera); // (the passengers' spoken lines, if voice-gen.mjs has made them)
 const rig = new THREE.Group();
 scene.add(rig);
 addEventListener('resize', () => {
@@ -79,6 +87,23 @@ scene.add(cabin.root);
 cabin.root.updateMatrixWorld(true);
 const view = createView(cabin);
 view.setClock(() => (client ? flightNow(client.state, client.now()) : 0));
+// the world outside the windows, the aircraft's attitude, the engines and the chimes (cabin/outside.js)
+const outside = createOutside(cabin, { pulse: (k, ms) => { if (mrRig) for (const side of ['left', 'right']) mrRig.mr.pulse(side, k, ms); } });
+/** Every frame: the view, the sound, the seatbelt signs, and the pitch felt in the cabin (the hanging signs swing
+ * toward the tail as the nose comes up; a PC tips the view a little; MR never moves the camera). */
+let cabinLights = null, dimNow = 0;
+function airborne(dt, time) {
+  const s = client?.state;
+  outside.update(dt, time, s, client && s ? flightNow(s, client.now()) : 0);
+  const a = outside.now;
+  if (cabin.models) cabin.models.setSigns(a.belts || view.turbulence);
+  // the cabin lights dimmed for take-off and landing
+  cabinLights ??= (() => { const l = []; cabin.root.traverse((o) => { if (o.isHemisphereLight || o.isDirectionalLight) l.push([o, o.intensity]); }); return l; })();
+  dimNow += ((a.dim ?? 0) - dimNow) * Math.min(1, dt * 1.5);
+  for (const [l, full] of cabinLights) l.intensity = full * (1 - 0.4 * dimNow);
+  for (const sg of cabin.signs ?? []) sg.pivot.rotation.x -= a.pitch; // (gravity keeps them plumb: the cabin turns under them)
+  if (!mrRig) camera.rotation.x += a.pitch * 0.35 + (a.shake > 0.15 ? Math.sin(time * 37) * a.shake * 0.0025 : 0) - (a.jolt ?? 0) * 0.035 * Math.cos(time * 40); // (a jolt: the view jars; MR never moves it)
+}
 const room = createCrewRoom(cabin, lib, scene); // before the flight: the crew room at the gate and the jet bridge
 // where a crew member stands before the flight: their spot at the briefing table (or by the door, with no station yet)
 const ROOM_DOOR = { x: -8.9, z: -4.2, yaw: Math.PI / 2 };
@@ -90,6 +115,44 @@ room.apply(null, null); // (the screen says "crew room" before the room's first 
 let where = 'room';
 function show(w) { where = w; cabin.root.visible = w === 'cabin'; room.root.visible = w === 'room'; }
 show('room');
+// Load everything first: every shader the game will ever draw is compiled now, behind the loading text, rather than
+// the moment it is first seen (Mond 2026-11-24: walking into the cabin froze the game while the window view compiled).
+// A shader is compiled per place (the crew room and the cabin have their own lights, and the light count is part of
+// the shader), with everything in that place shown for the compile (three compiles only what is visible). Each
+// material is also compiled on a stand-in drawn plainly and as instances, since a highlight swaps an outline onto
+// either kind; and the window view of every scene (Bangkok, en route, Phuket), since the windows wear one at a time.
+// compileAsync lets the driver compile in parallel (KHR_parallel_shader_compile) without blocking the page.
+await (async function compileEverything() {
+  document.getElementById('status').textContent = t('loading');
+  const t0 = performance.now();
+  const quad = new THREE.PlaneGeometry(0.01, 0.01);
+  const standIns = (root, extra = []) => {
+    const mats = new Set(extra);
+    root.traverse((o) => { for (const m of [o.material].flat()) if (m) mats.add(m); });
+    for (const st of Object.values(MAT.outline?.userData?.styles ?? {})) mats.add(st);
+    const g = new THREE.Group();
+    for (const m of mats) {
+      if (!m.isMaterial) continue;
+      const a = new THREE.Mesh(quad, m), b = new THREE.InstancedMesh(quad, m, 1);
+      a.frustumCulled = b.frustumCulled = false;
+      g.add(a, b);
+    }
+    return g;
+  };
+  for (const [place, other, extra] of [[room.root, cabin.root, []], [cabin.root, room.root, outside.materials]]) {
+    const shown = [place.visible, other.visible], hidden = [];
+    place.visible = true; other.visible = false;
+    place.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    const g = standIns(place, extra);
+    place.add(g);
+    try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('[cabin-crew] precompiling the shaders failed (they will compile on first sight):', e); }
+    place.remove(g);
+    for (const o of hidden) o.visible = false;
+    [place.visible, other.visible] = shown;
+  }
+  quad.dispose();
+  console.info(`[cabin-crew] ${renderer.info.programs.length} shaders compiled in ${Math.round(performance.now() - t0)} ms`);
+})();
 const fader = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 8), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false }));
 fader.renderOrder = 10000;
 fader.frustumCulled = false;
@@ -179,8 +242,72 @@ async function connectOnline() {
 // ------------------------------------------------------------------ HUD, interactions, rigs
 let interact = null;
 let mrRig = null;
-const hud = createHud({ client, onCall: (i) => interact.call(i), onCloseCalls: () => interact.closeCalls() });
+const hud = createHud({ client, onCall: (i) => interact.tap(i), onCloseCalls: () => interact.closeCalls(), onSendCalls: () => interact.sendPicked() });
 const mrHud = createMrHud({ scene, client });
+// The headset's guide (guide-mr.js): an arrow over my next step, toasts in front of me, a burst and a buzz where I
+// did something. On in MR (and ?guide=1 on a PC, for tests). Every mrHud.toast floats in front too: the boards that
+// show them hang by the doors, and in a 30 m cabin I am usually not looking at one.
+const GUIDE_PC = params.get('guide') === '1';
+const guideOn = () => !tv && (!!mrRig || GUIDE_PC);
+const guide = createGuide({ scene, camera, pulse: (side, k, ms) => mrRig?.mr.pulse(side, k, ms) });
+const doneFx = createDoneFx(scene); // a tick (or a cross) where something was done, for everyone
+{
+  const boardToast = mrHud.toast;
+  mrHud.toast = (text, kind) => { boardToast(text, kind); if (guideOn()) guide.toast(text, kind); };
+}
+const shownItem = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+const _box = new THREE.Box3();
+/** The top of an interactable, where the arrow points ([x,y,z]), or null when it is not in view (the other area). */
+function itemTop(id) {
+  const it = id && cabin.items.get(id);
+  if (!it || !shownItem(it.mesh)) return null;
+  _box.setFromObject(it.mesh);
+  if (_box.isEmpty()) { const p = it.mesh.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }
+  return [(_box.min.x + _box.max.x) / 2, _box.max.y, (_box.min.z + _box.max.z) / 2];
+}
+/**
+ * Where an action happened ([x,y,z] in the world), for its tick: the thing itself, or (gone already: a fastened belt,
+ * a moved passenger) the seat it was about, at lap height for a belt and over the head for the rest.
+ */
+function doneAt(id, target, station) {
+  const top = itemTop(objectFor(id, target, station));
+  if (top) return top;
+  const m = /^(?:(sit|stand):)?(\d+[A-F])$/.exec(target ?? '');
+  if (!m) return null;
+  const p = m[1] === 'stand' ? standAt(m[2]) : sitAt(m[2]);
+  if (!p) return null;
+  const y = id === 'fasten_belt' ? 0.62 : (p.standing ? PAX.stand : PAX.sit).headY + 0.2;
+  const w = cabin.root.localToWorld(new THREE.Vector3(p.x, y, p.z));
+  return [w.x, w.y, w.z];
+}
+/** Every frame: my next step, and where it is. */
+function guideFrame(dt) {
+  const s = client.state;
+  const st = !tv && s?.phase === 'flight' ? nextStep(s, interact.seat, flightNow(s, client.now()), L) : null;
+  const at = st && itemTop(st.id);
+  pathFrame(dt, at);
+  const on = guideOn();
+  if (on !== guide.on) guide.show(on);
+  if (!on) return;
+  guide.point(st, at);
+  guide.update(dt);
+}
+// The way to my next job, green on the floor (cabin/path-guide.js): PC and headset alike, in the cabin's frame.
+let pathGuide = null;
+let testWrist = null; // (game.wrist: the MR wrist board on a PC)
+const _pf = new THREE.Vector3(), _pt = new THREE.Vector3();
+function pathFrame(dt, at) {
+  pathGuide ??= createPathGuide(scene, cabin.root);
+  camera.getWorldPosition(_pf); cabin.root.worldToLocal(_pf);
+  if (at) { _pt.set(at[0], at[1], at[2]); cabin.root.worldToLocal(_pt); }
+  // Off the aircraft (crew room, jet bridge) with my next job on board: the way is out of the room and down the bridge
+  // to where it takes me aboard; until boarding is allowed, no way at all (not a line through the wall).
+  if (!tv && offCabin(_pf) && (!at || !offCabin(_pt))) {
+    if (!canBoard(client.state)) { pathGuide.update(dt, null, null); return; }
+    _pt.set(mrRig?.locked ? BRIDGE_MOUTH : BRIDGE_END, 1.0, CREW_ROOM.door.z);
+  } else if (!at) { pathGuide.update(dt, null, null); return; }
+  pathGuide.update(dt, { x: _pf.x, z: _pf.z }, { x: _pt.x, y: _pt.y, z: _pt.z });
+}
 interact = createInteract({
   cabin, client, hud,
   onHold: (h) => {
@@ -308,9 +435,11 @@ const desktop = createDesktopRig({
   onKey: (e) => {
     if (!interact.callsOpen) return;
     if (e.code === 'Escape') interact.closeCalls();
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') interact.sendPicked();
     const n = Number(e.key);
-    if (n >= 1 && n <= 9) interact.call(n - 1);
+    if (n >= 1 && n <= 9) interact.tap(n - 1);
   },
+  onSticks: (on) => hud.toast(on ? 'sticksOn' : 'sticksOff', on ? 'good' : 'info'),
 });
 desktop.teleport(ROOM_DOOR.x, ROOM_DOOR.z, ROOM_DOOR.yaw); // everyone starts in the crew room
 desktop.look(ROOM_DOOR.yaw, -0.12);
@@ -365,7 +494,8 @@ function panelButton(id) {
   if (what === 'seat') client.send({ t: 'seat', station: arg });
   if (what === 'start') client.send({ t: 'start' });
   if (what === 'again') client.send({ t: 'again' });
-  if (what === 'call') interact.call(Number(arg));
+  if (what === 'call') interact.tap(Number(arg));
+  if (what === 'sendcalls') interact.sendPicked();
   if (what === 'closecalls') interact.closeCalls();
   if (what === 'floor' && mrRig) startFloorPlace(mrRig.mr, VENUE ? null : new SavedRoom(mrRig.mr, 'cabin-crew.savedFloor'));
 }
@@ -417,7 +547,7 @@ client.on('events', (events) => {
   const me = interact.seat?.station;
   for (const e of events) {
     if (e.type === 'fx' && e.player !== client.id) cabin.fixtures?.play(e.id); // someone else's tap, flush or coffee
-    if (e.type === 'phase') hud.phaseCard(L(PHASES.find((p) => p.id === e.id)?.title) || e.id);
+    if (e.type === 'phase') { const title = L(PHASES.find((p) => p.id === e.id)?.title) || e.id; hud.phaseCard(title); if (mrRig) mrHud.toast(title, 'info'); } // (in the headset: the phase's name floats in front, like the PC's card)
     if (e.type === 'phase' && e.id === 'preflight' && where === 'room' && !(fade?.w === 'cabin')) { // anyone still on the way is taken on board
       goTo('cabin', { station: interact.seat?.station ?? 'L1' });
       hud.toast('atStation', 'info');
@@ -445,6 +575,9 @@ client.on('events', (events) => {
       const kind = e.kind === 'violation' || e.critical ? 'bad' : flags ? 'warn' : 'good';
       hud.toast(msg, kind);
       mrHud.toast(msg, kind);
+      const at = doneAt(e.id, e.target, e.crew === me ? me : e.crew);
+      doneFx.pop(at, { kind: e.kind === 'step' ? 'good' : 'bad', mine: e.crew === me });
+      if (e.crew === me && guideOn()) guide.result(null, e.kind === 'step' ? 'good' : 'bad'); // (its chime and buzz; the tick is doneFx's)
     }
     if (e.type === 'critical') {
       hud.alarm(L(e.violation?.text), L(e.violation?.why));
@@ -474,7 +607,7 @@ const NAME = {
   item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
   demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
   pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, talk: (it) => `${t('talk')} ${it.target}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
-  briefscreen: () => t('briefScreen'), briefcard: (it) => `${t('briefCard')} ${it.target}`,
+  briefscreen: () => t('briefScreen'), briefcard: (it) => `${t('briefCard')} ${it.target}`, search: (it) => `${t('searchSpot')}: ${targetName(it.target)}`,
   belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
 
@@ -535,6 +668,7 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 0.1), time = timer.getElapsed();
   if (fp.running) { // (placing the cabin: nothing else moves)
+    if (guide.on) guide.show(false);
     mrRig?.mr.update(dt);
     fp.update(dt);
     if (mrRig) { rig.updateMatrixWorld(true); gloves.update(mrRig.mr, dt); }
@@ -547,6 +681,7 @@ renderer.setAnimationLoop((now) => {
     players?.update(dt);
     theirHands(dt);
     view.update(dt, time);
+    airborne(dt, time);
     toon?.update(renderer);
     renderer.render(scene, camera);
     return;
@@ -587,9 +722,12 @@ renderer.setAnimationLoop((now) => {
   // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
+  guideFrame(dt);
+  doneFx.update(dt); // (PC and headset alike)
   hands.update(dt, time, mrRig ? mrRig.inputs() : simInputs());
   view.update(dt, time);
-  updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt, view.speakers()); // passengers breathe, blink, look at me
+  airborne(dt, time);
+  updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt, view.speakers(), outside.now.jolt ?? 0); // passengers breathe, blink, look at me
 
   const aimed = interact.hoveredBy('pc');
   const it = aimed && cabin.items.get(aimed);
@@ -612,11 +750,13 @@ renderer.setAnimationLoop((now) => {
 
   hudT -= dt;
   if (hudT <= 0) { hudT = 0.25; hud.tick(); mrHud.update(); }
+  mrHud.wristFrame(mrRig ? mrRig.mr.controllers.left?.grip : testWrist, camera);
 
   players?.update(dt);
   theirHands(dt);
   syncPlaced(dt);
   cabin.parts?.tick(dt);
+  room.tick?.();
   if (client.net) { const sh = hands.shared(); client.net.sendState({ ...selfState({ camera, mr: mrRig?.mr ?? null }), ...(sh ? { e: sh } : {}) }, dt); }
   toon?.update(renderer);
   renderer.render(scene, camera);
@@ -624,6 +764,8 @@ renderer.setAnimationLoop((now) => {
 
 // ------------------------------------------------------------------ debug handle for tests
 window.game = {
+  get renderer() { return renderer; },
+  get scene() { return scene; },
   /** Surfaces that z-fight (same plane, overlapping): see src/debug/zfight.js. */
   zfight: async (o) => (await import('./debug/zfight.js')).findZFighting(scene, o),
   facesAt: async (p, o) => (await import('./debug/zfight.js')).facesAt(scene, p, o),
@@ -675,6 +817,12 @@ window.game = {
   },
   floorButton: (id) => fp.button(id),
   floorInfo: () => fp.info(),
+  /** Walking on (the sticks in MR, WASD on a PC): hold A + B a second to switch it. */
+  sticks: () => (mrRig ?? desktop).sticks,
+  /** Where I stand (the rig, [x, z]). */
+  where: () => [rig.position.x, rig.position.z],
+  /** The headset's guide now (guide-mr.js): { on, step, toast, bursts }. */
+  guide: () => guide.info(),
   floorRig: (at) => fp.rigFor(STATION.L1.stand, at),
   teleport: (x, z, yaw) => desktop.teleport(x, z, yaw),
   look: (yaw, pitch) => desktop.look(yaw, pitch),
@@ -747,6 +895,7 @@ window.game = {
     if (m?.mode !== 'path') return null;
     const out = [];
     for (let i = 0; i <= n; i++) out.push(new THREE.Vector3().applyMatrix4(m.pose(i / n)).applyMatrix4(cabin.root.matrixWorld).toArray());
+    m.pose(0); // (what rides on the part goes back where the part is)
     return out;
   },
   /** World point of a door's lever knob with the lever turned to angle a (a test hand follows the arc with it). */
@@ -758,6 +907,16 @@ window.game = {
   },
   /** The same path as a real trigger on that object. */
   clickOn: (id) => interact.trigger(id),
+  /** What the PC look ray is on now (tests). */
+  aimed: () => interact.hoveredBy('pc'),
+  /** What a hand at p (world [x, y, z]) would be on (interact.pick, the hand rule). */
+  pickHand: (p) => interact.pick({ pos: new THREE.Vector3(...p) }),
+  /** The passengers' spoken lines so far: { played, missing, lastMissing }. */
+  voice: () => voiceStats,
+  /** How many done ticks are showing (cabin/done-fx.js). */
+  doneFx: () => doneFx.count,
+  /** The green way to my next job: { on, chevrons, arrow }. */
+  pathGuide: () => pathGuide?.info() ?? null,
   /** Cabin parts (any seat back, tray, bin door, shade): where one is (0 to 1), where a hand takes it at u. */
   part: (key) => cabin.parts?.u(key) ?? null,
   /** Is a part moving by itself here: 'easing', 'theirs' (another player's hand), or null. */
@@ -775,6 +934,19 @@ window.game = {
   /** The passenger whose talk menu is open, or null. */
   get talkOpen() { return interact.callsOpen?.talk ?? null; },
   call: (which) => interact.call(which),
+  /** A stand-in left hand for the MR wrist board on a PC (tests): [x, y, z] in front of my eyes (camera frame), or null. */
+  wrist: (at) => {
+    if (!at) { testWrist?.removeFromParent(); testWrist = null; mrHud.show(!!mrRig); return null; }
+    testWrist ??= new THREE.Object3D();
+    camera.add(testWrist);
+    testWrist.position.set(at[0], at[1], at[2]);
+    mrHud.show(true);
+    return true;
+  },
+  wristUp: () => mrHud.wristUp,
+  /** The handset as a person uses it: tick line i (tap), then make the ticked calls (sendCalls). */
+  tapCall: (i) => interact.tap(i),
+  sendCalls: () => interact.sendPicked(),
   glowing: () => [...interact.glowing()],
   get hold() { return interact.hold; },
   replies,
@@ -804,6 +976,8 @@ window.game = {
   },
   /** For pictures and checks: the three.js scene, the camera, and the two scenes' roots. */
   three: { scene, camera, cabin: cabin.root, room: room.root, fader },
+  /** Dev: hold the window view at a moment, e.g. sky('takeoff', 28); sky() follows the flight again. */
+  sky: (ph, u) => { outside.pin(ph, u); return outside.now; },
   /** Everyone does one thing (pax-life.js paxForce), for pictures: 0 = their own routine. */
   paxForce: (n) => { PAX_U.paxForce.value = n; },
 };

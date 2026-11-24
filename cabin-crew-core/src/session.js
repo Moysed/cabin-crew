@@ -5,7 +5,7 @@
 // The rule: a player's device only asks ("I pulled the arm lever on L1"). This class
 // decides what happened and everyone shows the result.
 
-import { Flight, PHASES } from './flight.js';
+import { Flight, PHASES, SEARCH_ZONES } from './flight.js';
 import { createTalk, QUESTIONS } from './talk.js';
 import { blankTally, crewReport } from './awards.js';
 
@@ -132,19 +132,44 @@ export class CrewSession {
         if (!station) return { ok: false, reason: 'no_seat' };
         if (typeof msg.id !== 'string' || msg.id.length > 40) return { ok: false, reason: 'bad_action' };
         if (msg.target != null && (typeof msg.target !== 'string' || msg.target.length > 40)) return { ok: false, reason: 'bad_target' };
-        if (msg.id === 'answer_safety' || msg.id === 'answer_wrong') return { ok: false, reason: 'bad_action' }; // (only the room says which it was)
+        if (msg.id === 'answer_safety' || msg.id === 'answer_wrong' || msg.id === 'answer_twice_wrong' || msg.id === 'search_zone') return { ok: false, reason: 'bad_action' }; // (a search is done by opening the compartments: 'part')
+        if (msg.id === 'sign_in' && msg.target !== station) return { ok: false, reason: 'bad_target' }; // (you sign in for yourself only) // (only the room says which it was)
         this.#clock(now);
         if (msg.id === 'answer') { // the briefing question: { id:'answer', target:'<my station>:<choice>' }
           const [st, pick] = String(msg.target ?? '').split(':');
-          const q = this.flight.world.quiz[st];
+          const b0 = this.world.briefing;
+          const aid = this.flight.world.aid?.[st];
+          const first = !b0.safe[st] && aid; // the safety question, with the first-aid one still to come
+          const q = b0.safe[st] ? aid : this.flight.world.quiz[st];
           if (st !== station || !q || !/^\d$/.test(pick ?? '')) return { ok: false, reason: 'bad_target' };
           const right = Number(pick) === q.right;
+          if (right && first && b0.started && this.flight.phase?.id === 'briefing') { // on to the first-aid question (the step completes when both are answered)
+            b0.safe[st] = true;
+            b0.questions[st] = { id: aid.id, kind: 'aid', q: aid.q, choices: aid.choices };
+            this.changed = true; // (a new snapshot: the card shows the first-aid question)
+            return { ok: true, kind: 'progress', flags: [], right, more: true };
+          }
           const r = this.#do(this.#crew(station), right ? 'answer_safety' : 'answer_wrong', station, id);
           if (r.kind === 'none') return { ok: false, reason: 'not_now' };
-          if (!right && r.kind !== 'none') { const b = this.world.briefing; b.wrong[station] = (b.wrong[station] ?? 0) + 1; }
-          return { ok: true, kind: r.kind, flags: r.flags ?? [], right };
+          let stood = false;
+          if (!right && r.kind !== 'none') {
+            const b = this.world.briefing; b.wrong[station] = (b.wrong[station] ?? 0) + 1;
+            const key = `${station}:${b.safe[station] ? 'aid' : 'safety'}`;
+            b.miss[key] = (b.miss[key] ?? 0) + 1;
+            if (b.miss[key] === 2) { this.#do(this.#crew(station), 'answer_twice_wrong', station, id); stood = true; } // (on a real flight: off it)
+          }
+          return { ok: true, kind: r.kind, flags: r.flags ?? [], right, stood };
+        }
+        // a child and their parent move together, and not before you have asked them both (they tell you so)
+        const fam = msg.id === 'reseat_passenger' ? this.world.boarding.exitRow.find((x) => x.seat === msg.target && x.with) : null;
+        const other = fam ? this.world.boarding.exitRow.find((x) => x.seat === fam.with) : null;
+        if (fam && other && !other.moved && fam.briefed && !other.briefed) { // (not asked them at all: the usual "ask first" below)
+          const parent = fam.child ? other.seat : fam.seat;
+          this.#say(parent, this.talk.exit(parent, 'together'), station);
+          return { ok: false, reason: 'together' };
         }
         const r = this.#do(this.#actorFor(station, msg.id, msg.target ?? null), msg.id, msg.target ?? null, id, station);
+        if (fam && other && !other.moved && r.kind === 'step') this.#do(this.#actorFor(station, msg.id, other.seat), msg.id, other.seat, id, station);
         return r.kind === 'none' ? { ok: false, reason: 'not_now' } : { ok: true, kind: r.kind, flags: r.flags ?? [] };
       }
       case 'again': {
@@ -188,14 +213,18 @@ export class CrewSession {
         if (!QUESTIONS.includes(msg.q)) return { ok: false, reason: 'bad_action' };
         this.#clock(now);
         const item = typeof msg.item === 'string' && msg.item.length <= 16 ? msg.item : null;
-        // the child of the exit row, once the crew know (the screens draw a child from then on)
-        const kid = this.world.boarding.exitRow.some((e) => e.seat === msg.seat && e.unfit === 'child');
+        // the child of the exit row talks like a child (and is drawn as one) from the start
+        const kid = this.world.boarding.exitRow.some((e) => e.seat === msg.seat && e.child);
         const bumpy = !!this.world.turbulence && !this.world.turbulence.soon;
         const r = this.talk.ask(msg.seat, msg.q, { phase: this.flight.phase?.id, turbulence: bumpy, item, kid });
         const t = this.flight.t;
         const tw = this.world.talk;
         tw.bubbles = tw.bubbles.filter((b) => b.seat !== msg.seat);
         tw.bubbles.push({ seat: msg.seat, q: msg.q, line: r.line, until: t + bubbleFor(r.line), crew: station });
+        const nb = this.#beside(msg.seat);
+        const kidNb = nb && this.world.boarding.exitRow.some((e) => e.seat === nb && e.child);
+        const cut = nb ? this.talk.cutIn(nb, { phase: this.flight.phase?.id, turbulence: bumpy, kid: kidNb }) : null;
+        if (cut) this.#say(nb, cut, station);
         tw.known = this.talk.known();
         tw.told = this.talk.told();
         const mine = this.#mark(station, id);
@@ -215,7 +244,8 @@ export class CrewSession {
         const u = Math.round(msg.u * 1000) / 1000;
         if (u === 0) delete parts[msg.key]; else parts[msg.key] = u; // (a part that is home is not listed: the snapshot stays small)
         this.#touch({ type: 'part', key: msg.key, u, crew: station, player: id });
-        return { ok: true };
+        const searched = u >= 0.5 ? this.#searchPart(msg.key, station, id) : null;
+        return searched ? { ok: true, searched, kind: searched.kind } : { ok: true };
       }
       case 'put': { // { t:'put', id, at }: a thing set down (at: [frame 0 cabin | 1 cart, x, y, z, qx, qy, qz, qw]) or picked up (null)
         if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
@@ -265,6 +295,20 @@ export class CrewSession {
     return ((now - this.startedAt) / 1000) * this.speed + this.skipped;
   }
 
+  /** The security search: a compartment opened in pre-flight counts for its zone; the last one searches the zone. */
+  #searchPart(key, station, player) {
+    if (!(this.flight?.entries ?? []).some((e) => e.key === 'equipment_check' && e.run && !e.run.complete)) return null;
+    if (this.flight.phase?.id !== 'preflight') return null;
+    const zone = Object.values(SEARCH_ZONES).find((z) => z.parts.includes(key));
+    if (!zone || this.world.searched[zone.id]) return null;
+    const seen = (this.world.opened[zone.id] ??= []);
+    if (!seen.includes(key)) seen.push(key);
+    const out = { zone: zone.id, seen: seen.length, of: zone.parts.length, kind: 'progress' };
+    if (seen.length < zone.parts.length) return out;
+    const r = this.#do(this.#crew(station), 'search_zone', zone.id, player);
+    return { ...out, kind: r?.kind ?? 'step', done: true };
+  }
+
   #crew(station) {
     return this.flight.crew.find((c) => c.station === station);
   }
@@ -286,19 +330,23 @@ export class CrewSession {
     this.npc = Object.fromEntries(STATIONS.map((s) => [s.station, { busyUntil: 0, todo: null }]));
     this.seen = new Map(); // hint -> flight time it first became possible
     const w = this.flight.world;
-    const questions = Object.fromEntries(Object.entries(w.quiz).map(([st, q]) => [st, { id: q.id, q: q.q, choices: q.choices }])); // (never which one is right)
+    const questions = Object.fromEntries(Object.entries(w.quiz).map(([st, q]) => [st, { id: q.id, kind: 'safety', q: q.q, choices: q.choices }])); // (never which one is right)
     this.world = {
       story: w.story, // the flight of the day: airline, flight number, route, rough time, passengers
-      briefing: { started: false, questions, answered: {}, wrong: {}, go: false },
+      briefing: { started: false, questions, signed: {}, safe: {}, answered: {}, wrong: {}, miss: {}, go: false }, // safe: the safety question done, the first-aid one showing
       doors: Object.fromEntries(w.doors.map((d) => [d, { armed: false, open: w.exitDoors.includes(d), slide: false }])),
       equipment: Object.fromEntries(w.equipment.map((i) => [i, { checked: false, defect: null, reported: false }])),
       secure: null,
+      searched: {}, // the security search before boarding: zone id -> done
+      opened: {}, // ...and the compartments opened so far in each zone: zone id -> [part keys]
       seated: {},
       demo: [],
       fire: null,
       boarding: {
         arrive: w.boardAt, // seat -> seconds into boarding when they step in at door L1 (boardingOrder in flight.js)
-        exitRow: w.exitRow.seats.map((seat) => ({ seat, briefed: false, unfit: null, moved: false, to: null, upset: false })),
+        // child: a child is plain to see (the screens draw a child from the door on, Mond 2026-11-24: a grown-up who
+        // turned into a child when asked read as a bug); whether they are fit to sit there (unfit) is still found by asking
+        exitRow: w.exitRow.seats.map((seat) => ({ seat, child: w.exitRow.unfit.some((u) => u.seat === seat && u.kind === 'child'), with: w.exitRow.unfit.find((u) => u.seat === seat)?.with ?? null, briefed: false, unfit: null, moved: false, to: null, upset: false })),
         mixup: null,
         bag: null,
       },
@@ -361,7 +409,7 @@ export class CrewSession {
         if (e.run.startsWith('call_')) this.world.calls.push({ run: e.run, seat: fw.calls[Number(e.run.slice(5)) - 1].seat, need: null, state: 'ringing' });
         if (e.run === 'turbulence') {
           // what the crew got ready after the Captain's warning stays as it is
-          this.world.turbulence = { unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false, ...this.world.turbulence, soon: false };
+          this.world.turbulence = { unbelted: fw.turbulence.unbelted.map((seat) => ({ seat, fastened: false })), cartBraked: false, ...this.world.turbulence, soon: false, began: e.t }; // (began: the jolts run by it, web cabin/jolts.js)
           this.world.captain = null;
         }
       }
@@ -435,6 +483,36 @@ export class CrewSession {
     return me;
   }
 
+  /** A passenger says something out loud (a bubble over them). */
+  /** A seat nobody sits in or is shown to, in the row furthest from `fromRow` (not the exit row): or null. */
+  #spareSeat(fromRow) {
+    const fw = this.flight.world;
+    const used = new Set([...(fw.passengers ?? []), ...(fw.exitRow?.unfit ?? []).map((u) => u.to), fw.mixup?.to].filter(Boolean));
+    const exitRows = new Set((fw.exitRow?.seats ?? []).map((x) => parseInt(x, 10)));
+    const rows = Math.max(...(fw.passengers ?? ['8A']).map((x) => parseInt(x, 10)));
+    const order = [...Array(rows).keys()].map((i) => i + 1).filter((r) => !exitRows.has(r)).sort((a, b) => Math.abs(b - fromRow) - Math.abs(a - fromRow) || a - b);
+    for (const r of order) for (const l of 'ABCDEF') if (!used.has(`${r}${l}`)) return `${r}${l}`;
+    return null;
+  }
+  #say(seat, line, crew = null) {
+    if (!line || !this.world?.talk) return;
+    const tw = this.world.talk, t = this.flight.t;
+    tw.bubbles = tw.bubbles.filter((b) => b.seat !== seat);
+    tw.bubbles.push({ seat, q: 'say', line, until: t + bubbleFor(line), crew });
+    this.changed = true;
+  }
+  /** Who sits right beside a seat, on the same side of the aisle (null: nobody). */
+  #beside(seat) {
+    const row = parseInt(seat, 10), L = seat.slice(-1), side = 'ABC'.includes(L) ? 'ABC' : 'DEF';
+    const i = side.indexOf(L);
+    const moved = new Set(this.world.boarding.exitRow.filter((e) => e.moved).map((e) => e.seat));
+    for (const j of [i + 1, i - 1]) {
+      const s = `${row}${side[j] ?? ''}`;
+      if (side[j] && this.talk.has(s) && !moved.has(s) && !moved.has(seat)) return s;
+    }
+    return null;
+  }
+
   #do(actor, id, target, player = null, tallyAt = actor.station) {
     const r = this.flight.act({ id, target: target ?? undefined, actor });
     if (r.kind === 'none' || r.kind === 'repeat') return r;
@@ -467,6 +545,8 @@ export class CrewSession {
       if (id === 'check_lav' && w.secure) w.secure.lav = true;
       if (id === 'sit_jumpseat') w.seated[target] = true;
       if (id === 'start_briefing') w.briefing.started = true;
+      if (id === 'sign_in') w.briefing.signed[target] = true;
+      if (id === 'search_zone') w.searched[target] = true;
       if (id === 'answer_safety') w.briefing.answered[target] = true;
       if (id === 'go_to_aircraft') {
         w.briefing.go = true;
@@ -484,17 +564,22 @@ export class CrewSession {
       if (id === 'brief_exit_row' && inExitRow) {
         inExitRow.briefed = true;
         inExitRow.unfit = fw.exitRow.unfit.find((u) => u.seat === target)?.kind ?? null; // you only find out by asking
+        // the answer, out loud; asking the child, the parent cuts in
+        this.#say(target, this.talk.exit(target, 'answer', inExitRow.unfit ?? 'fit', inExitRow.child), actor.station);
+        if (inExitRow.child && inExitRow.with) this.#say(inExitRow.with, this.talk.exit(inExitRow.with, 'cutIn'), actor.station);
       }
       if (id === 'reseat_passenger' && inExitRow) {
         inExitRow.moved = true;
+        inExitRow.movedAt = this.flight.t; // (screens walk them over from then on)
         inExitRow.to = fw.exitRow.unfit.find((u) => u.seat === target)?.to ?? null;
+        this.#say(target, this.talk.exit(target, 'moved', inExitRow.unfit ?? 'fit', inExitRow.child), actor.station);
       }
       if (b.mixup) {
         if (id === 'check_boarding_pass') {
           b.mixup.checked[target.startsWith('sit:') ? 'sit' : 'stand'] = true;
           if (b.mixup.checked.sit && b.mixup.checked.stand) b.mixup.wrong = fw.mixup.wrong; // both passes read: now we know
         }
-        if (id === 'reseat_passenger' && target === fw.mixup.wrong) { b.mixup.resolved = true; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to; }
+        if (id === 'reseat_passenger' && target === fw.mixup.wrong) { b.mixup.resolved = true; b.mixup.movedAt = this.flight.t; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to; }
       }
       if (b.bag) {
         if (id === 'tag_bag') b.bag.state = 'tagged';
@@ -523,11 +608,19 @@ export class CrewSession {
         if (id === 'extinguish') w.fire.state = 'out';
         if (id === 'pour_water') w.fire.state = 'cooled';
         if (id === 'bag_device') w.fire.state = 'bagged';
+        // the passengers next to it: shown to a free seat as far from the fire as there is (screens walk them there)
+        if (id === 'move_passengers' && w.fire.movedAt == null) {
+          w.fire.movedAt = this.flight.t;
+          w.fire.movedTo = this.#spareSeat(parseInt(w.fire.seat, 10));
+        }
       }
     }
     // a passenger moved for no reason stays where they are, and is not pleased
     if (r.kind === 'violation' && r.rule === 'moved_right' && w.boarding.mixup) w.boarding.mixup.upset = target;
-    if (r.kind === 'violation' && r.rule === 'moved_fit') { const p = w.boarding.exitRow.find((x) => x.seat === target); if (p) p.upset = true; }
+    if (r.kind === 'violation' && r.rule === 'moved_fit') {
+      const p = w.boarding.exitRow.find((x) => x.seat === target);
+      if (p) { p.upset = true; this.#say(target, this.talk.exit(target, 'moved', 'fit'), actor.station); }
+    }
     if (r.kind === 'violation' && r.rule === 'slide_fired' && w.doors[target]) {
       w.doors[target].open = true;
       w.doors[target].slide = true;

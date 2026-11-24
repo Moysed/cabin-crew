@@ -22,7 +22,7 @@ function flightAt(seed, when) {
 }
 
 test('the warning comes before the turbulence, and its steps can be done from then on', () => {
-  const { f, turb } = flightAt(11, (e) => e.warnAt + 2);
+  const { f, turb } = flightAt(12, (e) => e.warnAt + 2);
   assert.equal(turb.opensAt - turb.warnAt, TURBULENCE_WARN);
   assert.equal(turb.state, 'warned');
   const hints = f.hints().filter((h) => h.run === 'turbulence');
@@ -52,7 +52,7 @@ test('the warning comes before the turbulence, and its steps can be done from th
 });
 
 test('a crew that had everything ready: the turbulence still lasts its time, and nothing was late', () => {
-  const { f, turb } = flightAt(11, (e) => e.warnAt + 1);
+  const { f, turb } = flightAt(12, (e) => e.warnAt + 1);
   f.act({ id: 'pa_seatbelts', actor: PURSER });
   f.act({ id: 'brake_cart', actor: FA });
   for (const seat of f.world.turbulence.unbelted) f.act({ id: 'fasten_belt', target: seat, actor: FA });
@@ -69,7 +69,7 @@ test('a crew that had everything ready: the turbulence still lasts its time, and
 });
 
 test('a warning nobody acted on: everything is still to do when it begins', () => {
-  const { f, turb } = flightAt(11, (e) => e.opensAt + 1);
+  const { f, turb } = flightAt(12, (e) => e.opensAt + 1);
   assert.equal(turb.state, 'open');
   const w = f.warning();
   assert.equal(w.ahead, 0);
@@ -149,4 +149,24 @@ test('awards: the Purser who passed the warning on, and the one who did not', ()
   const kept = crewReport([tally('L1', { kept: 1, acts: { extinguish: 1 } }), tally('R1', {})]).crew;
   assert.equal(kept[0].award.id, 'secret');
   assert.deepEqual(kept[0].also.map((x) => x.en), ['Firefighter', 'By the Book']);
+});
+
+test('clear-air turbulence: nothing on the forecast, no call to the Purser before, it simply starts', () => {
+  const f = new Flight({ seed: 11, crew: CREW });
+  f.start(0);
+  assert.equal(f.world.turbulence.forecast, false);
+  assert.equal(f.world.story.turb, null, 'no window at the briefing');
+  assert.match(f.world.story.captain[1].en, /clear-air turbulence comes without warning/);
+  const turb = f.entries.find((e) => e.key === 'turbulence');
+  assert.equal(turb.warnAt, null, 'the Captain cannot warn of what nobody can see');
+});
+
+test('forecast turbulence: the Captain gives a window around when it comes, not the minute', () => {
+  for (const seed of [12, 51, 52, 4, 9]) {
+    const f = new Flight({ seed, crew: CREW });
+    f.start(0);
+    const w = f.world.story.turb;
+    assert.ok(w && w.to - w.from >= 10, `seed ${seed}: a window, not a minute: ${JSON.stringify(w)}`);
+    assert.notEqual(f.entries.find((e) => e.key === 'turbulence').warnAt, null, 'and the call to the Purser before');
+  }
 });

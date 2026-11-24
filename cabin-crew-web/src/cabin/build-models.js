@@ -7,9 +7,9 @@
 import { buildRowLabels } from './row-labels.js';
 import * as THREE from 'three';
 import {
-  CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, LAV2, AFT_GALLEY, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
+  CABIN, ROWS, SEAT_X, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, LAV2, AFT_GALLEY, BINS, DEMO_ORDER, DEMO_ON_CART, DEMO_TOP,
   EXIT_HATCH, EXIT_ROW, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, SOCKET, place, wallYaw, seatAt, sitAt,
-  BIN_OPEN, faultAt,
+  BIN_OPEN, faultAt, SEARCH_SPOTS,
 } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
@@ -27,17 +27,21 @@ export const HOLD_MODEL = {
   coffee: 'coffee-pot', blanket: 'blanket', sickbag: 'sick-bag', bag: 'big-bag',
 };
 const DRINK_MODEL = { water: 'water-bottle', juice: 'juice-carton', coffee: 'coffee-pot' };
-// the demo props are made life size; on the stand each is shrunk to fit its spot (0.22 x 0.26 m)
+// the demo props are made life size; DEMO_SCALE shrinks each to a 0.22 x 0.26 m spot, and the cart's top halves that
 const DEMO_SCALE = { belt: 0.5, exits: 0.75, mask: 0.6, vest: 0.46, card: 0.8, devices: 1 };
+const DEMO_ON_CART_SCALE = 0.5; // (on the cart's top each prop is half its stand size: about 0.11 x 0.13 m)
 // the order is the cast of talk.js (who speaks with which voice): keep the two in step
 export const PAX_LOOKS = ['passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-seated-e', 'passenger-seated-f'];
-const STAND_LOOKS = ['passenger-standing-a', 'passenger-standing-b'];
+const STAND_LOOKS = PAX_LOOKS.map((id) => id.replace('seated', 'standing')); // (each seated look's own standing twin)
+// The exit-row child walks on as herself too: her standing model is built at an adult's size (so the walk fits it) and
+// drawn at CHILD_K, the size of passenger-child-seated. Her steps are CHILD_K as long, so her walk cycle runs 1 / CHILD_K
+// as fast (no sliding feet), and she sits CHILD_LIFT higher: an adult drops to a 0.5 m hip, her seated model's is 0.43.
+const CHILD_STAND = 'passenger-child-standing', CHILD_K = 0.72, CHILD_LIFT = 0.43 - 0.5 * CHILD_K;
 const SEAT_YAW = Math.PI; // the models face +Z, the seats face the nose (-Z)
 const RECLINE = -0.35, TRAY_DOWN = -1.4;
-const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** A passenger's look, fixed by their seat (or figure key) for the whole flight. */
 export const paxLook = (key, { standing = false, child = false } = {}) =>
-  standing ? STAND_LOOKS[hash(key) % 2] : child ? 'passenger-child-seated' : PAX_LOOKS[castIndex(key) % PAX_LOOKS.length];
+  standing ? (child ? CHILD_STAND : STAND_LOOKS[castIndex(key) % STAND_LOOKS.length]) : child ? 'passenger-child-seated' : PAX_LOOKS[castIndex(key) % PAX_LOOKS.length];
 
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 const T = (p) => new THREE.Matrix4().makeTranslation(p[0], p[1], p[2]);
@@ -279,9 +283,10 @@ export function buildModelCabin(lib) {
     const st = STATION[station], [sx, sy] = SOCKET.rack.slots[i];
     return matrixAt(st.rack.x, 0, st.rack.z, st.rack.yaw).multiply(T([sx, sy + 0.04, 0.13]));
   };
-  const demoTagM = (i) => { const [px, py] = SOCKET.demoStand.pegs[i]; return matrixAt(DEMO_STAND.x + px + 0.08, py + 0.03, DEMO_STAND.z + 0.12); };
+  // a demo prop's tag: on the cart's top beside it, wherever the cart is now
+  const demoTagM = (i) => { const [x, z] = DEMO_ON_CART[DEMO_ORDER[i]]; cartGroup.updateWorldMatrix(true, false); return cartGroup.matrixWorld.clone().multiply(T([x + 0.06, DEMO_TOP + 0.01, z])); };
 
-  // ------------------------------------------------------------------ galley, lavatory, rear locker, demo stand
+  // ------------------------------------------------------------------ galley, lavatory, rear locker
   const gm = GALLEY.model;
   // Both galleys (front F, aft A): the still shells merge with the cabin; the oven doors, drawers, locker doors and the
   // coffee jug are one merged mesh per galley (2 draws), rebuilt when a hand lets go of one (a held one is its own mesh).
@@ -538,14 +543,17 @@ export function buildModelCabin(lib) {
   const l2 = LAV2.model, lav2M = matrixAt(l2.x, 0, l2.z, l2.yaw).multiply(new THREE.Matrix4().makeScale(l2.mirror ? -1 : 1, 1, 1));
   const lavE = lavatory(lav2M, true);
   for (const sg of [lavE.mid.userData.named['lav-sign'], lavE.door.shutSign]) sg?.material.color.set(PALETTE.green);
-  interactable('lav2', 'lav', 'E', lavE.mid, { door: lavE.door });
+  // a lav's spot is its middle, the height of the door handle (the model's own origin is on the floor, where no hand
+  // reaches to open it: Mond 2026-11-24 sweep)
+  const atMiddle = (it) => { new THREE.Box3().setFromObject(it.mesh).getCenter(it.pos); it.spot = it.mesh.worldToLocal(it.pos.clone()); };
+  atMiddle(interactable('lav2', 'lav', 'E', lavE.mid, { door: lavE.door }));
   for (const [k, lav] of [['D', lavD], ['E', lavE]]) {
     interactable(`tap:${k}`, 'fixture', k, lav.tap, { use: fxUse(`tap:${k}`, lav.fx.tap) });
     interactable(`flush:${k}`, 'fixture', k, lav.flush, { use: fxUse(`flush:${k}`, lav.fx.flush) });
   }
   const lavSign = lavMid.userData.named['lav-sign'] ?? null;
   const lavHandle = lavMid;
-  interactable('lav', 'lav', null, lavMid, { door: lavDoor });
+  atMiddle(interactable('lav', 'lav', null, lavMid, { door: lavDoor }));
 
   const lk = LOCKER.model;
   stat.add('rear-locker', matrixAt(lk.x, lk.y, lk.z, lk.yaw));
@@ -555,25 +563,6 @@ export function buildModelCabin(lib) {
   const sickbag = own('sick-bag', { x: LOCKER.sickbag.x, y: LOCKER.sickbag.base, z: LOCKER.sickbag.z }, lk.yaw);
   root.add(sickbag);
   interactable('locker:sickbag', 'pickup', 'sickbag', sickbag);
-
-  stat.add('demo-stand', matrixAt(DEMO_STAND.x, 0, DEMO_STAND.z));
-  for (const id of DEMO_ORDER) {
-    const p = demoAt(id);
-    if (id === 'belt') { // two halves: the tongue end (the demo prop) and the buckle end, fastened on the stand
-      const l = lib.mesh('demo-belt-l', { own: true }), r = lib.mesh('demo-belt-r', { own: true }), k = DEMO_SCALE.belt;
-      l.position.set(p.x, p.y, p.z); l.scale.setScalar(k);
-      r.position.set(p.x + 0.03 * k, p.y, p.z); r.scale.setScalar(k);
-      root.add(l, r);
-      interactable('demo:belt', 'demo', 'belt', l);
-      interactable('demo:belt:r', 'beltend', 'belt', r);
-      continue;
-    }
-    const m = lib.mesh(`demo-${id}`, { own: true, centred: true });
-    m.position.set(p.x, p.y, p.z);
-    m.scale.setScalar(DEMO_SCALE[id] ?? 1);
-    root.add(m);
-    interactable(`demo:${id}`, 'demo', id, m);
-  }
 
   // the exit row: the hatches are in wall-module-exit; the floor label stays (it says which row)
   const exitFloor = canvasPlane(0.58, 0.4, { ppm: 300 });
@@ -628,7 +617,29 @@ export function buildModelCabin(lib) {
   brake.position.set(SOCKET.cart.brake[0], SOCKET.cart.brake[1] + 0.02, SOCKET.cart.brake[2]);
   cartGroup.add(brake);
   interactable('cart:brake', 'brake', null, brake);
-  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake', 'cart:cup'] };
+  // the safety-demo props, lying flat on the cart's top (layout.js DEMO_ON_CART), shrunk to fit; in a hand they are
+  // life size (hands.js). They ride with the cart.
+  const demoParts = [];
+  for (const id of DEMO_ORDER) {
+    const [x, z] = DEMO_ON_CART[id], k = (DEMO_SCALE[id] ?? 1) * DEMO_ON_CART_SCALE;
+    if (id === 'belt') { // two halves: the tongue end (the demo prop) and the buckle end, fastened
+      const l = lib.mesh('demo-belt-l', { own: true }), r = lib.mesh('demo-belt-r', { own: true });
+      // (upright, as it hung on the old stand: hands.js clicks the tongue into the buckle in that frame)
+      for (const [m, dx] of [[l, 0], [r, 0.03 * k]]) { m.position.set(x + dx, DEMO_TOP, z); m.scale.setScalar(k); cartGroup.add(m); }
+      interactable('demo:belt', 'demo', 'belt', l);
+      interactable('demo:belt:r', 'beltend', 'belt', r);
+      demoParts.push('demo:belt', 'demo:belt:r');
+      continue;
+    }
+    const m = lib.mesh(`demo-${id}`, { own: true, centred: true });
+    m.position.set(x, DEMO_TOP + 0.012, z);
+    m.rotation.x = -Math.PI / 2; // face up
+    m.scale.setScalar(k);
+    cartGroup.add(m);
+    interactable(`demo:${id}`, 'demo', id, m);
+    demoParts.push(`demo:${id}`);
+  }
+  const cart = { group: cartGroup, body: cartBody, brake, parts: ['cart', ...CART_DRINKS.map((d) => `cart:${d}`), 'cart:brake', 'cart:cup', ...demoParts] };
   const bay = hitBox(0.34, 0.86, 0.05); // the drinks cart bay door (with the coral band) in the galley model
   bay.position.set(CART_BAY.x, CART_BAY.y, CART_BAY.z + 0.01);
   root.add(bay);
@@ -644,6 +655,15 @@ export function buildModelCabin(lib) {
   handover.visible = false;
   root.add(handover);
   interactable('bag:door', 'handover', null, spot);
+
+  // ------------------------------------------------------------------ the security search: one spot per zone
+  for (const [zone, z] of Object.entries(SEARCH_SPOTS)) {
+    const m = hitBox(z.w, z.h, z.d);
+    m.position.set(z.x, z.y, z.z);
+    m.raycast = () => {}; // (only a glow that says where: the compartments behind it are opened one at a time, by click or hand)
+    root.add(m);
+    interactable(`search:${zone}`, 'search', zone, m);
+  }
 
   // ------------------------------------------------------------------ "fasten seatbelt" signs, hanging from the ceiling
   const signGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#77797c' });
@@ -758,7 +778,7 @@ export function buildModelCabin(lib) {
       switch (f.kind) {
         case 'seatback': { // push it upright: it turns about its hinge at the seat
           const H = seatM(f.seat).multiply(T(SOCKET.seatBase.back)), C = centred('seat-back');
-          return { mode: 'path', pose: (u) => H.clone().multiply(RX(RECLINE * (1 - u))).multiply(C) };
+          return { mode: 'path', pose: (u) => { riders(`back:${f.seat}`, 1 - u); return H.clone().multiply(RX(RECLINE * (1 - u))).multiply(C); } };
         }
         case 'tray': { // fold it up against the seat back ahead, about its hinge
           const id = `${p.row}${s.letter}`, H = backM(id).multiply(T(SOCKET.seatBack.tray)), C = centred('seat-tray');
@@ -766,7 +786,7 @@ export function buildModelCabin(lib) {
         }
         case 'bin': { // swing the door down shut
           const H = binM(s.row, -1).multiply(T(SOCKET.bin.door)), C = centred('bin-door');
-          return { mode: 'path', pose: (u) => H.clone().multiply(RX(BIN_OPEN * (1 - u))).multiply(C) };
+          return { mode: 'path', pose: (u) => { riders(`bin:${s.row}:-1`, 1 - u); return H.clone().multiply(RX(BIN_OPEN * (1 - u))).multiply(C); } };
         }
         case 'shade': { // slide it up into the wall above the window
           const b = lib.info('window-shade').bounds, h = b.max[1] - b.min[1], C = centred('window-shade');
@@ -821,6 +841,20 @@ export function buildModelCabin(lib) {
     ...Object.fromEntries(Object.entries(GAL_MODEL).map(([kind, model]) => [kind, { model, u: (k) => galU.get(`${kind}:${k}`) ?? 0, raw: (k, u) => galM(kind, k, u) }])),
   };
   const split = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+  /**
+   * What rides on a part, put where the part is NOW (u of the way), every frame the part moves: the "3 ABC" label on
+   * a bin door, the tray table on a seat back. A part that moves is drawn by a mesh of its own while the things on it
+   * stay instances, so before this they sat still and jumped when it stopped (Mond 2026-11-24: "it warps when the
+   * animation ends, make it realtime").
+   */
+  const riders = (key, u) => {
+    const [kind, k] = split(key);
+    if (kind === 'bin') { const [r, sd] = k.split(':').map(Number); rowLabels.userData.follow(r, sd, binDoorM(r, sd, u)); }
+    else if (kind === 'back' && seatIndex.has(k) && !ownTray.has(k)) {
+      seatTray.setMatrixAt(seatIndex.get(k), backM(k, u).multiply(T(SOCKET.seatBack.tray)).multiply(RX(TRAY_DOWN * (trayU.get(k) ?? 0))));
+      seatTray.instanceMatrix.needsUpdate = true;
+    }
+  };
   const centreOf = (model) => { const b = lib.info(model).bounds; return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2]; };
   // where a hand takes each part (model frame): the top of a seat back, a tray's middle, a bin door's latch, a shade's pull
   const GRIP = {
@@ -856,7 +890,7 @@ export function buildModelCabin(lib) {
     const [kind, k] = split(key), P = PART[kind];
     const c = centreOf(P.model);
     const mesh = lib.mesh(P.model, { own: true, centred: true });
-    const pose = (u) => P.raw(k, u).multiply(T(c));
+    const pose = (u) => { riders(key, u); return P.raw(k, u).multiply(T(c)); };
     pose(u0).decompose(mesh.position, mesh.quaternion, mesh.scale);
     setPart(key, u0, true);
     owned.set(key, mesh);
@@ -1014,23 +1048,41 @@ export function buildModelCabin(lib) {
 
 /** Passengers: one instanced mesh per look, and single meshes for the ones you can reach. */
 function createPeopleDraw(lib, root) {
-  const CAP = { 'passenger-child-seated': 4, 'passenger-standing-a': 8, 'passenger-standing-b': 8 }; // (boarding: a queue in the aisle)
-  const looks = [...PAX_LOOKS, 'passenger-child-seated', ...STAND_LOOKS];
+  const CAP = { 'passenger-child-seated': 4, [CHILD_STAND]: 4, ...Object.fromEntries(STAND_LOOKS.map((id) => [id, 8])) }; // (boarding: a queue in the aisle)
+  const looks = [...PAX_LOOKS, 'passenger-child-seated', ...STAND_LOOKS, CHILD_STAND];
   const ims = new Map(looks.map((id) => [id, lib.instanced(id, CAP[id] ?? 40)]));
   for (const im of ims.values()) { im.count = 0; im.visible = false; root.add(im); }
+  // the standing ones walk on: each instance has its walk (pax-life.js paxWalk: cycle, walking, sitting down, their own number)
+  for (const id of [...STAND_LOOKS, CHILD_STAND]) {
+    const im = ims.get(id);
+    if (!im) continue;
+    const g = im.geometry.clone();
+    g.setAttribute('paxWalk', new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 4), 4));
+    im.geometry = g;
+    if (im.userData.outline) im.userData.outline.geometry = g;
+  }
   let n = new Map();
   const m4 = new THREE.Matrix4();
+  // one standing still (not walking on): a number from where they stand, which does not change while they stand there
+  const standSeed = (x, z) => { const s = Math.sin(Math.round(x * 10) * 12.9898 + Math.round(z * 10) * 78.233) * 43758.5453; return 0.05 + 0.9 * (s - Math.floor(s)); };
   return {
     begin() { n = new Map(); },
     add(look, fig) {
       const im = ims.get(look), i = n.get(look) ?? 0;
       if (!im || i >= im.instanceMatrix.count) return;
-      im.setMatrixAt(i, matrixAt(fig.x, fig.y ?? 0, fig.z, fig.yaw ?? SEAT_YAW, 0, 1, m4)); // (a passenger walking on: their own way)
+      const kid = look === CHILD_STAND, k = kid ? CHILD_K : 1, w = fig.walk;
+      im.setMatrixAt(i, matrixAt(fig.x, (fig.y ?? 0) + (kid ? CHILD_LIFT * (w?.sit ?? 0) : 0), fig.z, fig.yaw ?? SEAT_YAW, fig.pitch ?? 0, k, m4, fig.roll ?? 0)); // (a passenger walking on: their own way)
+      im.geometry.attributes.paxWalk?.setXYZW(i, (w?.u ?? 0) / k, w?.amt ?? 0, w?.sit ?? 0, w?.seed ?? 1 + standSeed(fig.x, fig.z)); // (standing still: 1 + their number, the pass held up)
       n.set(look, i + 1);
     },
-    end() { for (const [id, im] of ims) { im.count = n.get(id) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; } },
+    end() {
+      for (const [id, im] of ims) {
+        im.count = n.get(id) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true;
+        if (im.geometry.attributes.paxWalk) im.geometry.attributes.paxWalk.needsUpdate = true;
+      }
+    },
     /** A passenger you can reach: their own mesh (it glows on its own). */
-    bodyMesh(look, fig) { return lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW); },
+    bodyMesh(look, fig) { const m = lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW); if (look === CHILD_STAND) m.scale.multiplyScalar(CHILD_K); return m; },
     /** The boarding pass a passenger holds up (read: paler green). */
     passMesh(p, fig, read) {
       const m = lib.mesh('boarding-pass', { own: true });

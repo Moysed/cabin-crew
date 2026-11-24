@@ -3,16 +3,20 @@
 // crew room (layout.js canStand: two separate scenes, a fade takes you from one to the other). Seats do not stop you.
 import * as THREE from 'three';
 import { CABIN, BLOCKS, canStand } from './cabin/layout.js';
+import { holdToggle } from './stick-toggle.js';
 
 const R = 0.25; // body radius
 const SPEED = 2.2; // m/s
 
-export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
+export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks }) {
   camera.position.set(0, CABIN.eye, 0);
   rig.add(camera);
   const keys = new Set();
   let yaw = 0, pitch = 0;
-  const api = { enabled: true, locked: false };
+  // walking on or off: hold A + B a second, the headset's A + B on the keyboard (stick-toggle.js). While B is down,
+  // A does not strafe, so the combo does not walk you into a seat.
+  const api = { enabled: true, locked: false, sticks: true };
+  const sticksHold = holdToggle();
 
   dom.addEventListener('click', () => {
     if (!api.enabled) return;
@@ -57,10 +61,12 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey }) {
   Object.assign(api, {
     update(dt) {
       if (!api.enabled) return;
-      const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      if (keys.has('KeyQ')) yaw += dt * 1.8;
-      if (keys.has('KeyE')) yaw -= dt * 1.8;
+      if (sticksHold.step(keys.has('KeyA') && keys.has('KeyB'), dt)) { api.sticks = !api.sticks; onSticks?.(api.sticks); }
+      const go = api.sticks && !keys.has('KeyB');
+      const f = !go ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const s = !go ? 0 : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      if (go && keys.has('KeyQ')) yaw += dt * 1.8;
+      if (go && keys.has('KeyE')) yaw -= dt * 1.8;
       if (f || s) {
         const n = Math.hypot(f, s);
         const from = { x: rig.position.x, z: rig.position.z };

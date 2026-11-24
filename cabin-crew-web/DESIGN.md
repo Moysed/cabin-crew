@@ -315,6 +315,8 @@ None in the web sense. The handset is the only menu: a centred board of full-wid
 ### Job Row (signature)
 A board row: pictogram (dim; amber when timed; amber ink on an amber row when under 10 s; red when late), the verb text, the time at right. Rows are keyed and patched in place so a row already up never flips again; a new row flips in once (0.42 s rotateX from -88deg).
 
+**One at a time** (src/hud.js rowsFor): the board holds at most 4 of my rows; the rest are a dim "+N" line under them (counted against the 4 slots, so it does not jump while a slot refills). The top row is the one to do now: lifted to row-hi, 600 weight (an amber row stays amber). A phase starts on a clean board and its rows flip in 70 ms apart. A row I finish turns into a green tick with dim text and no chip, holds 600 ms, flaps away (0.2 s rotateX to 88deg, ease-in), the rows below slide up (FLIP, 0.18 s) and the next row flips into the free slot. A row pushed out by a more urgent one just flaps away, with no tick. The headset boards do the same at their 4 Hz redraw: 3 or 4 rows, one more revealed per tick on a new phase, a green tick held 600 ms, a "+N" line.
+
 ### Message Line
 In flight a message is the board's own message line at the foot of the flight board: lifted rows, newest on top, two at most, red ground when bad. Outside flight the #toasts stack remains (four at most, tile lift) but is hidden over the lobby, the handset and the debrief. On a headset board it is one row without a rule. (Deliberate departure from a floating toast stack.)
 
@@ -325,7 +327,7 @@ The one loud thing: a red-ground banner at top centre with a red code block (war
 The lobby station rows and the debrief crew cards: a lifted row with the station code on the left (or a plane-and-code stub on the right in the debrief), a dashed perforation before the stub, and an inset cream ring on mine.
 
 ### Split-flap Entrance
-Phase titles are cut into Thai-safe grapheme clusters (Intl.Segmenter) and each drops in once (0.36 s, 22 ms apart on the board, 0.4 s and 30 ms apart on the flap card, ease cubic-bezier(0.16, 1, 0.3, 1)). All of it is off under prefers-reduced-motion, along with button transitions.
+Phase titles are cut into Thai-safe grapheme clusters (Intl.Segmenter) and each drops in once (0.36 s, 22 ms apart on the board, 0.4 s and 30 ms apart on the flap card, ease cubic-bezier(0.16, 1, 0.3, 1)). All of it follows one switch (src/motion.js, `html[data-motion]`): the OS's reduced-motion setting, unless the URL says `?motion=1` or `?motion=0` (remembered in the browser; `?motion=auto` forgets it). A PC with animations turned off in Windows reports reduced motion, so a demo there needs `?motion=1`. With motion off the board keeps its states (the green tick still holds) and only the movement goes.
 
 ## Do's and Don'ts
 

@@ -4,11 +4,16 @@
 // answer, the drink they ordered, what the call bell was for), boarding passes, the oversized bag, open belts and
 // call lights. Like view.js it keeps meshes, never its own idea of the game.
 import * as THREE from 'three';
-import { PAX, sitAt, standAt, passAt, beltAt, bagAt, BAG } from './layout.js';
+import { PAX, sitAt, standAt, passAt, beltAt, bagAt, BAG, fireNeighbour, BRIDGE, BRIDGE_STUB } from './layout.js';
 import { PALETTE, text } from './build.js';
 import { paxLook } from './build-models.js';
 import { t, L, drinkName } from '../i18n.js';
 import { hitBox } from './models.js';
+import { WALK_STEP, strideOf, speedOf } from './pax-life.js';
+import { thrown, JOLTS, THROW_S } from './jolts.js';
+import { sayAloud } from './pax-voice.js';
+import { CAST, castIndex } from '../../../cabin-crew-core/src/talk.js';
+const SEAT_YAW = Math.PI; // (build-models.js: the seated models face the nose)
 import { NO_PASSENGERS } from '../../../cabin-crew-core/src/session.js';
 
 const CAP = 40; // 30 passengers, plus room to spare
@@ -30,6 +35,9 @@ export function figuresOf(flight) {
   for (const seat of flight?.passengers ?? []) { const p = sitAt(seat); if (p) out.set(seat, p); }
   const b = flight?.world?.boarding;
   for (const e of b?.exitRow ?? []) if (e.moved && e.to) out.set(e.seat, sitAt(e.to));
+  // the one beside a battery fire, once moved: in the seat they were shown to (session.js #spareSeat)
+  const fire = flight?.world?.fire, fn = fire?.movedTo ? fireNeighbour(fire.seat) : null;
+  if (fn && out.has(fn)) out.set(fn, sitAt(fire.movedTo));
   const m = b?.mixup;
   if (m) {
     const X = m.seat;
@@ -52,10 +60,12 @@ export function figuresOf(flight) {
 const WALK = 0.9; // m/s
 const STEP_BEHIND = 0.75; // m to the back of the one ahead
 const STOW = 1.6; // s at the row: the bag up, then sit
+// They come up the jet bridge (Mond 2026-11-24): out of the gate lounge at its far end (crew-room.js stub), along its middle, in through door L1, round into the aisle.
+const BRIDGE_IN = [BRIDGE.x1 - BRIDGE_STUB - 0.5, -4.2]; // (just inside the gate lounge, through its door)
 const DOOR_IN = [-2.5, -4.2], AISLE_IN = [0, -3.75]; // in the jet bridge, outside door L1; the aisle by the galley
 function walkPath(seat) {
   const a = standAt(seat);
-  return a ? [DOOR_IN, AISLE_IN, [0, a.z]] : null;
+  return a ? [BRIDGE_IN, DOOR_IN, AISLE_IN, [0, a.z]] : null;
 }
 const legLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const pathLen = (p) => p.slice(1).reduce((n, q, i) => n + legLen(p[i], q), 0);
@@ -71,7 +81,13 @@ function along(p, s) {
   }
   return null;
 }
-const bob = (s) => 0.02 * Math.abs(Math.sin((s * Math.PI) / 0.65)); // a step every 65 cm
+// How they walk (pax-life.js poses it in the shader): the walk cycle is the distance gone in steps, so the feet keep
+// pace with the ground whatever the speed, and stop with them when the queue stops. walk.amt eases in and out (a
+// passenger held up in the queue stands), walk.sit is them sitting down at their row before they become a seated figure.
+const cycleAt = (s, g) => s / (2 * WALK_STEP * strideOf(g)); // (each walker's own stride: pax-life.js strideOf)
+const EASE_WALK = 7; // per second: from standing to walking (and back) in about a third of a second
+const SIT_T = 0.8; // s: the end of their time at the row (STOW) is sitting down
+const smooth01 = (k) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 
 export function createPeople(cabin) {
   // the model look draws people with the passenger models (build-models.js); the greybox with a box and a ball
@@ -106,6 +122,7 @@ export function createPeople(cabin) {
   let info = { drawn: 0, seated: 0, standing: 0 };
   let clock = () => 0; // flight seconds now (main.js: the room's clock)
   let board = null; // { start, t, walkers: [{ seat, at, path, len, s, stow, seated }] } while boarding plays
+  let moving = false; // someone shown to another seat is still walking there (withBoarding)
   let boardSig = ''; // who is on board and who has sat: a change redraws everything (labels, specials, talk)
   let lastOpts = {};
 
@@ -119,7 +136,7 @@ export function createPeople(cabin) {
         start: f.phase.startsAt, t: 0,
         walkers: Object.entries(arrive).sort((a, b) => a[1] - b[1]).map(([seat, at]) => {
           const path = walkPath(seat);
-          return { seat, at, path, len: path ? pathLen(path) : 0, s: 0, stow: STOW, seated: !path };
+          return { seat, at, path, len: path ? pathLen(path) : 0, s: 0, stow: STOW, seated: !path, amt: 0, v: WALK * speedOf(seedOf(seat)) }; // (their own pace: pax-life.js GAITS)
         }),
       };
     }
@@ -130,14 +147,54 @@ export function createPeople(cabin) {
       for (const w of board.walkers) {
         if (w.seated) continue;
         if (board.t < w.at) break; // (in order: nobody after them is in yet either)
+        const s0 = w.s;
         if (w.s < w.len) {
           const limit = ahead ? Math.min(w.len, ahead.s - STEP_BEHIND) : w.len;
-          w.s = Math.max(w.s, Math.min(limit, w.s + WALK * dt));
+          w.s = Math.max(w.s, Math.min(limit, w.s + w.v * dt));
         } else if ((w.stow -= dt) <= 0) { w.seated = true; continue; }
+        // walking while they get somewhere (a stop in the queue: they stand)
+        w.amt += ((w.s > s0 + 1e-5 ? 1 : 0) - w.amt) * Math.min(1, dt * EASE_WALK);
         ahead = w;
       }
     }
     return board;
+  }
+  /** A passenger's own number (0.05 to 0.95) from their seat: the same all the way down the aisle (pax-life.js h). */
+  const seedOf = (k) => {
+    let x = 0x811c9dc5;
+    for (const ch of String(k)) x = Math.imul(x ^ ch.charCodeAt(0), 0x01000193); // (FNV-1a, then mixed: "3C" and "3D" land far apart)
+    x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12;
+    return 0.05 + 0.9 * ((x >>> 0) / 4294967296);
+  };
+  /**
+   * Someone shown to another seat, u seconds after the room moved them: up out of their seat (from.sit) or from where
+   * they stand in the aisle (from.stand), along the aisle, and down into seat `to`. Null when they are done (seated).
+   */
+  function moverAt(key, from, to, u) {
+    if (u < 0) return null;
+    const seed = seedOf(key), v = WALK * speedOf(seed);
+    const fromSeat = from.sit ?? from.stand, s0 = standAt(fromSeat), s1 = standAt(to), seatFrom = sitAt(fromSeat), seatTo = sitAt(to);
+    if (!s0 || !s1 || !seatTo) return null;
+    const up = from.sit && seatFrom ? SIT_T : 0;
+    const path = [[s0.x, s0.z], [0, s0.z], [0, s1.z], [s1.x, s1.z]].filter((p, i, a) => i === 0 || legLen(a[i - 1], p) > 0.02);
+    const len = pathLen(path), walkT = len / v;
+    const side = (seat) => Math.atan2(Math.sign(seat?.x ?? 1), 0); // (facing the seat, from the aisle)
+    const seatYaw = (seat) => { const y0 = side(seat); return y0 + ((y0 > 0 ? Math.PI : -Math.PI) - y0); };
+    if (u < up) { // getting up: sitting down played backwards
+      const k = 1 - u / SIT_T, go = smooth01(k / 0.7), y0 = side(seatFrom);
+      return { x: s0.x + (seatFrom.x - s0.x) * go, z: s0.z + (seatFrom.z - s0.z) * go, yaw: y0 + (seatYaw(seatFrom) - y0) * go, y: 0,
+        walk: { u: 0, amt: 0, sit: smooth01((k - 0.25) / 0.75), seed }, standing: true, walking: true, seat: null };
+    }
+    const s = (u - up) * v;
+    if (len > 0.02 && s < len) {
+      const at = along(path, s);
+      return { x: at.x, z: at.z, yaw: at.yaw, y: 0, walk: { u: cycleAt(s, seed), amt: smooth01(Math.min(s, len - s) / 0.3), sit: 0, seed }, standing: true, walking: true, seat: null };
+    }
+    const k = (u - up - walkT) / SIT_T;
+    if (k >= 1) return null;
+    const go = smooth01(k / 0.7), y0 = side(seatTo);
+    return { x: s1.x + (seatTo.x - s1.x) * go, z: s1.z + (seatTo.z - s1.z) * go, yaw: y0 + (seatYaw(seatTo) - y0) * go, y: 0,
+      walk: { u: cycleAt(len, seed), amt: 0, sit: smooth01((k - 0.25) / 0.75), seed }, standing: true, walking: true, seat: null };
   }
   /** The snapshot's figures, with boarding on top: not in yet (gone), walking on (standing, their own way). */
   function withBoarding(f, figs) {
@@ -147,20 +204,50 @@ export function createPeople(cabin) {
         if (w.seated || !figs.has(w.seat)) continue;
         if (b.t < w.at) { figs.delete(w.seat); continue; }
         const moving = w.s < w.len;
-        const at = moving ? along(w.path, w.s) : { ...along(w.path, w.len), yaw: Math.atan2(Math.sign(sitAt(w.seat)?.x ?? 1), 0) };
-        figs.set(w.seat, { x: at.x, z: at.z, yaw: at.yaw, y: moving && w.s > 0 ? bob(w.s) : 0, standing: true, walking: true, seat: null });
+        const seed = seedOf(w.seat), walk = { u: cycleAt(w.s, seed), amt: w.amt, sit: 0, seed };
+        let at;
+        if (moving) at = along(w.path, w.s);
+        else { // at their row: facing the seat (the bag goes up), then a step in and down into it
+          const end = along(w.path, w.len), seat = sitAt(w.seat);
+          const yaw0 = Math.atan2(Math.sign(seat?.x ?? 1), 0);
+          const k = (SIT_T - w.stow) / SIT_T, go = smooth01(k / 0.7);
+          walk.sit = smooth01((k - 0.25) / 0.75);
+          at = seat ? { x: end.x + (seat.x - end.x) * go, z: end.z + (seat.z - end.z) * go, yaw: yaw0 + ((yaw0 > 0 ? Math.PI : -Math.PI) - yaw0) * go } : { ...end, yaw: yaw0 };
+        }
+        figs.set(w.seat, { x: at.x, z: at.z, yaw: at.yaw, y: 0, walk, standing: true, walking: true, seat: null });
       }
     }
     // the second passenger of the seat mix-up turns up late: they walk on too, to the row where they find it taken
     const m = f?.world?.boarding?.mixup;
     const key = m ? `stand:${m.seat}` : null;
     if (key && figs.has(key) && m.since != null && !m.resolved) {
-      const path = walkPath(m.seat), len = path ? pathLen(path) : 0, s = (clock() - m.since) * WALK;
+      const path = walkPath(m.seat), len = path ? pathLen(path) : 0, s = (clock() - m.since) * WALK * speedOf(seedOf(key));
       if (path && s < len) {
         const at = along(path, Math.max(0, s));
-        figs.set(key, { x: at.x, z: at.z, yaw: at.yaw, y: bob(s), standing: true, walking: true, seat: null });
+        const seed = seedOf(key), walk = { u: cycleAt(Math.max(0, s), seed), amt: smooth01(Math.min(s, len - s) / 0.3), sit: 0, seed }; // (they come to a stop at the row)
+        figs.set(key, { x: at.x, z: at.z, yaw: at.yaw, y: 0, walk, standing: true, walking: true, seat: null });
       }
     }
+    // shown to another seat (the mix-up, the exit row): they get up, walk the aisle and sit down there, from when the
+    // room says they were moved (Mond 2026-11-24: they used to vanish and appear in the new seat)
+    const now = clock();
+    moving = false;
+    const mover = (key, from, to, t0) => {
+      const fig = moverAt(key, from, to, now - t0);
+      if (fig) { figs.set(key, fig); moving = true; } // (update() draws every frame while anyone is on their way)
+    };
+    if (key && m.resolved && m.movedAt != null && m.to) {
+      const X = m.seat;
+      if (m.wrong === `stand:${X}`) mover(key, { stand: X }, m.to, m.movedAt);
+      else {
+        mover(X, { sit: X }, m.to, m.movedAt); // the one in the wrong seat gets up and goes...
+        mover(key, { stand: X }, X, m.movedAt + SIT_T + 1.2); // ...then the other one, waiting in the aisle, sits down
+        if (now - m.movedAt < SIT_T + 1.2) { const a = standAt(X); if (a) figs.set(key, { x: a.x, z: a.z, yaw: Math.atan2(Math.sign(sitAt(X)?.x ?? 1), 0), y: 0, walk: { u: 0, amt: 0, sit: 0, seed: seedOf(key) }, standing: true, walking: true, seat: null }); }
+      }
+    }
+    for (const e of f?.world?.boarding?.exitRow ?? []) if (e.moved && e.to && e.movedAt != null) mover(e.seat, { sit: e.seat }, e.to, e.movedAt);
+    const fire = f?.world?.fire, fn = fire?.movedTo && fire.movedAt != null ? fireNeighbour(fire.seat) : null;
+    if (fn && figs.has(fn)) mover(fn, { sit: fn }, fire.movedTo, fire.movedAt); // (away from the fire, Mond 2026-11-24)
     return figs;
   }
   const sigOfBoard = () => [...figures].map(([k, f]) => `${k}${f.walking ? 'w' : f.standing ? 's' : ''}`).join(',');
@@ -242,6 +329,8 @@ export function createPeople(cabin) {
       const sprite = bubbleSprite(words);
       sprite.position.set(fig.x, (fig.standing ? PAX.stand : PAX.sit).labelY + 0.12 + sprite.scale.y / 2, fig.z);
       cabin.root.add(sprite);
+      sayAloud(children.has(seat) ? 'kid' : CAST[castIndex(seat)].voice, words, cabin.root,
+        new THREE.Vector3(fig.x, (fig.standing ? PAX.stand : PAX.sit).headY, fig.z)); // (heard from their head)
       // a short answer is said quickly, a long one takes a while (the mouth moves that long)
       bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig, ms: Math.min(4200, Math.max(900, 500 + [...words].length * 75)) });
     }
@@ -339,9 +428,28 @@ export function createPeople(cabin) {
     bag.mesh.visible = !(want.state === 'tagged' && localHold === 'bag'); // I am carrying it
   }
 
+  // turbulence: the passengers whose belts are still open, and how far into it we are (cabin/jolts.js)
+  const flyE = new THREE.Euler(), flyQ = new THREE.Quaternion(), HIP = new THREE.Vector3(0, 0.5, 0), flyV = new THREE.Vector3();
+  function openBelts() {
+    const tw = lastSnap?.flight?.world?.turbulence;
+    if (!tw || tw.soon || tw.began == null) return null;
+    const seats = new Set(tw.unbelted.filter((u) => !u.fastened).map((u) => u.seat));
+    return seats.size ? { seats, e: clock() - tw.began } : null;
+  }
+  /** A thrown passenger: their figure lifted and tipped about the hips (the seat stays where it is). */
+  function flung(key, fig, e) {
+    const th = thrown(e, (hash(key) % 997) / 997 + 0.13, Math.sign(fig.x) || 1);
+    if (th.lift <= 0 && Math.abs(th.pitch) + Math.abs(th.roll) < 1e-3) return fig;
+    const yaw = (fig.yaw ?? SEAT_YAW) + th.yaw;
+    flyQ.setFromEuler(flyE.set(th.pitch, yaw, th.roll, 'YXZ'));
+    flyV.copy(HIP).applyQuaternion(flyQ).sub(HIP); // (about the hips, not the feet)
+    return { ...fig, x: fig.x + th.dx - flyV.x, y: (fig.y ?? 0) + th.lift - flyV.y, z: fig.z - flyV.z, yaw, pitch: th.pitch, roll: th.roll };
+  }
+
   /** Everyone not drawn as their own mesh: the instanced bodies (again each frame while people walk on). */
   function drawFigures(hideSeat) {
     const special = new Set([...specials.values()].map((x) => x.key));
+    const open = openBelts();
     let i = 0, seated = 0, standing = 0;
     draw?.begin();
     for (const [key, fig] of figures) {
@@ -350,7 +458,7 @@ export function createPeople(cabin) {
       if (fig.standing) standing++; else seated++;
       const hh = hash(key);
       if (i >= CAP) break;
-      if (draw) { if (!special.has(key)) draw.add(lookOf(key, fig), fig); i++; continue; } // a special body is its own mesh
+      if (draw) { if (!special.has(key)) draw.add(lookOf(key, fig), open?.seats.has(fig.seat) && !fig.standing ? flung(key, fig, open.e) : fig); i++; continue; } // a special body is its own mesh
       // a special body is its own mesh: the instance shrinks to nothing (its head stays)
       sc.set(1, special.has(key) ? 1e-4 : h.bodyH, special.has(key) ? 1e-4 : 1);
       bodies.setMatrixAt(i, m4.compose(v.set(fig.x, h.bodyY, fig.z), q.identity(), sc));
@@ -367,7 +475,7 @@ export function createPeople(cabin) {
     info = { drawn: i, seated, standing };
   }
 
-  let lastSnap = null;
+  let lastSnap = null, flying = false;
 
   const api = {
     /** A new snapshot. hideSeat: a seat whose passenger is drawn by someone else (the fire). */
@@ -378,7 +486,7 @@ export function createPeople(cabin) {
       lastOpts = { hideSeat };
       figures = withBoarding(f, figuresOf(f));
       boardSig = sigOfBoard();
-      children = new Set((w?.boarding?.exitRow ?? []).filter((e) => e.unfit === 'child').map((e) => e.seat));
+      children = new Set((w?.boarding?.exitRow ?? []).filter((e) => e.child || e.unfit === 'child').map((e) => e.seat)); // (a child from the door on)
       const runs = new Set((f?.runs ?? []).map((r) => r.id));
       const wantPax = new Map(); // pax:... -> { key, target }
       const wantLabels = new Map();
@@ -511,11 +619,17 @@ export function createPeople(cabin) {
 
     update(dt, time) {
       // boarding: move the ones walking on; when someone comes in or sits, everything is drawn again
-      if (lastSnap?.flight?.phase?.id === 'boarding' || board) {
+      if (lastSnap?.flight?.phase?.id === 'boarding' || board || moving) {
         const f = lastSnap?.flight ?? null;
         figures = withBoarding(f, figuresOf(f));
         if (sigOfBoard() !== boardSig) api.apply(lastSnap, lastOpts);
         else drawFigures(lastOpts.hideSeat);
+      } else {
+        // turbulence: while an open belt can be thrown (around each jolt, and the slump after it) draw again every frame
+        const open = openBelts();
+        const busy = open && JOLTS.some(([at]) => open.e >= at - 0.1 && open.e < at + THROW_S + 8);
+        if (busy || flying) drawFigures(lastOpts.hideSeat);
+        flying = !!busy;
       }
       const s = 1 + 0.35 * (0.5 + 0.5 * Math.sin(time * 6));
       for (const l of lights.values()) l.scale.setScalar(s);
@@ -533,6 +647,8 @@ export function createPeople(cabin) {
       return {
         ...info,
         at: Object.fromEntries([...figures].map(([k, f]) => [k, f.standing ? 'aisle' : f.seat])),
+        /** Everyone walking on: walk cycle u, walking 0 to 1, sitting down 0 to 1 (what the shader gets), and where. */
+        walk: Object.fromEntries([...figures].filter(([, f]) => f.walk).map(([k, f]) => [k, { ...f.walk, x: f.x, z: f.z }])),
         labels: Object.fromEntries([...labels].map(([k, l]) => [k, l.words])),
         lights: [...lights.keys()],
         bubbles: Object.fromEntries([...bubbles].map(([k, b]) => [k, b.sig])),

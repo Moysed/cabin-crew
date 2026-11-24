@@ -5,6 +5,10 @@
 import * as THREE from 'three';
 
 const EYE = 1.6;
+// The head model's origin is at the eyes, its skull 0.28 m behind them: right for a headset (the head goes where the
+// eyes are), but a figure with no headset pose must bring it forward so the skull sits on the neck (Mond 2026-11-24:
+// "the head position not right and quite creepy"). Model frame: the face toward +Z.
+export const HEAD_ON_NECK = 0.16;
 
 function nameTag(text) {
   const c = document.createElement('canvas');
@@ -61,7 +65,7 @@ export function makeCrewAvatar(lib) {
       /** Put the head and hands where the player's really are (world poses, into this figure's space). */
       pose(p) {
         if (!p?.h) {
-          head.position.set(0, EYE, 0);
+          head.position.set(0, EYE, -HEAD_ON_NECK); // (the figure is turned round: its front is -Z here)
           head.quaternion.identity();
           hands.left.visible = hands.right.visible = false;
           return;

@@ -59,7 +59,7 @@ export default async function (page) {
   const calls = await ev('document.querySelector("#calls").innerText');
   check(calls.includes('PA: arm doors'), `panel text: ${calls}`);
   await page.shot('03-handset-panel');
-  await ev('document.querySelector("[data-call=pa_arm_doors]").click()');
+  await ev('document.querySelector("[data-call=pa_arm_doors]").click()'); await ev('document.querySelector("[data-do=sendcalls]").click()'); // (tick it, then call)
   check((await step('arm_doors', 'announce'))?.status === 'done', 'PA announce is done');
   check(await ev('document.querySelector("#calls").hidden'), 'the panel closed after the call');
 
@@ -87,7 +87,7 @@ export default async function (page) {
   // report it on the handset
   await ev('game.clickOn("R1:handset")');
   check(await ev('!!document.querySelector(\'[data-call="report_door:R1"]\')'), 'the panel offers the R1 report');
-  await ev('document.querySelector(\'[data-call="report_door:R1"]\').click()');
+  await ev('document.querySelector(\'[data-call="report_door:R1"]\').click()'); await ev('document.querySelector("[data-do=sendcalls]").click()'); // (tick it, then call)
   check((await step('arm_doors', 'report:R1'))?.status === 'done', 'R1 report is done');
 
   // a wrong touch: the door handle is inert now (not_now), and the HUD says so

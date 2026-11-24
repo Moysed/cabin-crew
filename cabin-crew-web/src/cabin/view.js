@@ -91,6 +91,7 @@ export function createView(cabin) {
   function drawDemo(done) {
     if (cabin.models) return cabin.models.drawDemo(done);
     const b = cabin.demoBoard;
+    if (!b) return; // (the greybox has no stand to write on any more)
     b.draw(done.join(','), (ctx, px) => {
       ctx.fillStyle = '#d8d2c4'; ctx.fillRect(0, 0, b.canvas.width, b.canvas.height);
       const u = (x) => px(x + 0.31), v = (y) => px(1.775 - y);

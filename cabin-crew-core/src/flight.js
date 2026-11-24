@@ -9,7 +9,7 @@ import { ProcedureRun } from './procedure.js';
 import {
   equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
   exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight, TURBULENCE_WARNING,
-  crewBriefing, SAFETY_QUESTIONS, ROUTES,
+  crewBriefing, SAFETY_QUESTIONS, FIRST_AID_QUESTIONS, captainBrief, ROUTES,
 } from './procedures/index.js';
 
 // The Captain calls the Purser this long before turbulence (flight seconds). See the "warn" entry in makePlan.
@@ -51,6 +51,17 @@ export const STATION_KIT = {
   R2: ['extinguisher', 'oxygen', 'smoke_hood', 'life_vests'],
 };
 const DEFECT_KINDS = ['missing', 'expired', 'seal_broken'];
+// The security search: each station's zone of the cabin (web cabin/search-spots.js puts them in the cabin).
+// parts: every compartment in the zone, by the screens' part keys (web cabin/build-models.js); the zone is searched
+// once each has been opened and looked into (Mond 2026-11-24: "open them one at a time", as a real search is).
+const GALLEY_PARTS = (g) => [1, 2].map((i) => `oven:${g}:${i}`).concat([1, 2, 3].map((i) => `drawer:${g}:${i}`), [1, 2, 3, 4, 5, 6].map((i) => `locker:${g}:${i}`));
+const BIN_PARTS = (r0, r1) => { const o = []; for (let r = r0; r <= r1; r++) o.push(`bin:${r}:-1`, `bin:${r}:1`); return o; };
+export const SEARCH_ZONES = {
+  L1: { id: 'zone:fwd', parts: GALLEY_PARTS('F'), name: { en: 'forward galley: every oven, drawer and locker', th: 'ครัวหน้า: เตาอบ ลิ้นชัก ตู้ ทุกช่อง' } },
+  R1: { id: 'zone:rows1', parts: BIN_PARTS(1, 4), name: { en: 'rows 1-4: every overhead bin', th: 'แถว 1-4: ช่องเก็บของเหนือศีรษะทุกช่อง' } },
+  L2: { id: 'zone:rows5', parts: BIN_PARTS(5, 8), name: { en: 'rows 5-8: every overhead bin', th: 'แถว 5-8: ช่องเก็บของเหนือศีรษะทุกช่อง' } },
+  R2: { id: 'zone:aft', parts: GALLEY_PARTS('A'), name: { en: 'aft galley: every oven, drawer and locker', th: 'ครัวท้าย: เตาอบ ลิ้นชัก ตู้ ทุกช่อง' } },
+};
 const ZONES = { front: { en: 'Front', th: 'ด้านหน้า' }, rear: { en: 'Rear', th: 'ด้านหลัง' } };
 const ROWS = 8;
 const SEATS = 'ABCDEF';
@@ -103,10 +114,19 @@ function makeStory(seed, stations, pax) {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     quiz[st] = { id: q.id, q: q.q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) };
   });
-  return {
-    story: { airline: 'Fortal Airways', flight: `FA ${200 + Math.floor(rand() * 700)}`, from: route.from, to: route.to, mins: route.mins, pax },
-    quiz,
-  };
+  const story = { airline: 'Fortal Airways', flight: `FA ${200 + Math.floor(rand() * 700)}`, aircraft: 'Airbus A320', from: route.from, to: route.to, mins: route.mins, pax };
+  // the first-aid question: its own stream after everything above, so the safety questions are what they were
+  const r2 = rng((seed ^ 0xa1d) >>> 0);
+  const pool2 = FIRST_AID_QUESTIONS.map((q, i) => i);
+  for (let i = pool2.length - 1; i > 0; i--) { const j = Math.floor(r2() * (i + 1)); [pool2[i], pool2[j]] = [pool2[j], pool2[i]]; }
+  const aid = {};
+  stations.forEach((st, k) => {
+    const q = FIRST_AID_QUESTIONS[pool2[k % pool2.length]];
+    const order = q.choices.map((c, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r2() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    aid[st] = { id: q.id, q: q.q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) };
+  });
+  return { story, quiz, aid };
 }
 
 export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
@@ -150,7 +170,21 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   const people = makePassengers(rand, world.fire.at, load);
   if (people.peak) world.fire.at = people.peak.at;
   people.boardAt = boardingOrder(seed, people);
-  return { ...world, ...people, ...makeStory(seed, doors, people.passengers.length) };
+  const told = makeStory(seed, doors, people.passengers.length);
+  // the Captain's turbulence warning at the briefing: where this flight's turbulence sits in the cruise (0..300 s),
+  // put on the real flight's clock (climb about the first sixth, the cruise up to about four fifths)
+  const turbMin = Math.max(5, Math.round(told.story.mins * (0.17 + 0.63 * (people.turbulence.at / 300)) / 5) * 5);
+  // ...as a real forecast gives it (Mond 2026-11-24: "as it really is"). Most flights: the pilots' weather pack (SIGWX
+  // chart, SIGMETs, reports from earlier flights) shows an area of turbulence on the route, so the Captain gives a
+  // window, not a minute, and its middle is off by up to 10 minutes. Some flights: nothing on the forecast, and the
+  // bumps are clear-air turbulence, which nobody sees coming: no window at the briefing, no call to the Purser before.
+  const wx = rng((seed ^ 0x7b1d) >>> 0);
+  const forecast = wx() < 0.7;
+  const mid = turbMin + Math.round((wx() * 2 - 1) * 2) * 5;
+  told.story.turb = forecast ? { from: Math.max(5, mid - 10), to: Math.max(15, mid + 10) } : null;
+  people.turbulence.forecast = forecast;
+  told.story.captain = captainBrief(told.story, told.story.turb);
+  return { ...world, ...people, ...told };
 }
 
 export const EXIT_ROW = 5; // the overwing exits
@@ -164,6 +198,27 @@ const PASSENGERS = 30; // of 48 seats
  * Its own dice (from the seed), so the flight's other dice stay what they were.
  */
 export const BOARD_GAP = 2.3;
+// The exit row's unfit passengers. A child never travels alone (Mond 2026-11-24: "a child should sit with their
+// parents"): the parent sits next to them, and is unfit too (whoever looks after a child will grab the child, not the
+// exit: no airline seats them there). The two are moved together, to two free seats side by side.
+// (No new dice here: every other part of the flight is drawn exactly as before.)
+const sameSide = (a, b) => parseInt(a, 10) === parseInt(b, 10) && Math.abs(a.charCodeAt(a.length - 1) - b.charCodeAt(b.length - 1)) === 1
+  && 'ABC'.includes(a.slice(-1)) === 'ABC'.includes(b.slice(-1));
+function exitUnfit(seat, kind, exitSeats, free) {
+  if (kind === 'child') {
+    const AISLE = { A: 'B', B: 'C', C: 'B', D: 'E', E: 'D', F: 'E' }; // (the parent on the aisle side if they can)
+    const nb = (s) => [`${parseInt(s, 10)}${AISLE[s.slice(-1)]}`, ...exitSeats].find((o) => o !== s && exitSeats.includes(o) && sameSide(s, o));
+    const child = nb(seat) ? seat : exitSeats.find(nb);
+    if (child) {
+      const parent = nb(child), rest = free.slice(2);
+      const pair = rest.map((s) => [s, rest.find((o) => sameSide(s, o))]).find(([, o]) => o) ?? [free[0], free[2]];
+      return [{ seat: child, kind: 'child', to: pair[0], with: parent }, { seat: parent, kind: 'parent', to: pair[1], with: child }];
+    }
+    kind = 'injured'; // (no seat beside them in the row: rare; then it is someone else's problem)
+  }
+  return [{ seat, kind, to: free[0] }];
+}
+
 function boardingOrder(seed, people) {
   let x = (seed ^ 0x9e3779b9) >>> 0 || 1;
   const rand = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
@@ -210,6 +265,7 @@ function makePassengers(rand, fireAt, load = 1) {
 
   const exitSeats = passengers.filter((s) => s.startsWith(String(EXIT_ROW)));
   const unfitSeat = any(exitSeats);
+  const unfitKind = any(['child', 'unwilling', 'injured']);
   const mixSeat = pick(1)[0];
   const wrong = rand() < 0.5 ? `sit:${mixSeat}` : `stand:${mixSeat}`;
   const orders = pick(8).map((seat) => ({ seat, drink: any(Object.keys(DRINKS)) }));
@@ -218,7 +274,7 @@ function makePassengers(rand, fireAt, load = 1) {
     passengers,
     exitRow: {
       seats: exitSeats,
-      unfit: [{ seat: unfitSeat, kind: any(['child', 'unwilling', 'injured']), to: free[0] }],
+      unfit: exitUnfit(unfitSeat, unfitKind, exitSeats, free),
     },
     mixup: { seat: mixSeat, wrong, to: free[1], at: 30 + Math.floor(rand() * 50) }, // (from 30: the first one has walked on and sat by then)
     bag: { seat: pick(1)[0], at: 85 + Math.floor(rand() * 35) },
@@ -256,7 +312,12 @@ function makePlan(world, crew) {
     { key: 'crew_briefing', phase: 'briefing', at: 0, hold: true, def: crewBriefing, ctx: { crew: crewIds, names: world.crewNames } },
     {
       key: 'equipment_check', phase: 'preflight', at: 0, def: equipmentCheck,
-      ctx: { equipment: world.equipment, defects: world.defects.map((d) => d.item), ownerOf: world.ownerOf, names: world.equipmentNames },
+      ctx: {
+        equipment: world.equipment, defects: world.defects.map((d) => d.item),
+        zones: crew.map((c) => SEARCH_ZONES[c.station]?.id).filter(Boolean),
+        ownerOf: { ...world.ownerOf, ...Object.fromEntries(crew.filter((c) => SEARCH_ZONES[c.station]).map((c) => [SEARCH_ZONES[c.station].id, c.station])) },
+        names: { ...world.equipmentNames, ...Object.fromEntries(Object.values(SEARCH_ZONES).map((z) => [z.id, z.name])) },
+      },
     },
     {
       key: 'exit_row', phase: 'boarding', at: 15, def: exitRowBriefing, // (once the exit row has walked on and sat down)
@@ -287,7 +348,8 @@ function makePlan(world, crew) {
       key: `call_${i + 1}`, phase: 'cruise', at: c.at, lasts: 100, def: callBell(c.need), ctx: { seats: [c.seat] },
     })),
     {
-      key: 'turbulence', phase: 'cruise', at: world.turbulence.at, lasts: 50, warn: TURBULENCE_WARN, hold: true,
+      // (clear-air turbulence: no warning, the seat belt sign comes on as it starts)
+      key: 'turbulence', phase: 'cruise', at: world.turbulence.at, lasts: 50, warn: world.turbulence.forecast === false ? null : TURBULENCE_WARN, hold: true,
       def: turbulenceLight, ctx: { unbelted: world.turbulence.unbelted },
     },
     { key: 'arm_doors', phase: 'doors', at: 0, def: armDoors, ctx: { doors: world.doors } },

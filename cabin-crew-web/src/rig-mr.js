@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { startMr, mrSupported } from './sdk/xr/mr.js';
 import { rigFrom } from './floor-place.js';
 import { STATION, ROOM_SPOT, offCabin } from './cabin/layout.js';
+import { holdToggle } from './stick-toggle.js';
+import { t } from './i18n.js';
 
 export { mrSupported };
 
@@ -27,6 +29,8 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
     return [side, m];
   }));
   let turnArmed = true;
+  const sticksHold = holdToggle(); // hold A + B a second: the sticks off / on (stick-toggle.js)
+  let buzzT = 0;
 
   const api = {
     mr,
@@ -36,6 +40,8 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
      *  room's tape marks (shared) the cabin stays put for everyone and you walk to your door (no sticks either). */
     floor: null,
     get locked() { return !!api.floor?.shared; },
+    /** The sticks walk and turn; hold A + B a second to switch them off or on. */
+    sticks: true,
     place(station) {
       const st = STATION[station ?? 'L1'];
       const f = api.floor, from = f?.shared ? STATION.L1.stand : st.stand;
@@ -82,14 +88,21 @@ export function createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, on
 
     update(dt) {
       mr.update(dt);
+      // A + B held: a light buzz that grows while you hold, then a strong one and a toast when it switches
+      const both = mr.btn('right', 'a').held && mr.btn('right', 'b').held;
+      if (sticksHold.step(both, dt)) {
+        api.sticks = !api.sticks;
+        mr.pulse('right', 0.9, 120);
+        mrHud.toast(t(api.sticks ? 'sticksOn' : 'sticksOff'), api.sticks ? 'good' : 'info');
+      } else if (both && sticksHold.progress() > 0 && (buzzT -= dt) <= 0) { mr.pulse('right', 0.1 + 0.3 * sticksHold.progress(), 20); buzzT = 0.15; }
       // walk with the left stick, head-relative; snap turn with the right
-      const [sx, sy] = mr.stick('left'); // (lined up on the tape marks too: Mond 2026-11-17 "เอาจอยเดินได้ออกด้วย")
+      const [sx, sy] = api.sticks ? mr.stick('left') : [0, 0]; // (lined up on the tape marks too: Mond 2026-11-17 "เอาจอยเดินได้ออกด้วย")
       if (sx || sy) {
         const yaw = mr.headYaw();
         rig.position.x += (Math.cos(yaw) * sx + -Math.sin(yaw) * -sy) * 1.6 * dt;
         rig.position.z += (-Math.sin(yaw) * sx + -Math.cos(yaw) * -sy) * 1.6 * dt;
       }
-      const [tx] = api.locked ? [0] : mr.stick('right'); // (lined up: no snap turn, the cabin stays the right way round)
+      const [tx] = api.locked || !api.sticks ? [0] : mr.stick('right'); // (lined up: no snap turn, the cabin stays the right way round)
       if (Math.abs(tx) > 0.7 && turnArmed) { mr.turn(tx > 0 ? -Math.PI / 6 : Math.PI / 6); turnArmed = false; }
       if (Math.abs(tx) < 0.3) turnArmed = true;
 

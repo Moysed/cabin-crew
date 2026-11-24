@@ -10,6 +10,11 @@ const OUTLINE_PX = 2; // on a flat screen (CSS pixels)
 const OUTLINE_PX_XR = 3; // in a headset (pixels of the eye buffer)
 const OUTLINE_MAX_M = 0.006;
 const TINY_M = 0.012; // (radius) smaller than this, an outline would paint the thing black
+// LOD: the plain outline thins away between these distances (metres from the eye), and past the far one an instanced
+// model's hull is not drawn at all (its triangles are clipped before they reach a pixel). Far off it is a pixel or
+// two wide and costs a whole extra copy of the model: the passengers alone are ~48 x 1.1k triangles of it.
+// The highlight outlines (glow, hover) never thin: they say "this one", however far away it is.
+const LOD_NEAR_M = 5, LOD_FAR_M = 7;
 
 function gradient(steps, dark) {
   const a = new Uint8Array(steps);
@@ -67,7 +72,8 @@ export function applyToon(MAT, { outline = true } = {}) {
       sh.uniforms.olWide = hull.userData.wide;
       sh.uniforms.olMax = { value: OUTLINE_MAX_M * wide };
       sh.uniforms.olAspect = aspect;
-      sh.vertexShader = `uniform float olPx, olWide, olMax, olAspect;\nattribute vec3 olNormal;\n${sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      sh.uniforms.olLod = { value: wide === 1 ? new THREE.Vector2(LOD_NEAR_M, LOD_FAR_M) : new THREE.Vector2(1e5, 2e5) };
+      sh.vertexShader = `uniform float olPx, olWide, olMax, olAspect;\nuniform vec2 olLod;\nattribute vec3 olNormal;\n${sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   vec3 olDir = olNormal;
   #ifdef USE_INSTANCING
   olDir = mat3(instanceMatrix) * olDir;
@@ -75,7 +81,17 @@ export function applyToon(MAT, { outline = true } = {}) {
   vec4 olClip = projectionMatrix * vec4(normalMatrix * olDir, 0.0);
   vec2 olScreen = olClip.xy * vec2(olAspect, 1.0); // (the same number of pixels sideways as up)
   float olLen = length(olScreen);
-  if (olLen > 1e-6) gl_Position.xy += olScreen / olLen * vec2(1.0 / olAspect, 1.0) * min(olPx * olWide * gl_Position.w, olMax * projectionMatrix[1][1]);`)}`;
+  // LOD: an instance thins as a whole (from its own origin); a single big mesh (the merged shell) by each vertex
+  #ifdef USE_INSTANCING
+  float olDist = length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+  #else
+  float olDist = length(mvPosition.xyz);
+  #endif
+  float olKeep = 1.0 - smoothstep(olLod.x, olLod.y, olDist);
+  if (olLen > 1e-6) gl_Position.xy += olScreen / olLen * vec2(1.0 / olAspect, 1.0) * min(olPx * olWide * gl_Position.w, olMax * projectionMatrix[1][1]) * olKeep;
+  #ifdef USE_INSTANCING
+  if (olKeep <= 0.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); // (past the far end: clipped, never rasterised)
+  #endif`)}`;
     };
     return hull;
   };

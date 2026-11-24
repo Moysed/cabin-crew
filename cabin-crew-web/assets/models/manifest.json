@@ -50,8 +50,8 @@
       "bounds": {
         "min": [
           -0.21,
-          0,
-          -0.159
+          -0.004,
+          -0.16
         ],
         "max": [
           0.21,
@@ -68,7 +68,7 @@
           -0.113
         ]
       },
-      "v": "07e61284d0"
+      "v": "ae1f7a146a"
     },
     "seat-tray": {
       "file": "glb/seat-tray.glb",
@@ -138,12 +138,12 @@
       ],
       "bounds": {
         "min": [
-          0,
+          -0.002,
           0.038,
           -0.052
         ],
         "max": [
-          1.06,
+          1.062,
           1.97,
           0.233
         ]
@@ -175,7 +175,7 @@
       "recolour": {
         "status-lamp": "the red status lamp (material name status-lamp)"
       },
-      "v": "196c863453"
+      "v": "8eb13b9349"
     },
     "door-lever": {
       "file": "glb/door-lever.glb",
@@ -797,7 +797,7 @@
           -0.05
         ]
       },
-      "v": "9e06a919f0"
+      "v": "54d934594e"
     },
     "wall-module-exit": {
       "file": "glb/wall-module-exit.glb",
@@ -847,7 +847,7 @@
           -0.032
         ]
       },
-      "v": "3681d3d5a9"
+      "v": "9442a1cc1c"
     },
     "window-shade": {
       "file": "glb/window-shade.glb",
@@ -888,12 +888,12 @@
       ],
       "bounds": {
         "min": [
-          -0.401,
+          -0.4,
           -0.01,
           -0.004
         ],
         "max": [
-          0.401,
+          0.4,
           0.4,
           0.804
         ]
@@ -937,7 +937,7 @@
           0.74
         ]
       },
-      "v": "a9f53414cb"
+      "v": "883f557d74"
     },
     "bin-door": {
       "file": "glb/bin-door.glb",
@@ -949,7 +949,7 @@
       "bounds": {
         "min": [
           -0.392,
-          -0.361,
+          -0.364,
           -0.023
         ],
         "max": [
@@ -967,7 +967,7 @@
           0.045
         ]
       },
-      "v": "0b53eb5cff"
+      "v": "74ff3cdf58"
     },
     "call-light": {
       "file": "glb/call-light.glb",
@@ -1018,7 +1018,7 @@
       "tris": 184,
       "origin": "top of the hanger rods (bin-module socket sign or the ceiling)",
       "sockets": {},
-      "v": "b1b3dfd256"
+      "v": "2d4dca6552"
     },
     "ceiling-end": {
       "file": "glb/ceiling-end.glb",
@@ -1066,7 +1066,7 @@
       "tris": 304,
       "origin": "top of the hanger rods (on the ceiling); faces +Z and -Z",
       "sockets": {},
-      "v": "038cca4ffb"
+      "v": "2ff195fa4b"
     },
     "floor-light": {
       "file": "glb/floor-light.glb",
@@ -1163,7 +1163,7 @@
       "bounds": {
         "min": [
           -0.556,
-          0,
+          -0.002,
           -0.001
         ],
         "max": [
@@ -1175,7 +1175,7 @@
       "tris": 192,
       "origin": "bottom back edge centre; front faces +Z",
       "sockets": {},
-      "v": "3c5748a434"
+      "v": "50fdf267bd"
     },
     "galley-shell": {
       "file": "glb/galley-shell.glb",
@@ -1377,7 +1377,7 @@
       "bounds": {
         "min": [
           -0.556,
-          0,
+          -0.002,
           -0.001
         ],
         "max": [
@@ -1395,7 +1395,7 @@
           0.375
         ]
       },
-      "v": "c45901dd3e"
+      "v": "ed04ee6e18"
     },
     "coffee-jug": {
       "file": "glb/coffee-jug.glb",
@@ -1824,7 +1824,7 @@
         ],
         "max": [
           0.271,
-          1.7,
+          1.704,
           0.121
         ]
       },
@@ -1868,7 +1868,7 @@
         ]
       },
       "note": "slot1 and slot2 (bottom bay, side by side) for the extinguisher and the oxygen bottle; slot3 and slot4 one per upper shelf",
-      "v": "4c8b4947ed"
+      "v": "74343127a3"
     },
     "status-tag-ok": {
       "file": "glb/status-tag-ok.glb",
@@ -2394,26 +2394,26 @@
       },
       "v": "d98856e242"
     },
-    "passenger-standing-a": {
-      "file": "glb/passenger-standing-a.glb",
+    "passenger-child-standing": {
+      "file": "glb/passenger-child-standing.glb",
       "size": [
         0.53,
-        1.73,
-        0.46
+        1.78,
+        0.35
       ],
       "bounds": {
         "min": [
           -0.263,
           0,
-          -0.136
+          -0.166
         ],
         "max": [
           0.263,
-          1.726,
-          0.322
+          1.782,
+          0.181
         ]
       },
-      "tris": 999,
+      "tris": 1099,
       "origin": "floor centre; faces +Z",
       "sockets": {
         "hand": [
@@ -2427,14 +2427,49 @@
           0.004
         ]
       },
-      "v": "217a65d983"
+      "v": "b3374599c6"
+    },
+    "passenger-standing-a": {
+      "file": "glb/passenger-standing-a.glb",
+      "size": [
+        0.53,
+        1.72,
+        0.33
+      ],
+      "bounds": {
+        "min": [
+          -0.263,
+          0,
+          -0.152
+        ],
+        "max": [
+          0.263,
+          1.716,
+          0.181
+        ]
+      },
+      "tris": 1055,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "9642cae2df"
     },
     "passenger-standing-b": {
       "file": "glb/passenger-standing-b.glb",
       "size": [
         0.48,
         1.72,
-        0.46
+        0.32
       ],
       "bounds": {
         "min": [
@@ -2445,10 +2480,10 @@
         "max": [
           0.241,
           1.716,
-          0.322
+          0.181
         ]
       },
-      "tris": 1023,
+      "tris": 1055,
       "origin": "floor centre; faces +Z",
       "sockets": {
         "hand": [
@@ -2462,7 +2497,147 @@
           0.004
         ]
       },
-      "v": "795d66ac57"
+      "v": "22799e85aa"
+    },
+    "passenger-standing-c": {
+      "file": "glb/passenger-standing-c.glb",
+      "size": [
+        0.48,
+        1.77,
+        0.34
+      ],
+      "bounds": {
+        "min": [
+          -0.241,
+          0,
+          -0.163
+        ],
+        "max": [
+          0.241,
+          1.768,
+          0.181
+        ]
+      },
+      "tris": 1075,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "a09a66f44f"
+    },
+    "passenger-standing-d": {
+      "file": "glb/passenger-standing-d.glb",
+      "size": [
+        0.53,
+        1.77,
+        0.36
+      ],
+      "bounds": {
+        "min": [
+          -0.263,
+          0,
+          -0.175
+        ],
+        "max": [
+          0.263,
+          1.772,
+          0.181
+        ]
+      },
+      "tris": 1103,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "c842518862"
+    },
+    "passenger-standing-e": {
+      "file": "glb/passenger-standing-e.glb",
+      "size": [
+        0.53,
+        1.72,
+        0.32
+      ],
+      "bounds": {
+        "min": [
+          -0.263,
+          0,
+          -0.136
+        ],
+        "max": [
+          0.263,
+          1.716,
+          0.181
+        ]
+      },
+      "tris": 1223,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "3cfb35dba2"
+    },
+    "passenger-standing-f": {
+      "file": "glb/passenger-standing-f.glb",
+      "size": [
+        0.47,
+        1.72,
+        0.44
+      ],
+      "bounds": {
+        "min": [
+          -0.236,
+          0,
+          -0.264
+        ],
+        "max": [
+          0.236,
+          1.716,
+          0.181
+        ]
+      },
+      "tris": 1227,
+      "origin": "floor centre; faces +Z",
+      "sockets": {
+        "hand": [
+          0.165,
+          1.16,
+          0.25
+        ],
+        "head": [
+          0,
+          1.522,
+          0.004
+        ]
+      },
+      "v": "f37a721218"
     },
     "ground-staff": {
       "file": "glb/ground-staff.glb",
@@ -3100,7 +3275,7 @@
           90
         ]
       },
-      "v": "bff5849efa"
+      "v": "e9c67893f0"
     },
     "megaphone": {
       "file": "glb/megaphone.glb",
@@ -3305,18 +3480,18 @@
       "size": [
         0.32,
         0.25,
-        0.22
+        0.21
       ],
       "bounds": {
         "min": [
           -0.16,
           0,
-          -0.11
+          -0.107
         ],
         "max": [
           0.16,
           0.247,
-          0.11
+          0.107
         ]
       },
       "tris": 192,
@@ -3326,7 +3501,7 @@
         "position": [
           0,
           0.235,
-          -0.1
+          -0.097
         ],
         "rotation": [
           0,
@@ -3334,7 +3509,7 @@
           90
         ]
       },
-      "v": "8aefcfe0d5"
+      "v": "7a759d04b5"
     },
     "fire-kit": {
       "file": "glb/fire-kit.glb",

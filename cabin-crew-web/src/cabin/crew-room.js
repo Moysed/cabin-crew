@@ -7,8 +7,9 @@
 // Interactables: brief:screen (the Purser starts the briefing, then takes the crew to the aircraft) and
 // brief:card:<station> (my own safety question). Helpers stand at their spots until the crew leave for the aircraft.
 import * as THREE from 'three';
-import { BRIDGE, CREW_ROOM, ROOM_SPOT, ROOM_CARD, STATIONS } from './layout.js';
+import { BRIDGE, CREW_ROOM, ROOM_SPOT, ROOM_CARD, STATIONS, BRIDGE_STUB as STUB } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
+import { HEAD_ON_NECK } from '../crew-avatar.js';
 import { MAT, matrixAt, colourBox } from './models.js';
 import { t, L, lang } from '../i18n.js';
 import { C, BOARD, SANS, drawIcon, drawMark, fontsReady } from '../brand.js';
@@ -41,14 +42,18 @@ export function createCrewRoom(cabin, lib, parent) {
   add(rw - 0.6, 0.006, rd - 0.6, cx, 0.003, cz, CARPET);
   add(rw + 2 * T, 0.02, rd + 2 * T, cx, H + 0.01, cz, CEIL);
   add(T, H, rd + 2 * T, R.x0 - T / 2, H / 2, cz, WALL); // the screen wall
-  add(rw, H, T, cx, H / 2, R.z0 - T / 2, WALL);
+  // the -Z wall, with the door out to the terminal (the glass fixed link) between the lockers and the bridge's corner
+  const TD = { x: -8.7, w: 0.9, h: 2.1 }, t0 = TD.x - TD.w / 2, t1 = TD.x + TD.w / 2;
+  add(t0 - R.x0, H, T, (R.x0 + t0) / 2, H / 2, R.z0 - T / 2, WALL);
+  add(R.x1 - t1, H, T, (t1 + R.x1) / 2, H / 2, R.z0 - T / 2, WALL);
+  add(TD.w, H - TD.h, T, TD.x, (H + TD.h) / 2, R.z0 - T / 2, WALL);
   add(rw, H, T, cx, H / 2, R.z1 + T / 2, WALL);
   const d0 = dz - R.door.width / 2, d1 = dz + R.door.width / 2; // the doorway into the jet bridge (+X wall)
   add(T, H, d0 - R.z0, R.x1 + T / 2, H / 2, (R.z0 + d0) / 2, WALL);
   add(T, H, R.z1 - d1, R.x1 + T / 2, H / 2, (d1 + R.z1) / 2, WALL);
   add(T, H - R.door.height, R.door.width, R.x1 + T / 2, (H + R.door.height) / 2, dz, WALL);
   // the airline's colours round the room, and light panels in the ceiling
-  for (const [w, d, x, z] of [[0.02, rd, R.x0 + 0.01, cz], [rw, 0.02, cx, R.z0 + 0.01], [rw, 0.02, cx, R.z1 - 0.01]]) {
+  for (const [w, d, x, z] of [[0.02, rd, R.x0 + 0.01, cz], [t0 - R.x0, 0.02, (R.x0 + t0) / 2, R.z0 + 0.01], [R.x1 - t1, 0.02, (t1 + R.x1) / 2, R.z0 + 0.01], [rw, 0.02, cx, R.z1 - 0.01]]) {
     add(w, 0.12, d, x, 1.0, z, NAVY);
     add(w, 0.03, d, x, 0.925, z, CORAL);
   }
@@ -57,41 +62,297 @@ export function createCrewRoom(cabin, lib, parent) {
   add(2.6, 0.9, 0.03, cx + 0.2, 1.55, R.z1 - 0.02, '#a9d3ee');
   add(2.7, 0.06, 0.05, cx + 0.2, 1.08, R.z1 - 0.03, '#b9b2a2');
   add(2.7, 0.06, 0.05, cx + 0.2, 2.03, R.z1 - 0.03, '#b9b2a2');
+  // the terminal door: frame, a closed leaf with a vision panel onto the glass link, a push bar, a sign over it
+  add(TD.w + 0.12, 0.05, 0.06, TD.x, TD.h + 0.025, R.z0 + 0.02, '#b9b2a2');
+  for (const s of [-1, 1]) add(0.05, TD.h, 0.06, TD.x + s * (TD.w / 2 + 0.025), TD.h / 2, R.z0 + 0.02, '#b9b2a2');
+  add(TD.w, TD.h, 0.045, TD.x, TD.h / 2, R.z0 - T / 2, '#c7cbcf');
+  add(0.3, 0.75, 0.05, TD.x + 0.12, 1.45, R.z0 - T / 2, '#8fb3cc'); // the vision panel
+  add(0.6, 0.05, 0.05, TD.x, 1.02, R.z0 + 0.01, '#7d838b'); // the push bar
+  {
+    const p = canvasPlane(0.9, 0.2, { ppm: 300 });
+    p.mesh.position.set(TD.x, TD.h + 0.2, R.z0 + 0.012);
+    root.add(p.mesh);
+    const draw = () => p.draw(lang, (ctx, px) => {
+      ctx.fillStyle = NAVY; ctx.fillRect(0, 0, px(0.9), px(0.2));
+      ctx.fillStyle = '#ffffff'; ctx.font = `600 ${px(0.075)}px ${SANS}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      ctx.fillText(lang === 'th' ? 'อาคารผู้โดยสาร' : 'Terminal', px(0.45), px(0.1));
+    });
+    draw();
+    fontsReady.then(() => { p.draw(null, () => {}); draw(); });
+  }
   // a sign over the doorway (a green arrow toward the aircraft) and a door frame
   add(0.04, 0.05, R.door.width + 0.12, R.x1 - 0.02, R.door.height + 0.025, dz, '#b9b2a2');
   for (const s of [-1, 1]) add(0.06, R.door.height, 0.05, R.x1 - 0.02, R.door.height / 2, dz + s * (R.door.width / 2 + 0.025), '#b9b2a2');
 
   // ------------------------------------------------------------------ the jet bridge
+  // Like a real apron-drive bridge (Mond 2026-11-24: "make it more real"): a narrower tunnel out of the terminal that
+  // telescopes into a wider one, then the cab with its rubber bellows against the aircraft. Glass sides you can see out
+  // of: the apron 3.4 m below, the terminal it comes out of, the aircraft itself (fuselage, nose, wing, engine, tail).
+  // The floor stays flat at y 0 and the walking room is BRIDGE's (the wider parts only stand further out).
   // (it starts behind the crew room wall, not on its face: two faces in one plane flicker)
-  const BX0 = B.x0 + T, bx = (BX0 + B.x1) / 2, bl = B.x1 - BX0, bh = B.height, bw = B.z1 - B.z0;
-  add(bl, 0.02, bw + 2 * T, bx, -0.01, dz, '#4f555d');
-  add(bl, 0.006, 0.9, bx, 0.003, dz, '#3c424a');
-  add(bl, 0.02, bw + 2 * T, bx, bh + 0.01, dz, '#dcd8cf');
-  for (const s of [-1, 1]) {
-    const z = s < 0 ? B.z0 - T / 2 : B.z1 + T / 2;
-    add(bl, 0.95, T, bx, 0.475, z, '#d3cfc5'); // lower panel
-    add(bl, 0.45, T, bx, bh - 0.225, z, '#d3cfc5'); // upper panel
-    add(bl, bh - 1.4, 0.02, bx, 0.95 + (bh - 1.4) / 2, z - s * 0.02, '#9fc8e6'); // the glass band
-    for (let x = B.x0 + 0.7; x < B.x1; x += 1.4) add(0.06, bh - 1.4, T + 0.01, x, 0.95 + (bh - 1.4) / 2, z, '#8d939b'); // mullions
-    add(bl, 0.04, 0.04, bx, 0.95, z - s * 0.06, '#8d939b'); // the hand rail
+  const BX0 = B.x0 + T, bh = B.height, bw = B.z1 - B.z0;
+  const addGeo = (g) => { if (shell) shell.addGeometry(g); else boxes.push(g); };
+  const tinted = (geo, color) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (g.getAttribute('uv')) g.deleteAttribute('uv');
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    const c = new THREE.Color(color), n = g.getAttribute('position').count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  };
+  const XJ = -4.6, XC = B.x1 - 0.9; // where the inner tunnel meets the outer one, where the cab starts
+  const SECTIONS = [
+    { x0: BX0, x1: XJ, hw: bw / 2, h: bh }, // tunnel A, out of the terminal
+    { x0: XJ, x1: XC, hw: bw / 2 + 0.1, h: bh + 0.15 }, // tunnel B, round A
+    { x0: XC, x1: B.x1, hw: bw / 2 + 0.15, h: bh + 0.2 }, // the cab
+  ];
+  const STEEL = '#8d939b', PANEL = '#d3cfc5', RUBBER = '#3a3f47', FRAME = '#62676f', SEAL = '#22252b';
+  const quad = (arr, x0, x1, y0, y1, z) => arr.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
+  const GLASS0 = 0.95; // the glass from the hand rail up to the top panel
+  const cab = SECTIONS[2];
+  /** The inside of the bridge from x `from` to the aircraft: put(w, h, d, x, y, z, colour) for each box, and the glass
+   *  and ceiling light rectangles into glassPos and lightPos. The crew room scene builds all of it; the cabin scene the
+   *  last few metres, seen through door L1 (passengers walk up it). */
+  const insideBridge = (put, glassPos, lightPos, from) => {
+    for (const S0 of SECTIONS) {
+      if (S0.x1 <= from) continue;
+      const S = { ...S0, x0: Math.max(S0.x0, from) };
+      const len = S.x1 - S.x0, cx = (S.x0 + S.x1) / 2, w = 2 * S.hw, top = S.h - 0.4;
+      put(len, 0.02, w + 2 * T, cx, -0.01, dz, '#4f555d');
+      put(len, 0.006, w - 0.12, cx, 0.003, dz, RUBBER); // the rubber floor, ribbed across
+      for (let x = S.x0 + 0.12; x < S.x1 - 0.05; x += 0.22) put(0.03, 0.004, w - 0.16, x, 0.008, dz, '#30353c');
+      put(len, 0.02, w + 2 * T, cx, S.h + 0.01, dz, '#dcd8cf');
+      for (const s of [-1, 1]) {
+        const z = dz + s * (S.hw + T / 2);
+        put(len, 0.16, T + 0.006, cx, 0.08, z, STEEL); // the kick plate
+        put(len, GLASS0 - 0.16, T, cx, 0.16 + (GLASS0 - 0.16) / 2, z, PANEL); // the lower panel
+        put(len, S.h - top, T, cx, top + (S.h - top) / 2, z, PANEL); // the upper panel
+        put(len, 0.05, 0.05, cx, GLASS0 - 0.02, z - s * 0.06, STEEL); // the hand rail
+        put(len, 0.012, 0.02, cx, GLASS0 + 0.006, z - s * 0.03, '#6f757d'); // the glazing bead
+        put(len, 0.012, 0.02, cx, top - 0.006, z - s * 0.03, '#6f757d');
+        quad(glassPos, S.x0, S.x1, GLASS0, top, z);
+      }
+      // the frames that carry it: a rib round the inside every metre or so, mullion, ceiling rib and all
+      const ribs = Math.max(1, Math.round(len / 1.05));
+      for (let i = 0; i <= ribs; i++) {
+        const x = S.x0 + (len * i) / ribs;
+        if (i === 0 && S.x0 === from) continue; // (the crew room wall is there, or the stub's bright end)
+        for (const s of [-1, 1]) put(0.07, S.h, 0.05, x, S.h / 2, dz + s * (S.hw - 0.02), STEEL);
+        put(0.07, 0.07, w, x, S.h - 0.035, dz, '#c4c0b6');
+      }
+      // light fittings between the ribs, and a duct grille down the middle
+      for (let i = 0; i < ribs; i++) {
+        const x = S.x0 + (len * (i + 0.5)) / ribs;
+        for (const s of [-1, 1]) quad(lightPos, x - 0.32, x + 0.32, dz + s * 0.34 - 0.07, dz + s * 0.34 + 0.07, S.h - 0.004);
+      }
+      put(len - 0.2, 0.01, 0.16, cx, S.h - 0.006, dz, '#b9b5ab');
+    }
+    // where one part telescopes into the next: a frame with a rubber seal, and a tread plate over the gap
+    for (let i = 1; i < SECTIONS.length; i++) {
+      const a = SECTIONS[i - 1], b = SECTIONS[i], x = b.x0;
+      if (x <= from) continue;
+      for (const s of [-1, 1]) {
+        put(0.1, b.h + 0.02, b.hw - a.hw + T + 0.02, x, (b.h + 0.02) / 2, dz + s * ((a.hw + b.hw + T) / 2), FRAME);
+        put(0.03, b.h, 0.03, x - 0.05, b.h / 2, dz + s * (a.hw - 0.01), SEAL);
+      }
+      put(0.1, b.h - a.h + 0.03, 2 * b.hw + T, x, (a.h + b.h) / 2, dz, FRAME);
+      put(0.03, 0.03, 2 * a.hw, x - 0.05, a.h - 0.01, dz, SEAL);
+      put(0.34, 0.012, 2 * a.hw - 0.04, x, 0.008, dz, '#a7adb5'); // the tread plate
+      for (let k = -3; k <= 3; k++) put(0.3, 0.004, 0.04, x, 0.016, dz + k * 0.2, '#959ba3');
+      for (const e of [-1, 1]) put(0.03, 0.013, 2 * a.hw - 0.04, x + e * 0.17, 0.009, dz, '#f0b23a');
+    }
+    // the rubber bellows (the canopy) closing round the aircraft's side
+    for (let i = 0; i < 5; i++) {
+      const x = B.x1 - 0.32 + i * 0.065, out = 0.04 + (i % 2) * 0.03, col = i % 2 ? SEAL : '#2c3038';
+      for (const s of [-1, 1]) put(0.06, cab.h + out, 0.1, x, (cab.h + out) / 2, dz + s * (cab.hw + out), col);
+      put(0.06, 0.1, 2 * (cab.hw + out), x, cab.h + out, dz, col);
+    }
+    // the edge at the aircraft: a striped bumper
+    for (let k = 0; k < 10; k++) {
+      const z = dz - cab.hw + 0.1 + (k + 0.5) * ((2 * cab.hw - 0.2) / 10);
+      put(0.22, 0.014, (2 * cab.hw - 0.2) / 10, B.x1 - 0.14, 0.008, z, k % 2 ? '#22252b' : '#f0b23a');
+    }
+  };
+  const glassPos = [], lightPos = [];
+  insideBridge(add, glassPos, lightPos, BX0);
+  // a hanging gate sign as you leave the terminal
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 1.1), new THREE.MeshLambertMaterial({ color: NAVY }));
+  sign.position.set(BX0 + 0.55, bh - 0.3, dz);
+  root.add(sign);
+  for (const s of [-1, 1]) add(0.015, 0.17, 0.015, BX0 + 0.55, bh - 0.085, dz + s * 0.45, STEEL);
+  for (const face of [-1, 1]) {
+    const p = canvasPlane(1.06, 0.22, { ppm: 300 });
+    p.mesh.position.set(BX0 + 0.55 + face * 0.022, bh - 0.3, dz);
+    p.mesh.rotation.y = face * Math.PI / 2;
+    root.add(p.mesh);
+    const draw = () => p.draw(lang, (ctx, px) => {
+      ctx.fillStyle = '#ffd34d'; ctx.font = `700 ${px(0.12)}px ${SANS}`; ctx.textBaseline = 'middle';
+      ctx.fillText('12', px(0.05), px(0.115));
+      ctx.fillStyle = '#ffffff'; ctx.font = `600 ${px(0.07)}px ${SANS}`;
+      // (the face toward the terminal is the one read on the way out to the aircraft)
+      ctx.fillText(face < 0 ? (lang === 'th' ? 'ประตู 12 ไปเครื่องบิน' : 'Gate 12 to aircraft') : (lang === 'th' ? 'ไปอาคารผู้โดยสาร' : 'To terminal'), px(0.24), px(0.115));
+    });
+    draw();
+    fontsReady.then(() => { p.draw(null, () => {}); draw(); });
   }
-  add(bl - 0.4, 0.02, 0.18, bx, bh - 0.005, dz, '#ffffff'); // the light strip
-  // where it meets the aircraft: a rubber canopy, then the side of the aircraft in the airline's colours with the
-  // door open, and the warm light of the cabin in it
-  // (the canopy stands 1 cm proud of the bridge's walls and ceiling, not flush with them)
-  for (const s of [-1, 1]) add(0.3, bh, 0.13, B.x1 - 0.15, bh / 2, s < 0 ? B.z0 - 0.055 : B.z1 + 0.055, '#2a2e36');
-  add(0.3, 0.13, bw + 0.24, B.x1 - 0.15, bh + 0.055, dz, '#2a2e36');
-  add(0.5, 0.012, bw, B.x1 - 0.25, 0.006, dz, '#f0b23a'); // the yellow edge at the aircraft
-  const skin = B.x1 + 0.03, dw = 0.9, dh = 1.9;
-  add(0.06, bh + 0.2, (bw - dw) / 2, skin, (bh + 0.2) / 2, B.z0 + (bw - dw) / 4, '#ece6d6');
-  add(0.06, bh + 0.2, (bw - dw) / 2, skin, (bh + 0.2) / 2, B.z1 - (bw - dw) / 4, '#ece6d6');
-  add(0.06, bh + 0.2 - dh, dw, skin, dh + (bh + 0.2 - dh) / 2, dz, '#ece6d6');
-  add(0.07, 0.16, bw, skin - 0.005, 0.75, dz, NAVY); // the cheat line
-  add(0.07, 0.04, bw, skin - 0.005, 0.64, dz, CORAL);
+  // the aircraft's side in the opening: its skin round the door, the cheat line, the door frame
+  const skin = B.x1 + 0.03, dw = 0.9, dh = 1.9, ow = 2 * cab.hw + 0.2, oh = cab.h + 0.15;
+  add(0.06, oh, (ow - dw) / 2, skin, oh / 2, dz - dw / 2 - (ow - dw) / 4, '#ece6d6');
+  add(0.06, oh, (ow - dw) / 2, skin, oh / 2, dz + dw / 2 + (ow - dw) / 4, '#ece6d6');
+  add(0.06, oh - dh, dw, skin, dh + (oh - dh) / 2, dz, '#ece6d6');
+  add(0.07, 0.16, ow, skin - 0.005, 0.75, dz, NAVY); // the cheat line
+  add(0.07, 0.04, ow, skin - 0.005, 0.64, dz, CORAL);
   for (const s of [-1, 1]) add(0.11, dh, 0.06, skin - 0.025, dh / 2, dz + s * (dw / 2 + 0.03), '#b9b2a2'); // the door frame (1 cm proud of the cheat line)
   add(0.11, 0.06, dw + 0.12, skin - 0.025, dh + 0.03, dz, '#b9b2a2');
+  /** The glass (see-through) and the ceiling lights (lit) of a bridge built by insideBridge. */
+  const glassAndLights = (glassPos, lightPos, parent) => {
+    const glass = new THREE.BufferGeometry();
+    glass.setAttribute('position', new THREE.Float32BufferAttribute(glassPos, 3));
+    const glassMesh = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: '#cfe6f2', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    glassMesh.renderOrder = 2;
+    parent.add(glassMesh);
+    const lights = new THREE.BufferGeometry();
+    lights.setAttribute('position', new THREE.Float32BufferAttribute(lightPos, 3));
+    // (quad() lays its rectangle in x-y at a z; a ceiling light lies in x-z at a y: swap y and z)
+    const lp = lights.getAttribute('position');
+    for (let i = 0; i < lp.count; i++) { const y = lp.getY(i), z = lp.getZ(i); lp.setY(i, z); lp.setZ(i, y); }
+    const lightMesh = new THREE.Mesh(lights, new THREE.MeshBasicMaterial({ color: '#fffaf0', side: THREE.DoubleSide, toneMapped: false }));
+    parent.add(lightMesh);
+  };
+  glassAndLights(glassPos, lightPos, root);
+
+  // ------------------------------------------------------------------ outside: the apron, the terminal, the aircraft
+  const GROUND = -3.4; // the door sill of an A320 stands about 3.4 m off the apron
+  add(100, 0.1, 100, -6, GROUND - 0.05, dz, '#8f949a'); // (inside the camera's 60 m: main.js)
+  add(0.16, 0.012, 70, 0, GROUND + 0.006, 5, '#f0c419'); // the lead-in line the aircraft parked on
+  add(1.6, 0.012, 0.2, 0, GROUND + 0.006, -9.5, '#f0c419'); // its stop bar
+  for (const x of [-17, 17]) add(0.14, 0.012, 34, x, GROUND + 0.006, 4, '#e9e9e4'); // the stand's edges
+  add(40, 0.012, 0.14, -6, GROUND + 0.006, -13, '#d9473a'); // the red line nothing parks past, along the terminal
+  // Like a real gate (Mond 2026-11-24: "the bridge should come out of the building, like real life"): the aircraft
+  // parks nose-in, the terminal's glass front stands across the stand ahead of its nose (z -16, the same as the
+  // window view's outside-kit.js), a glass fixed link runs out of it on columns to the gate pod (the crew room's own
+  // outside, at the bridge's rotunda end), and the telescoping tunnel swings from the pod to door L1.
+  const k = 0.14, px0 = R.x0 - T - k, px1 = R.x1 + T + k, pz0 = R.z0 - T - k, pz1 = R.z1 + T + k, pH = R.height + 0.45, PANEL2 = '#d9d6ce';
+  const pcx = (px0 + px1) / 2, pcz = (pz0 + pz1) / 2, pw = px1 - px0, pd = pz1 - pz0;
+  const lw = bw + 0.5, lh = bh + 0.3, lx = TD.x; // the fixed link, out of the crew room's terminal door
+  const FZ = -16, FX0 = -40, FX1 = 22, FTOP = 7.2, op0 = lx - lw / 2 - 0.05, op1 = lx + lw / 2 + 0.05, opTop = lh + 0.1;
+  const facade = (y0, y1, x0, x1) => add(x1 - x0, y1 - y0, 0.1, (x0 + x1) / 2, (y0 + y1) / 2, FZ, '#5b7488');
+  facade(GROUND, -0.38, FX0, FX1);
+  facade(opTop, FTOP, FX0, FX1);
+  facade(-0.38, opTop, FX0, op0);
+  facade(-0.38, opTop, op1, FX1);
+  for (let x = FX0; x <= FX1 + 0.01; x += 1.5) if (x < op0 - 0.05 || x > op1 + 0.05) add(0.06, FTOP - GROUND, 0.14, x, (GROUND + FTOP) / 2, FZ + 0.03, '#cfd2d4');
+  for (const y of [-0.6, 3.4]) add(FX1 - FX0, 0.45, 0.14, (FX0 + FX1) / 2, y, FZ + 0.03, '#dad6cc'); // floor slabs
+  add(FX1 - FX0 + 1.2, 0.7, 1.2, (FX0 + FX1) / 2, FTOP + 0.35, FZ - 0.5, '#e6e2da'); // the roof edge
+  add(FX1 - FX0, 0.3, 14, (FX0 + FX1) / 2, FTOP + 0.55, FZ - 7, '#cfcbc2'); // its roof
+  for (const x of [FX0, FX1]) add(0.1, FTOP - GROUND + 0.7, 14, x, (GROUND + FTOP + 0.7) / 2, FZ - 7, '#5b7488'); // its ends
+  add(4.4, 0.9, 0.12, lx, opTop + 0.75, FZ + 0.09, '#1f3b63'); add(0.5, 0.5, 0.13, lx - 1.7, opTop + 0.75, FZ + 0.1, '#ffd34d'); // the gate sign over the link
+  // the gate pod: the crew room's outside, raised on its columns
+  add(pw, 0.4, pd, pcx, -0.22, pcz, '#b9b6ad'); // its floor slab
+  add(pw + 0.1, 0.3, pd + 0.1, pcx, pH, pcz, '#e3e0d8'); // its roof
+  add(pw, pH, 0.06, pcx, pH / 2 - 0.02, pz1, PANEL2);
+  add(pw - 0.6, 0.9, 0.07, pcx, 1.55, pz1, '#6f8ea6'); // a band of windows
+  add(0.06, pH, pd, px0, pH / 2 - 0.02, pcz, PANEL2);
+  add(0.06, pH - 1.2, pd - 1.2, px0 - 0.01, pH / 2 + 0.2, pcz, '#6f8ea6');
+  // the nose side, open where the fixed link joins it
+  add(lx - lw / 2 - px0, pH, 0.06, (px0 + lx - lw / 2) / 2, pH / 2 - 0.02, pz0, PANEL2);
+  add(px1 - lx - lw / 2, pH, 0.06, (lx + lw / 2 + px1) / 2, pH / 2 - 0.02, pz0, PANEL2);
+  add(lw, pH - lh, 0.06, lx, (pH + lh) / 2, pz0, PANEL2);
+  // the bridge side, open where the tunnel leaves it
+  const o0 = dz - bw / 2 - T - 0.05, o1 = dz + bw / 2 + T + 0.05;
+  add(0.06, pH, o0 - pz0, px1, pH / 2 - 0.02, (pz0 + o0) / 2, PANEL2);
+  add(0.06, pH, pz1 - o1, px1, pH / 2 - 0.02, (o1 + pz1) / 2, PANEL2);
+  add(0.06, pH - bh - 0.02, o1 - o0, px1, (pH + bh + 0.02) / 2, dz, PANEL2);
+  for (const z of [o0, o1]) add(0.2, bh + 0.25, 0.1, px1 + 0.08, (bh + 0.25) / 2 - 0.1, z, '#7d838b'); // the seal frame
+  // the rotunda column under the tunnel's pivot, and the pod's legs
+  addGeo(tinted(new THREE.CylinderGeometry(0.42, 0.5, -GROUND - 0.4, 20).translate(px1 - 0.8, GROUND + (-GROUND - 0.4) / 2, dz), '#c9c6bd'));
+  addGeo(tinted(new THREE.CylinderGeometry(0.95, 0.95, 0.25, 24).translate(px1 - 0.8, -0.45, dz), '#9a978f'));
+  for (const [x, z] of [[px0 + 0.6, pz0 + 0.6], [px0 + 0.6, pz1 - 0.6], [px1 - 2, pz1 - 0.6]]) add(0.32, -GROUND - 0.4, 0.32, x, GROUND + (-GROUND - 0.4) / 2, z, '#c9c6bd');
+  // the fixed link: a glass corridor on columns from the terminal to the pod
+  {
+    const lz0 = FZ, lz1 = pz0, lcz = (lz0 + lz1) / 2, ll = lz1 - lz0;
+    add(lw, 0.35, ll, lx, -0.2, lcz, '#b9b6ad');
+    add(lw + 0.1, 0.25, ll, lx, lh, lcz, '#e3e0d8');
+    for (const sd of [-1, 1]) {
+      const x = lx + sd * lw / 2;
+      add(0.06, 0.5, ll, x, 0.22, lcz, PANEL2); // its kick panel
+      add(0.04, lh - 0.5, ll, x, 0.47 + (lh - 0.5) / 2, lcz, '#7f9fb5'); // its glazing
+      for (let z = lz0 + 1.2; z < lz1 - 0.2; z += 1.2) add(0.08, lh, 0.08, x, lh / 2, z, '#cfd2d4');
+    }
+    add(lw - 0.1, lh - 0.05, 0.06, lx, lh / 2, lz0 + 0.1, '#8fb3cc'); // the terminal's glass doors
+    add(0.05, lh - 0.05, 0.08, lx, lh / 2, lz0 + 0.12, '#7d838b');
+    for (let z = lz1 - 2.2; z > lz0 + 1; z -= 3.6) for (const sd of [-1, 1]) add(0.3, -GROUND - 0.4, 0.3, lx + sd * (lw / 2 - 0.2), GROUND + (-GROUND - 0.4) / 2, z, '#c9c6bd');
+  }
+  // the bridge's drive column and wheels under the outer tunnel
+  const colX = XJ + 0.9;
+  for (const s of [-1, 1]) add(0.24, -GROUND - 0.4, 0.24, colX, GROUND + (-GROUND - 0.4) / 2 + 0.35, dz + s * 0.55, '#c9c6bd');
+  add(0.4, 0.3, 1.6, colX, -0.25, dz, '#b5b2a9'); // the yoke under the floor
+  add(0.5, 0.35, 1.5, colX, GROUND + 0.5, dz, '#5d6168'); // the bogie
+  for (const s of [-1, 1]) addGeo(tinted(new THREE.CylinderGeometry(0.33, 0.33, 0.28, 16).rotateX(Math.PI / 2).translate(colX, GROUND + 0.33, dz + s * 0.62), '#25282d'));
+  add(0.5, 0.25, 2.0, -6.2, -0.13, dz, '#d8d4ca'); // the tunnel's underside where it leaves the building
+  // the aircraft: fuselage along Z through the cabin (centre x 0), the nose ahead, the tail behind, the left wing
+  const AY = 0.8, AR = 1.94, NOSE = -8.0, TAIL = 29.5;
+  const radius = (z) => {
+    if (z < -3.6) { const u = (z - NOSE) / (-3.6 - NOSE); return AR * Math.sqrt(Math.max(0, 1 - (1 - u) ** 2)); }
+    if (z > 16) { const u = (z - 16) / (TAIL - 16); return AR - (AR - 0.32) * u ** 1.4; }
+    return AR;
+  };
+  const prof = [];
+  for (let i = 0; i <= 48; i++) { const z = NOSE + ((TAIL - NOSE) * i) / 48; prof.push(new THREE.Vector2(Math.max(0.001, radius(z)), z)); }
+  addGeo(tinted(new THREE.LatheGeometry(prof, 40).rotateX(Math.PI / 2).translate(0, AY, 0), '#f3f1eb'));
+  const side = (y, z) => -Math.sqrt(Math.max(0, radius(z) ** 2 - (y - AY) ** 2)); // the skin's x on the left at a height
+  // the cheat line and the windows, on the side we see (clear of the door opening and the canopy)
+  for (const [z0, z1] of [[-3.5, dz - 1.15], [dz + 1.15, 16]]) {
+    add(0.02, 0.16, z1 - z0, side(0.75, 0) - 0.008, 0.75, (z0 + z1) / 2, NAVY);
+    add(0.02, 0.04, z1 - z0, side(0.64, 0) - 0.008, 0.64, (z0 + z1) / 2, CORAL);
+  }
+  for (let z = -2.6; z < 15.6; z += 0.76) if (Math.abs(z - dz) > 1.2) add(0.03, 0.24, 0.17, side(1.25, z) - 0.01, 1.25, z, '#2b3440');
+  for (const [z, w] of [[-6.85, 0.22], [-6.45, 0.26]]) add(0.04, 0.2, w, side(1.55, z) - 0.01, 1.55, z, '#1f2730'); // the flight deck
+  add(0.03, 1.8, 0.85, side(0.95, 14.6) - 0.01, 0.95, 14.6, '#d9d6cf'); // the rear door
+  // the tail fin and the tailplane
+  const finShape = new THREE.Shape([new THREE.Vector2(20.5, 2.4), new THREE.Vector2(27.8, 1.3), new THREE.Vector2(29.3, 7.9), new THREE.Vector2(26.4, 7.9)]);
+  addGeo(tinted(new THREE.ExtrudeGeometry(finShape, { depth: 0.28, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.14, 0, 0), NAVY));
+  for (const s of [-1, 1]) {
+    const tp = new THREE.Shape([new THREE.Vector2(0, 24.6), new THREE.Vector2(s * 6.2, 27.9), new THREE.Vector2(s * 6.2, 28.9), new THREE.Vector2(0, 28.4)]);
+    addGeo(tinted(new THREE.ExtrudeGeometry(tp, { depth: 0.16, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 1.25, 0), '#e4e2dc'));
+  }
+  // the left wing, low and swept, with its engine under it
+  const wing = new THREE.Shape([new THREE.Vector2(-1.6, 4.0), new THREE.Vector2(-17.2, 11.4), new THREE.Vector2(-17.2, 12.7), new THREE.Vector2(-1.6, 9.8)]);
+  addGeo(tinted(new THREE.ExtrudeGeometry(wing, { depth: 0.28, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, -0.72, 0), '#dcdee1'));
+  addGeo(tinted(new THREE.CylinderGeometry(0.85, 0.75, 3.3, 24, 1, false).rotateX(Math.PI / 2).translate(-5.6, -1.75, 4.6), '#ecebe6'));
+  addGeo(tinted(new THREE.CircleGeometry(0.72, 24).rotateY(Math.PI).translate(-5.6, -1.75, 2.94), '#30343a'));
+  add(0.22, 0.75, 2.4, -5.6, -1.05, 5.6, '#d4d6d9'); // its pylon
+  // the landing gear: nose and left main
+  const leg = (x, z, top, wheels) => {
+    add(0.16, top - GROUND - 0.4, 0.16, x, GROUND + 0.4 + (top - GROUND - 0.4) / 2, z, '#b9bcc0');
+    for (const o of wheels) addGeo(tinted(new THREE.CylinderGeometry(0.4, 0.4, 0.26, 18).rotateZ(Math.PI / 2).translate(x + o, GROUND + 0.4, z), '#202328'));
+  };
+  leg(0, -5.9, AY - radius(-5.9) + 0.1, [-0.2, 0.2]);
+  leg(-3.0, 9.0, -0.75, [-0.25, 0.25]);
+  // life on the apron: a tug with its baggage carts, cones round the aircraft
+  add(1.6, 0.9, 2.6, -6.5, GROUND + 0.45, 16.5, '#e0a92b');
+  for (let i = 0; i < 2; i++) {
+    add(1.4, 0.15, 2.2, -6.5, GROUND + 0.45, 19.2 + i * 2.6, '#6e737a');
+    add(1.4, 1.1, 0.06, -6.5, GROUND + 1.05, 18.1 + i * 2.6, '#8a8f96');
+    add(1.3, 0.6, 1.5, -6.5, GROUND + 0.85, 19.3 + i * 2.6, i ? '#3b5c7a' : '#8a5a3a');
+  }
+  for (const [x, z] of [[-1.5, -9.0], [1.5, -9.0], [-17.6, 12.0], [-2.2, 26]]) addGeo(tinted(new THREE.ConeGeometry(0.16, 0.5, 10).translate(x, GROUND + 0.25, z), '#ff6a2a'));
+  // the sky: a dome round all of it
+  const SKY_R = 54; // (the camera sees 60 m: the dome must sit inside that from anywhere in the bridge)
+  const sky = new THREE.SphereGeometry(SKY_R, 24, 12);
+  const sp = sky.getAttribute("position"), skyCol = new Float32Array(sp.count * 3), lo = new THREE.Color('#dfe8ee'), hi = new THREE.Color('#7fb1dc'), haze = new THREE.Color('#c9cfd3');
+  for (let i = 0; i < sp.count; i++) {
+    const u = sp.getY(i) / SKY_R, c = u < 0 ? haze : lo.clone().lerp(hi, Math.min(1, u * 2.2) ** 0.8);
+    skyCol[i * 3] = c.r; skyCol[i * 3 + 1] = c.g; skyCol[i * 3 + 2] = c.b;
+  }
+  sky.setAttribute("color", new THREE.BufferAttribute(skyCol, 3));
+  const skyMesh = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, toneMapped: false }));
+  skyMesh.position.set(-6, 0, dz);
+  skyMesh.renderOrder = -1;
+  root.add(skyMesh);
   const glowDoor = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false }));
-  glowDoor.position.set(skin + 0.04, dh / 2, dz);
+  glowDoor.position.set(skin + 0.022, dh / 2, dz); // (in front of the fuselage's own skin behind it)
   glowDoor.rotation.y = -Math.PI / 2;
   root.add(glowDoor);
   const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.4), new THREE.MeshBasicMaterial({ color: '#2f8f52', toneMapped: false }));
@@ -115,35 +376,71 @@ export function createCrewRoom(cabin, lib, parent) {
   else for (const g of boxes) root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
 
   // ------------------------------------------------------------------ seen from the cabin: the first metres of the jet bridge
-  // outside door L1 (part of the cabin scene), fading into the bright terminal end, so the open door is not a hole
+  // outside door L1 (part of the cabin scene), fading into the bright terminal end, so the open door is not a hole.
+  // Boarding passengers come up it (Mond 2026-11-24: they used to appear at the door)
   const stub = lib ? lib.batch(MAT.shell) : null;
   const stubBoxes = [];
   const sadd = (w, h, d, x, y, z, color) => {
     if (stub) stub.addGeometry(colourBox(w, h, d, x, y, z, color));
     else stubBoxes.push(colourBox(w, h, d, x, y, z, color));
   };
-  const SX0 = B.x1 - 2.6, SX1 = B.x1 + 0.02, sx = (SX0 + SX1) / 2, sl = SX1 - SX0;
-  sadd(sl, 0.02, bw + 2 * T, sx, -0.012, dz, '#4f555d'); // (2 mm under the cabin floor where they overlap at the sill)
-  sadd(sl, 0.006, 0.9, sx, 0.003, dz, '#3c424a');
-  sadd(sl, 0.02, bw + 2 * T, sx, bh + 0.012, dz, '#dcd8cf');
-  sadd(0.3, 0.13, bw + 0.24, B.x1 - 0.15, bh + 0.055, dz, '#2a2e36');
-  for (const s2 of [-1, 1]) {
-    const z = s2 < 0 ? B.z0 - T / 2 : B.z1 + T / 2;
-    sadd(sl, 0.95, T, sx, 0.475, z, '#d3cfc5');
-    sadd(sl, 0.45, T, sx, bh - 0.225, z, '#d3cfc5');
-    sadd(sl, bh - 1.4, 0.02, sx, 0.95 + (bh - 1.4) / 2, z, '#9fc8e6');
-    sadd(0.3, bh, 0.13, B.x1 - 0.15, bh / 2, s2 < 0 ? B.z0 - 0.055 : B.z1 + 0.055, '#2a2e36');
+  const SX0 = B.x1 - STUB; // (passengers start their walk on board just in front of its bright end: people.js BRIDGE_IN)
+  const sGlass = [], sLights = [];
+  insideBridge(sadd, sGlass, sLights, SX0);
+  // its terminal end: the gate's door, and a little of the gate lounge behind it, where the passengers come from
+  // (Mond 2026-11-24: it ended in a bright white wall)
+  {
+    const ew = bw + 2 * T, dw = 1.1, dh = 2.1, lx1 = SX0 - 0.1, lx0 = lx1 - 3.2, lz = 2.6, lh = 2.9;
+    sadd(0.1, bh, (ew - dw) / 2, SX0 - 0.05, bh / 2, dz - dw / 2 - (ew - dw) / 4, '#d9d4c8');
+    sadd(0.1, bh, (ew - dw) / 2, SX0 - 0.05, bh / 2, dz + dw / 2 + (ew - dw) / 4, '#d9d4c8');
+    sadd(0.1, bh - dh, dw, SX0 - 0.05, dh + (bh - dh) / 2, dz, '#d9d4c8');
+    for (const k of [-1, 1]) sadd(0.14, dh, 0.06, SX0 + 0.01, dh / 2, dz + k * (dw / 2 + 0.03), '#8d939b'); // the door frame
+    sadd(0.14, 0.06, dw + 0.12, SX0 + 0.01, dh + 0.03, dz, '#8d939b');
+    sadd(0.03, 0.2, 0.7, SX0 + 0.02, dh + 0.2, dz, NAVY); // the gate number over it
+    sadd(0.035, 0.12, 0.12, SX0 + 0.025, dh + 0.2, dz - 0.22, '#ffd34d');
+    sadd(0.04, dh - 0.1, 0.5, SX0 - 0.12, (dh - 0.1) / 2, dz + dw / 2 + 0.2, '#b9c3c9'); // the door, opened back
+    // the lounge
+    const lcx = (lx0 + lx1) / 2, ll = lx1 - lx0;
+    sadd(ll, 0.02, 2 * lz, lcx, -0.012, dz, '#5b6573'); // carpet
+    sadd(ll, 0.02, 2 * lz, lcx, lh, dz, '#ecebe6');
+    for (const k of [-1, 1]) sadd(ll, lh, 0.08, lcx, lh / 2, dz + k * lz, '#e4dfd3');
+    sadd(0.08, lh, 2 * lz, lx0, lh / 2, dz, '#e4dfd3');
+    sadd(0.03, 1.5, 2 * lz - 0.6, lx0 + 0.05, 1.45, dz, '#a9cbe6'); // the apron window
+    for (const z of [dz - 1.2, dz, dz + 1.2]) sadd(0.06, 1.5, 0.06, lx0 + 0.07, 1.45, z, '#8d939b');
+    for (const z of [dz - 0.6, dz + 0.6]) sadd(0.6, 0.012, 0.3, lcx, lh - 0.01, z, '#ffffff'); // ceiling lights
+    // a row of seats each side of the walkway, facing it
+    for (const k of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const x = lx0 + 0.55 + i * 0.6, z = dz + k * 1.75;
+      sadd(0.5, 0.08, 0.5, x, 0.45, z, '#2f5586');
+      sadd(0.5, 0.5, 0.08, x, 0.72, z + k * 0.22, '#2f5586');
+      sadd(0.06, 0.42, 0.06, x, 0.21, z, '#6f757d');
+    }
+    sadd(0.5, 0.8, 0.4, lx0 + 0.3, 0.4, dz - 2.2, '#b5b2a9'); // the gate desk
   }
-  sadd(sl - 0.3, 0.02, 0.18, sx, bh - 0.005, dz, '#ffffff');
-  sadd(0.5, 0.012, bw, B.x1 - 0.25, 0.006, dz, '#f0b23a');
   const outside = new THREE.Group();
   outside.name = 'jet-bridge-stub';
   if (stub) for (const m of stub.build()) { outside.add(m); cabin.shell?.push(m); }
   else for (const g of stubBoxes) outside.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false }));
-  far.position.set(SX0, bh / 2, dz);
-  far.rotation.y = Math.PI / 2;
-  outside.add(far);
+  glassAndLights(sGlass, sLights, outside);
+  // what the stub's glass looks out on (the cabin scene has nothing out there): a wall of sky over the apron's haze,
+  // a little way off each side
+  {
+    const pos = [], col = [], sky = new THREE.Color('#a9cbe6'), haze = new THREE.Color('#dfe6ea'), apron = new THREE.Color('#9da3a9');
+    const x0 = SX0 - 3, x1 = B.x1 - 0.6, // (x1 stops short of the fuselage: past B.x1 it stood inside the cabin, Mond 2026-11-24)
+      ys = [-2.5, 0.6, 1.4, 4.5], cs = [apron, apron, haze, sky];
+    for (const side of [-1, 1]) {
+      const z = dz + side * 2.6;
+      for (let k = 0; k < 3; k++) {
+        const [y0, y1, c0, c1] = [ys[k], ys[k + 1], cs[k], cs[k + 1]];
+        pos.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
+        for (const c of [c0, c0, c1, c0, c1, c1]) col.push(c.r, c.g, c.b);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    outside.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })));
+  }
   cabin.root.add(outside);
 
   // ------------------------------------------------------------------ the things in it
@@ -225,7 +522,7 @@ export function createCrewRoom(cabin, lib, parent) {
     if (lib) {
       const body = lib.mesh('crew-body');
       const head = lib.mesh('crew-head');
-      head.position.y = 1.6;
+      head.position.set(0, 1.6, HEAD_ON_NECK); // (its origin is the eyes: forward onto the neck)
       g.add(body, head);
     } else {
       const b = box(0.4, 1.5, 0.25, NAVY);
@@ -239,6 +536,151 @@ export function createCrewRoom(cabin, lib, parent) {
     helpers[st] = g;
   }
 
+  // ------------------------------------------------------------------ the Captain
+  // The pilots join the cabin crew's briefing for their part (researched 2026-11-24: flight time, turbulence, how to
+  // come to the flight deck, the evacuation commands). He stands at the screen end of the table, facing the crew,
+  // from the moment the Purser starts the briefing until the crew leave for the aircraft; his lines over his head.
+  const CAPT = { x: CREW_ROOM.table.x - 1.75, z: dz + 0.95 };
+  const captain = new THREE.Group();
+  const captainLegs = [];
+  {
+    // a pilot, not cabin crew: white shirt, dark trousers and tie, built in the crew models' blocky style
+    const part = (w, h, d, x, y, z, c) => { const m = box(w, h, d, c); m.position.set(x, y, z); captain.add(m); return m; };
+    const SHIRT = '#f4f4f0', DARK = '#1b2638', SKIN = '#e0b48c';
+    for (const s of [-1, 1]) {
+      const hip = new THREE.Group(); // a leg and its shoe, hung from the hip: they swing when he walks
+      hip.position.set(s * 0.085, 0.9, 0);
+      const leg = box(0.14, 0.86, 0.16, DARK); leg.position.set(0, -0.43, 0);
+      const shoe = box(0.15, 0.08, 0.26, '#0f1117'); shoe.position.set(0, -0.86, 0.04);
+      hip.add(leg, shoe);
+      captain.add(hip);
+      captainLegs.push(hip);
+      part(0.1, 0.6, 0.12, s * 0.24, 1.15, 0, SHIRT); // an arm (short sleeves)
+      part(0.085, 0.1, 0.1, s * 0.24, 0.8, 0.01, SKIN); // a hand
+      part(0.12, 0.02, 0.15, s * 0.16, 1.455, 0, '#151c29'); // an epaulette
+    }
+    part(0.38, 0.58, 0.22, 0, 1.17, 0, SHIRT); // the shirt
+    part(0.36, 0.08, 0.2, 0, 0.88, 0, DARK); // the belt line
+    part(0.05, 0.34, 0.012, 0, 1.24, 0.112, DARK); // the tie
+    // his own head (Mond 2026-11-24: "make the Captain handsome"): the crew models' blocky style, but a square jaw,
+    // a clean side-parted cut greying at the temples, straight brows, a calm half smile. Face toward +Z.
+    {
+      const HAIR = '#2a201a', GREY = '#a19d96', BROW = '#2a1f19', LIP = '#a8705e', EYE = '#24364d';
+      const STUBBLE = '#c99a76'; // (a clean shave's shadow along the jaw: reads as a man's jaw, not a beard)
+      part(0.2, 0.135, 0.2, 0, 1.712, 0.01, SKIN); // the face and skull, brow to cheekbones
+      part(0.184, 0.06, 0.186, 0, 1.617, 0.012, STUBBLE); // the jaw: square, nearly face-wide
+      part(0.15, 0.045, 0.012, 0, 1.623, 0.106, SKIN); // ...its front, above the shadow: the cheeks run down
+      part(0.11, 0.03, 0.03, 0, 1.597, 0.1, STUBBLE); // the chin, a little forward
+      part(0.11, 0.17, 0.11, 0, 1.53, 0.0, SKIN); // the neck: one piece from the collar up into the jaw (Mond: it hung apart)
+      part(0.15, 0.06, 0.14, 0, 1.49, 0.0, SHIRT); // the shirt collar, up round the neck
+      for (const x of [-1, 1]) { const pt = part(0.05, 0.05, 0.01, x * 0.03, 1.49, 0.072, SHIRT); pt.rotation.z = x * 0.6; } // its points
+      part(0.035, 0.03, 0.014, 0, 1.475, 0.074, '#1b2638'); // the tie's knot
+      for (const x of [-1, 1]) {
+        part(0.018, 0.045, 0.04, x * 0.108, 1.7, 0.0, SKIN); // an ear
+        const brow = part(0.05, 0.013, 0.012, x * 0.046, 1.755, 0.112, BROW); // a brow: straight, low, thick
+        brow.rotation.z = x * -0.12; // (a touch lower at the inner end: focused)
+        part(0.036, 0.02, 0.006, x * 0.044, 1.731, 0.111, '#f6f3ee'); // the white of an eye
+        part(0.018, 0.02, 0.006, x * 0.04, 1.731, 0.114, EYE); // the iris, a touch inward: looking at you
+        part(0.04, 0.005, 0.007, x * 0.044, 1.742, 0.114, '#3a2a22'); // the upper lid line
+        part(0.014, 0.05, 0.05, x * 0.103, 1.755, 0.01, GREY); // the temple, silver
+        part(0.012, 0.03, 0.02, x * 0.102, 1.715, 0.045, '#5a4d44'); // a short sideburn
+      }
+      part(0.026, 0.042, 0.026, 0, 1.703, 0.118, SKIN); // the nose, straight
+      part(0.03, 0.01, 0.02, 0, 1.684, 0.121, '#c89870'); // ...its tip and nostrils, in shadow
+      part(0.048, 0.007, 0.006, 0, 1.654, 0.113, LIP); // the mouth
+      part(0.01, 0.006, 0.006, -0.027, 1.657, 0.113, LIP); part(0.01, 0.006, 0.006, 0.027, 1.657, 0.113, LIP); // ...its corners up: a calm smile
+      part(0.21, 0.035, 0.21, 0, 1.79, 0.0, HAIR); // the hair: on top, short
+      part(0.21, 0.08, 0.03, 0, 1.74, -0.095, HAIR); // ...at the back
+      for (const x of [-1, 1]) part(0.016, 0.03, 0.12, x * 0.104, 1.785, -0.03, HAIR); // ...over the ears, cut close
+      part(0.12, 0.022, 0.03, -0.035, 1.786, 0.1, HAIR); // ...the front, swept to one side under the peak
+    }
+    // the pilot's cap, worn straight, and four gold bars on each shoulder
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.118, 0.085, 24), new THREE.MeshLambertMaterial({ color: '#1b2638' }));
+    cap.position.set(0, 1.835, 0);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.022, 24), new THREE.MeshLambertMaterial({ color: '#c9a646' }));
+    band.position.set(0, 1.805, 0);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.128, 0.03, 24), new THREE.MeshLambertMaterial({ color: '#f2f2ee' }));
+    crown.position.set(0, 1.89, 0); // (the white top of an airline captain's cap)
+    const peak = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.08), new THREE.MeshLambertMaterial({ color: '#0d131b' }));
+    peak.position.set(0, 1.795, 0.14);
+    peak.rotation.x = 0.18;
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.006), new THREE.MeshLambertMaterial({ color: '#d8b24c' }));
+    badge.position.set(0, 1.84, 0.125);
+    captain.add(cap, band, crown, peak, badge);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.006, 0.012), new THREE.MeshLambertMaterial({ color: '#d8b24c' }));
+      bar.position.set(s * 0.16, 1.468, -0.045 + i * 0.03);
+      captain.add(bar);
+    }
+  }
+  captain.position.set(CAPT.x, 0, CAPT.z);
+  captain.rotation.y = Math.PI / 2 - 0.5; // (models face +Z: toward +X, the crew, and a little toward the table's middle)
+  captain.visible = false;
+  root.add(captain);
+  const says = canvasPlane(1.3, 0.42, { ppm: 360, transparent: true });
+  says.mesh.position.set(CAPT.x + 0.05, 2.2, CAPT.z);
+  says.mesh.rotation.y = Math.PI / 2;
+  says.mesh.visible = false;
+  root.add(says.mesh);
+  let saidSince = null, lastSnap = null, walkFrom = null, gone = false;
+  // When he has said his part (or the Purser takes the crew before he is done), he walks to the aircraft ahead of the
+  // crew, as the pilots do (Mond 2026-11-24): round behind the crew at the table, out of the door, down the jet bridge.
+  const CAPT_SPEED = 1.3, CAPT_BRIDGE = BRIDGE.x1 - 0.8;
+  // (behind the crew's spots along the wall, then between the R2 spot and the crew's bags by the door: clear of both)
+  const capPath = [[CAPT.x, CAPT.z], [CAPT.x, R.z1 - 0.8], [-9.4, R.z1 - 0.8], [-8.9, -3.1], [R.x1 + 0.3, dz], [CAPT_BRIDGE, dz]];
+  const capLegs = capPath.slice(1).map((p, i) => Math.hypot(p[0] - capPath[i][0], p[1] - capPath[i][1]));
+  function walkCaptain(now) {
+    let d = ((now - walkFrom) / 1000) * CAPT_SPEED;
+    for (let i = 0; i < capLegs.length; i++) {
+      if (d > capLegs[i]) { d -= capLegs[i]; continue; }
+      const [x0, z0] = capPath[i], [x1, z1] = capPath[i + 1], u = d / capLegs[i];
+      captain.position.set(x0 + (x1 - x0) * u, 0, z0 + (z1 - z0) * u);
+      captain.rotation.y = Math.atan2(x1 - x0, z1 - z0); // (he faces +Z: turn him toward where he goes)
+      const step = Math.sin((now / 1000) * CAPT_SPEED * 5.2);
+      captainLegs.forEach((h, j) => { h.rotation.x = (j ? -1 : 1) * step * 0.45; });
+      captain.position.y = Math.abs(step) * 0.025;
+      return true;
+    }
+    return false; // (at the aircraft: on board ahead of the crew)
+  }
+  setInterval(() => { if (captain.visible) drawCaptain(lastSnap); }, 500);
+  function drawCaptain(s) {
+    lastSnap = s;
+    const b = s?.flight?.world?.briefing, lines = s?.flight?.world?.story?.captain;
+    const here = s?.flight?.phase?.id === 'briefing' && !!b?.started && !!lines;
+    if (!here) { // (a new flight: back at the screen, waiting for the next briefing)
+      captain.visible = says.mesh.visible = false; saidSince = walkFrom = null; gone = false;
+      captain.position.set(CAPT.x, 0, CAPT.z); captain.rotation.y = Math.PI / 2 - 0.5; captainLegs.forEach((h) => { h.rotation.x = 0; });
+      return;
+    }
+    captain.visible = !gone;
+    saidSince ??= performance.now();
+    const k = Math.floor((performance.now() - saidSince) / 6500); // (a line every 6.5 s, then he has said his part)
+    if ((k >= lines.length || b.go) && walkFrom == null) walkFrom = performance.now();
+    says.mesh.visible = k < lines.length && walkFrom == null;
+    if (!says.mesh.visible) return;
+    const line = L(lines[k]);
+    says.draw(`${k}|${lang}|${fontsIn}`, (ctx, px) => {
+      const W = says.canvas.width, Hh = says.canvas.height;
+      ctx.fillStyle = 'rgba(255, 253, 247, 0.96)';
+      ctx.beginPath(); ctx.roundRect(2, 2, W - 4, Hh - px(0.05), px(0.03)); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(W / 2 - px(0.03), Hh - px(0.052)); ctx.lineTo(W / 2, Hh - 2); ctx.lineTo(W / 2 + px(0.03), Hh - px(0.052)); ctx.fill();
+      text(ctx, th ? 'กัปตัน' : 'Captain', px(0.05), px(0.06), { font: SANS, weight: 700, size: px(0.05), color: C.coral, align: 'left' });
+      wrap(ctx, line, px(0.05), px(0.15), W - px(0.1), px(0.075), { font: SANS, weight: 600, size: px(0.058), color: '#1f2733' });
+    });
+  }
+  function wrap(ctx, str, x, y, maxW, lh, o) {
+    ctx.font = `${o.weight} ${o.size}px ${o.font}`;
+    const words = th && typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(str)].map((x) => x.segment) : th ? [...str] : str.split(' '); // (Thai breaks between words, not letters)
+    let lineS = '', yy = y;
+    for (const wd of words) {
+      const next = th ? lineS + wd : (lineS ? `${lineS} ${wd}` : wd);
+      if (ctx.measureText(next).width > maxW && lineS) { text(ctx, lineS, x, yy, { ...o, align: 'left' }); lineS = th ? wd : wd; yy += lh; }
+      else lineS = next;
+    }
+    if (lineS) text(ctx, lineS, x, yy, { ...o, align: 'left' });
+  }
+
   // ------------------------------------------------------------------ drawing from the snapshot
   const th = lang === 'th';
   let fontsIn = false;
@@ -248,8 +690,9 @@ export function createCrewRoom(cabin, lib, parent) {
     const w = s?.flight?.world, st = w?.story, b = w?.briefing;
     const seats = s?.seats ?? [];
     const answered = b?.answered ?? {};
-    const mode = !s || s.phase === 'lobby' ? 'lobby' : !b?.started ? 'wait' : b.go ? 'go' : STATIONS.every((x) => answered[x]) ? 'ready' : 'quiz';
-    const sig = JSON.stringify([mode, st?.flight, seats.map((x) => [x.station, x.playerName]), answered, s?.phase, lang, fontsIn]);
+    const signing = (s?.seats ?? []).some((x) => x.player && !b?.signed?.[x.station]); // (the crew sign in before it starts)
+    const mode = !s || s.phase === 'lobby' ? 'lobby' : !b?.started && signing ? 'sign' : !b?.started ? 'wait' : b.go ? 'go' : STATIONS.every((x) => answered[x]) ? 'ready' : 'quiz';
+    const sig = JSON.stringify([mode, st?.flight, st?.turb, seats.map((x) => [x.station, x.playerName]), answered, s?.phase, lang, fontsIn]);
     face.draw(sig, (ctx, px) => {
       const W = face.canvas.width, Hh = face.canvas.height;
       const B = { font: BOARD, weight: 800 }, S = { font: SANS, weight: 600 };
@@ -275,7 +718,7 @@ export function createCrewRoom(cabin, lib, parent) {
       text(ctx, route, px(0.05), px(0.2), { ...B, size: px(0.085), color: C.ink, align: 'left', max: W - px(0.1) });
       const h = Math.floor((st?.mins ?? 0) / 60), m = (st?.mins ?? 0) % 60;
       const dur = th ? `ประมาณ ${h} ชม. ${m} นาที` : `about ${h} h ${m} min`;
-      text(ctx, `${dur}    ${t('roomPax').replace('{n}', st?.pax ?? 0)}`, px(0.05), px(0.285), { ...S, size: px(0.04), color: C.dim, align: 'left' });
+      text(ctx, `${st?.aircraft ?? ''}    ${dur}    ${t('roomPax').replace('{n}', st?.pax ?? 0)}`, px(0.05), px(0.285), { ...S, size: px(0.04), color: C.dim, align: 'left' });
       // two columns: the crew of the day (who has answered), the Captain's note
       const cap = (s, x, y) => {
         ctx.letterSpacing = th ? '0px' : `${Math.round(px(0.004))}px`; // (Thai is never tracked)
@@ -305,8 +748,9 @@ export function createCrewRoom(cabin, lib, parent) {
       ctx.fillStyle = C.rule;
       ctx.fillRect(px(0.92), px(0.395), px(0.63), 2);
       drawIcon(ctx, 'plane', px(0.92), px(0.42), px(0.05), C.dim);
-      text(ctx, t('roomCaptainNote'), px(0.99), px(0.445), { ...S, size: px(0.035), color: C.ink, align: 'left', max: px(0.56) });
-      text(ctx, t('roomCaptainNote2'), px(0.99), px(0.51), { ...S, size: px(0.035), color: C.ink, align: 'left', max: px(0.56) });
+      const turb = st?.turb ? t('roomCaptainTurb').replace('{a}', st.turb.from).replace('{b}', st.turb.to) : t('roomCaptainTurbNone');
+      const notes = [turb, t('roomCaptainDeck'), t('roomCaptainEvac')];
+      notes.forEach((n, i) => text(ctx, n, px(0.99), px(0.445 + i * 0.065), { ...S, size: px(0.034), color: C.ink, align: 'left', max: px(0.56) }));
       // what happens now: a gate-sign strip (amber while we wait, green when it is time to walk to the aircraft)
       const go = mode === 'go' || mode === 'ready';
       ctx.fillStyle = go ? C.green : C.amber;
@@ -319,13 +763,13 @@ export function createCrewRoom(cabin, lib, parent) {
   function drawCard(st, s) {
     const b = s?.flight?.world?.briefing;
     const c = cards[st];
-    const state = !b?.started ? 'wait' : b.answered[st] ? 'done' : 'ask';
+    const state = !b?.signed?.[st] && !b?.started ? 'sign' : !b?.started ? 'wait' : b.answered[st] ? 'done' : 'ask';
     c.words.draw(`${st}|${state}|${lang}|${fontsIn}`, (ctx, px) => {
       const W = c.words.canvas.width;
       // a Fortal Airways briefing card: the station code, a pictogram for its state, one line
       text(ctx, st, W / 2, px(0.03), { font: SANS, weight: 700, size: px(0.032), color: C.board });
-      const icon = state === 'done' ? 'check' : state === 'ask' ? 'clip' : 'clock';
-      drawIcon(ctx, icon, W / 2 - px(0.025), px(0.048), px(0.05), state === 'done' ? '#2f8f52' : state === 'ask' ? C.board : '#5d6a7c'); // (printed card: darker green for contrast on cream)
+      const icon = state === 'done' ? 'check' : state === 'ask' || state === 'sign' ? 'clip' : 'clock';
+      drawIcon(ctx, icon, W / 2 - px(0.025), px(0.048), px(0.05), state === 'done' ? '#2f8f52' : state === 'ask' || state === 'sign' ? C.board : '#5d6a7c'); // (printed card: darker green for contrast on cream)
       text(ctx, t(`card_${state}`), W / 2, px(0.108), { font: SANS, weight: 600, size: px(0.016), color: '#26303d', max: W - px(0.01) });
     });
   }
@@ -336,14 +780,23 @@ export function createCrewRoom(cabin, lib, parent) {
     /** The snapshot: the screen, the cards, who stands where. */
     apply(s, myId) {
       drawScreen(s, myId);
+      drawCaptain(s);
       for (const st of STATIONS) drawCard(st, s);
       const b = s?.flight?.world?.briefing;
       const phase = s?.phase === 'lobby' ? 'lobby' : s?.flight?.phase?.id ?? null;
       for (const x of s?.seats ?? []) helpers[x.station].visible = false; // (no helper crew: an empty spot stays empty)
       arrows.visible = phase === 'briefing' && !!b?.go;
     },
+    /** Every frame: the Captain walking out. */
+    tick() {
+      if (!captain.visible || walkFrom == null) return;
+      if (!walkCaptain(performance.now())) { gone = true; captain.visible = false; }
+    },
     info: () => ({
       helpers: STATIONS.filter((st) => helpers[st].visible),
+      captain: captain.visible,
+      captainWalking: captain.visible && walkFrom != null,
+      captainAt: [captain.position.x, captain.position.z],
       arrows: arrows.visible,
     }),
   };

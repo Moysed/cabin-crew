@@ -10,6 +10,7 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.79.0",
     "three": "^0.186.1"
   },
   "devDependencies": {

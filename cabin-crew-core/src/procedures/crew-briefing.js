@@ -1,7 +1,10 @@
 // The crew briefing, before the crew go to the aircraft: the Purser runs it in the crew room at the gate.
-// Real-world practice (model knowledge, not checked against a source yet: [verify]): the Purser goes through the
-// flight (route, time, passenger numbers, what the Captain expects on the way), who works which door, and asks every
-// crew member a question on safety and emergency procedures. A crew member who cannot answer may be taken off the flight.
+// Real-world practice (researched 2026-11-24: Airbus "Effective Briefings for Cabin Operations", the FSF Cabin Safety
+// Compendium, crew accounts from Azores Airlines, Simple Flying and These Golden Wings): the crew report 60-120 min
+// before departure; the Purser (SCCM) goes through the flight (aircraft, route, times, passengers, special passengers),
+// gives out the positions (who works which door), and asks every crew member ONE SAFETY AND ONE FIRST-AID QUESTION
+// (a crew member who cannot answer can be taken off the flight); the pilots join for their part: flight time,
+// weather and when to expect turbulence, how to come to the flight deck, the evacuation commands.
 // ctx: crew (crew ids), names (crew id -> display name)
 //
 // A wrong answer is the action 'answer_wrong' (a slip, and the question stays open); the right one completes the step.
@@ -12,7 +15,15 @@ export const crewBriefing = {
   title: { en: 'Crew briefing', th: 'บรีฟลูกเรือ' },
   steps: [
     {
-      id: 'open', action: 'start_briefing', by: 'purser', score: 'teamwork',
+      id: 'sign_in', each: 'crew', action: 'sign_in', by: 'self',
+      text: { en: '{target}: sign in for duty, passport and crew licence ready (your card)', th: '{target}: ลงชื่อเข้างาน เตรียมพาสปอร์ตและใบอนุญาตลูกเรือ (การ์ดของตัวเอง)' },
+      why: {
+        en: 'Every crew member signs in before the briefing, and the Purser checks the passport and crew licence. No valid documents, no flight.',
+        th: 'ลูกเรือทุกคนต้องลงชื่อก่อนบรีฟ และ Purser ตรวจพาสปอร์ตกับใบอนุญาตลูกเรือ เอกสารไม่ครบหรือหมดอายุ บินไม่ได้',
+      },
+    },
+    {
+      id: 'open', action: 'start_briefing', by: 'purser', after: 'sign_in*', early: 'reject', score: 'teamwork',
       text: { en: 'Purser: start the briefing at the screen', th: 'Purser: เริ่มบรีฟที่จอ' },
       why: {
         en: 'The whole crew hears the same plan once: the flight, who works which door, and what the Captain expects.',
@@ -21,10 +32,10 @@ export const crewBriefing = {
     },
     {
       id: 'answer', each: 'crew', action: 'answer_safety', by: 'self', after: 'open', early: 'reject',
-      text: { en: '{target}: answer your safety question (the card on the table)', th: '{target}: ตอบคำถามความปลอดภัย (การ์ดบนโต๊ะ)' },
+      text: { en: '{target}: answer your safety and first-aid questions (the card on the table)', th: '{target}: ตอบคำถามความปลอดภัยและปฐมพยาบาล (การ์ดบนโต๊ะ)' },
       why: {
-        en: 'In an emergency there is no time to look anything up. The Purser checks every crew member knows the drills before the flight.',
-        th: 'ตอนฉุกเฉินไม่มีเวลาเปิดหาคำตอบ Purser จึงเช็กก่อนบินว่าลูกเรือทุกคนจำขั้นตอนได้',
+        en: 'In an emergency there is no time to look anything up. Every crew member answers one safety and one first-aid question before every flight.',
+        th: 'ตอนฉุกเฉินไม่มีเวลาเปิดหาคำตอบ ลูกเรือทุกคนจึงต้องตอบคำถามความปลอดภัยหนึ่งข้อและปฐมพยาบาลหนึ่งข้อก่อนบินทุกเที่ยว',
       },
     },
     {
@@ -38,8 +49,16 @@ export const crewBriefing = {
   ],
   never: [
     {
+      id: 'stood_down', action: 'answer_twice_wrong', penalty: 0.3,
+      text: { en: 'Got the same briefing question wrong twice', th: 'ตอบคำถามบรีฟข้อเดิมผิดสองครั้ง' },
+      why: {
+        en: 'On a real flight the Purser can take a crew member who does not know the drills off the flight. Read the procedure again before you fly.',
+        th: 'บนเที่ยวบินจริง Purser ถอดลูกเรือที่จำขั้นตอนไม่ได้ออกจากเที่ยวบินได้ ทบทวนขั้นตอนอีกครั้งก่อนบิน',
+      },
+    },
+    {
       id: 'wrong_answer', action: 'answer_wrong', penalty: 0.1,
-      text: { en: 'Got a safety question wrong at the briefing', th: 'ตอบคำถามความปลอดภัยตอนบรีฟผิด' },
+      text: { en: 'Got a safety or first-aid question wrong at the briefing', th: 'ตอบคำถามความปลอดภัยหรือปฐมพยาบาลตอนบรีฟผิด' },
       why: {
         en: 'Every crew member must know the drills by heart. The answer is in the steps you do later in this flight.',
         th: 'ลูกเรือทุกคนต้องจำขั้นตอนได้ขึ้นใจ คำตอบอยู่ในสิ่งที่เราต้องทำต่อจากนี้ในเที่ยวบินนี้เอง',
@@ -122,6 +141,86 @@ export const SAFETY_QUESTIONS = [
     right: 0,
   },
 ];
+
+// One first-aid question each, beside the safety one. Standard first-aid teaching (UK Resuscitation Council / ERC,
+// NHS, Red Cross), the kind a cabin crew first-aid course drills; the game itself has no medical events yet.
+export const FIRST_AID_QUESTIONS = [
+  {
+    id: 'burn',
+    q: { en: 'A passenger spills hot coffee on their hand. First?', th: 'ผู้โดยสารทำกาแฟร้อนหกใส่มือ ต้องทำอะไรก่อน' },
+    choices: [
+      { en: 'Cool it under cool running water for 20 minutes', th: 'ราดน้ำเย็นไหลผ่านแผล 20 นาที' },
+      { en: 'Hold ice straight on the skin', th: 'เอาน้ำแข็งกดลงบนผิวตรงๆ' },
+      { en: 'Spread butter or cream on it', th: 'ทาเนยหรือครีมทับ' },
+    ],
+    right: 0,
+  },
+  {
+    id: 'cpr',
+    q: { en: 'An adult has no normal breathing. CPR is…', th: 'ผู้ใหญ่ไม่หายใจปกติ การทำ CPR คือ…' },
+    choices: [
+      { en: '30 chest compressions, then 2 rescue breaths', th: 'กดหน้าอก 30 ครั้ง แล้วช่วยหายใจ 2 ครั้ง' },
+      { en: '5 compressions, then 1 breath', th: 'กด 5 ครั้ง แล้วช่วยหายใจ 1 ครั้ง' },
+      { en: 'Breaths only, until they wake', th: 'ช่วยหายใจอย่างเดียวจนกว่าจะฟื้น' },
+    ],
+    right: 0,
+  },
+  {
+    id: 'choking',
+    q: { en: 'An adult is choking and cannot cough or speak.', th: 'ผู้ใหญ่สำลัก ไอไม่ออก พูดไม่ได้' },
+    choices: [
+      { en: 'Up to 5 back blows, then 5 abdominal thrusts', th: 'ตบหลังไม่เกิน 5 ครั้ง แล้วกดท้อง 5 ครั้ง' },
+      { en: 'Give them water to wash it down', th: 'ให้ดื่มน้ำตามลงไป' },
+      { en: 'Lay them down and wait for it to pass', th: 'ให้นอนลงแล้วรอให้หายเอง' },
+    ],
+    right: 0,
+  },
+  {
+    id: 'recovery',
+    q: { en: 'A passenger is unconscious but breathing normally.', th: 'ผู้โดยสารหมดสติ แต่หายใจปกติ' },
+    choices: [
+      { en: 'Recovery position, and keep checking the breathing', th: 'จัดท่าพักฟื้น แล้วเฝ้าดูการหายใจต่อ' },
+      { en: 'Start chest compressions at once', th: 'เริ่มกดหน้าอกทันที' },
+      { en: 'Sit them up and give them a drink', th: 'จับนั่งแล้วให้ดื่มน้ำ' },
+    ],
+    right: 0,
+  },
+  {
+    id: 'nosebleed',
+    q: { en: 'A passenger has a nosebleed.', th: 'ผู้โดยสารเลือดกำเดาไหล' },
+    choices: [
+      { en: 'Lean forward, pinch the soft part of the nose 10 minutes', th: 'ก้มหน้าไปข้างหน้า บีบปีกจมูก 10 นาที' },
+      { en: 'Tip the head back', th: 'เงยหน้าขึ้น' },
+      { en: 'Lie flat on their back', th: 'นอนหงายราบ' },
+    ],
+    right: 0,
+  },
+  {
+    id: 'aed',
+    q: { en: 'The AED arrives during CPR.', th: 'เครื่อง AED มาถึงระหว่างทำ CPR' },
+    choices: [
+      { en: 'Switch it on and follow its voice prompts', th: 'เปิดเครื่องแล้วทำตามเสียงที่เครื่องบอก' },
+      { en: 'Finish 10 minutes of CPR first', th: 'ทำ CPR ให้ครบ 10 นาทีก่อน' },
+      { en: 'Wait for a doctor to use it', th: 'รอให้หมอเป็นคนใช้' },
+    ],
+    right: 0,
+  },
+];
+
+// What the Captain says at the briefing (the pilots join for their part). Standard Airbus cabin commands
+// ("Cabin crew at stations", "Evacuate"); the turbulence time comes from this flight's plan (makeWorld).
+export function captainBrief(story, turb) { // turb: { from, to } minutes after take-off, or null (nothing forecast)
+  const h = Math.floor(story.mins / 60), m = story.mins % 60;
+  return [
+    { en: `Good morning, I'm your Captain today. Flight time about ${h} h ${m} min.`, th: `สวัสดีครับ ผมกัปตันเที่ยวบินนี้ ใช้เวลาบินประมาณ ${h} ชม. ${m} นาที` },
+    turb
+      ? { en: `The forecast shows some turbulence on the route, roughly ${turb.from} to ${turb.to} minutes after take-off. Plan the service around it; I'll call the Purser before we get there.`, th: `พยากรณ์อากาศมีหลุมอากาศบนเส้นทาง ประมาณ ${turb.from} ถึง ${turb.to} นาทีหลังขึ้นบิน วางแผนเสิร์ฟเลี่ยงช่วงนั้น ก่อนถึงผมจะโทรแจ้ง Purser` }
+      : { en: 'Nothing significant on the weather forecast. But clear-air turbulence comes without warning: if the seat belt sign comes on, secure the cabin and sit down straight away.', th: 'พยากรณ์อากาศไม่มีอะไรน่าห่วง แต่หลุมอากาศในท้องฟ้าใสมาได้โดยไม่มีสัญญาณเตือน ถ้าไฟรัดเข็มขัดติด ให้เก็บห้องโดยสารแล้วนั่งทันที' },
+    { en: 'Coming to the flight deck: call us on the interphone first, every time.', th: 'จะเข้าห้องนักบิน โทรอินเตอร์โฟนก่อนทุกครั้ง' },
+    { en: 'If you hear "Cabin crew at stations", get ready. "Evacuate, evacuate": open your exits.', th: 'ถ้าได้ยิน "Cabin crew at stations" ให้เตรียมพร้อม ถ้าได้ยิน "Evacuate, evacuate" ให้เปิดทางออก' },
+    { en: 'See you on board.', th: 'เจอกันบนเครื่องครับ' },
+  ];
+}
 
 // The flight of the day: a made-up airline (Fortal Airways) on Thai domestic routes. The times are rough
 // block times from model knowledge ([verify]); they only set the scene, the game clock does not use them.

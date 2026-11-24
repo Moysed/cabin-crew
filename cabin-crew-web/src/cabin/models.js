@@ -27,11 +27,11 @@ export const CABIN_MODELS = [
   'seat-base', 'seat-back', 'seat-tray', 'wall-module', 'wall-module-exit', 'window-shade', 'bin-module', 'bin-door',
   'call-light', 'seatbelt-sign', 'floor-light', 'ceiling-end', 'exit-sign', 'door-frame', 'door-leaf', 'door-lever', 'door-handle', 'slide',
   'galley-shell', 'galley-upper-shell', 'galley-oven-door', 'galley-drawer', 'galley-locker-door', 'coffee-jug', 'drinks-pack', 'meal-box', 'meal', 'ice-bucket', 'lavatory-shell', 'lav-leaf', 'lav-door-centre', 'rear-locker', 'jump-seat', 'review-card', 'handset-cradle',
-  'handset', 'equipment-rack', 'status-tag-ok', 'status-tag-bad', 'demo-stand', 'extinguisher', 'extinguisher-body', 'ext-pin', 'oxygen-bottle',
+  'handset', 'equipment-rack', 'status-tag-ok', 'status-tag-bad', 'extinguisher', 'extinguisher-body', 'ext-pin', 'oxygen-bottle',
   'first-aid-kit', 'megaphone', 'smoke-hood', 'fire-bag', 'aed', 'torch', 'life-vests', 'fire-kit',
   'demo-belt', 'demo-belt-l', 'demo-belt-r', 'demo-exits', 'demo-mask', 'demo-vest', 'demo-card', 'demo-devices',
   'passenger-seated-a', 'passenger-seated-b', 'passenger-seated-c', 'passenger-seated-d', 'passenger-seated-e', 'passenger-seated-f', 'passenger-child-seated',
-  'passenger-standing-a', 'passenger-standing-b', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
+  'passenger-standing-a', 'passenger-standing-b', 'passenger-standing-c', 'passenger-standing-d', 'passenger-standing-e', 'passenger-standing-f', 'passenger-child-standing', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
   'sick-bag', 'belt-open', 'laptop', 'aisle-bag', 'fire-device', 'containment-bag',
   'cart-body', 'water-bottle', 'juice-carton', 'coffee-pot', 'cup',
   'flame', 'crew-seated', 'crew-body', 'crew-head', 'crew-hand',
@@ -109,7 +109,7 @@ export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
     const gltf = await loader.loadAsync(base + m.file + (m.v ? `?v=${m.v}` : ''));
     const b = bake(gltf.scene);
     // a passenger: the shader breathes, blinks and turns their head (pax-life.js)
-    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: PAX_POSE[id].kind });
+    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: PAX_POSE[id].kind, walk: !!PAX_POSE[id].walk });
     baked.set(id, b);
   }));
   return createLib(baked, manifest);
@@ -222,7 +222,7 @@ export function createLib(baked, manifest) {
           if (!b) throw new Error(`model ${id} not loaded`);
           const flip = matrix.determinant() < 0;
           // (a model's outline normals are not turned by applyMatrix4: the merged mesh gets its own in build())
-          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); for (const a of ['olNormal', 'paxW', 'paxP', 'paxS', 'paxE', 'paxArm']) c.deleteAttribute(a); return flip ? flipWinding(c) : c; };
+          const tf = (g) => { const c = g.clone().applyMatrix4(matrix); for (const a of ['olNormal', 'paxW', 'paxP', 'paxS', 'paxE', 'paxArm', 'paxL']) c.deleteAttribute(a); return flip ? flipWinding(c) : c; };
           if (b.base) base.push(tf(b.base));
           if (b.glow) glow.push(tf(b.glow));
           const out = {};

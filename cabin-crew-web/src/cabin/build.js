@@ -3,7 +3,7 @@
 // Returns the root group, the interactables (id -> item) and handles that view.js moves.
 import * as THREE from 'three';
 import {
-  CABIN, ROWS, SEAT_X, SEAT, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, DEMO_STAND, demoAt,
+  CABIN, ROWS, SEAT_X, SEAT, rowZ, STATIONS, STATION, KIT, itemAt, GALLEY, LAV, BINS, DEMO_ORDER, demoAt,
   EXIT_HATCH, HANDOVER, CART, CART_DRINKS, CART_BAY, LOCKER, SIGNS, PAX,
 } from './layout.js';
 import { t, kitName, demoName } from '../i18n.js';
@@ -285,7 +285,7 @@ export function buildCabin() {
     racks[id] = board;
   }
 
-  // ------------------------------------------------------------------ galley, lavatory, demo stand
+  // ------------------------------------------------------------------ galley, lavatory
   const galley = new THREE.Mesh(new THREE.BoxGeometry(GALLEY.x1 - GALLEY.x0, GALLEY.height, GALLEY.z1 - GALLEY.z0), mat(PALETTE.galley));
   galley.position.set((GALLEY.x0 + GALLEY.x1) / 2, GALLEY.height / 2, (GALLEY.z0 + GALLEY.z1) / 2);
   root.add(galley);
@@ -310,12 +310,8 @@ export function buildCabin() {
   root.add(lavHandle);
   interactable('lav', 'lav', null, lavHandle);
 
-  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.05), mat(PALETTE.metal));
-  pole.position.set(DEMO_STAND.x, 0.62, DEMO_STAND.z - 0.04);
-  root.add(pole);
-  const demoBoard = canvasPlane(0.62, 1.15, { ppm: 640, lit: true, transparent: false });
-  demoBoard.mesh.position.set(DEMO_STAND.x, 1.2, DEMO_STAND.z - 0.06);
-  root.add(demoBoard.mesh);
+  // (no demo stand: the props lie on the drinks cart's top at home, layout.js demoAt; the greybox has no tags for them)
+  const demoBoard = null;
   const demoShapes = {
     belt: new THREE.BoxGeometry(0.2, 0.03, 0.04), exits: new THREE.ConeGeometry(0.05, 0.12, 4),
     mask: new THREE.CylinderGeometry(0.035, 0.05, 0.06, 12), vest: new THREE.BoxGeometry(0.16, 0.12, 0.04),
@@ -325,8 +321,8 @@ export function buildCabin() {
   for (const id of DEMO_ORDER) {
     const p = demoAt(id);
     const m = new THREE.Mesh(demoShapes[id], mat(demoColors[id]));
-    m.position.set(p.x, p.y, p.z + 0.03);
-    if (id === 'exits') m.rotation.z = -Math.PI / 2;
+    m.position.set(p.x, p.y, p.z);
+    m.rotation.x = -Math.PI / 2; // lying flat
     root.add(m);
     interactable(`demo:${id}`, 'demo', id, m);
   }
@@ -461,7 +457,8 @@ export function buildCabin() {
 
 /** Re-read world positions after a door swung (its parts move with it). */
 export function refreshPositions(items) {
-  for (const it of items.values()) it.mesh.getWorldPosition(it.pos);
+  // (an item with its own spot on the mesh, item.spot in the mesh's frame, keeps that spot: a lav's door handle height)
+  for (const it of items.values()) { if (it.spot) it.mesh.localToWorld(it.pos.copy(it.spot)); else it.mesh.getWorldPosition(it.pos); }
 }
 
 export { kitName, demoName };

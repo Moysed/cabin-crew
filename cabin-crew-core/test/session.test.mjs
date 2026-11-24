@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CrewSession, STATIONS } from '../src/session.js';
 import { createLocalClient } from '../src/local-client.js';
+import { SEARCH_ZONES } from '../src/flight.js';
 
 // A human who does every step the rules let their crew member do, the moment it is possible.
 function humanActs(session, id, now, { skip = () => false } = {}) {
@@ -18,8 +19,16 @@ function humanActs(session, id, now, { skip = () => false } = {}) {
               : h.by === role));
     if (!mine) return;
     // the briefing question: the player picks the right choice, the room says it was right
-    const intent = mine.action === 'answer_safety' ? { t: 'act', id: 'answer', target: `${station}:${session.flight.world.quiz[station].right}` }
+    const q = session.world.briefing.safe[station] ? session.flight.world.aid[station] : session.flight.world.quiz[station]; // (safety first, then first aid)
+    const intent = mine.action === 'answer_safety' ? { t: 'act', id: 'answer', target: `${station}:${q.right}` }
       : { t: 'act', id: mine.action, target: mine.target ?? undefined };
+    if (mine.action === 'search_zone') { // the search: every compartment in the zone opened, one at a time
+      const zone = Object.values(SEARCH_ZONES).find((z) => z.id === mine.target);
+      let last = null;
+      for (const key of zone.parts) last = session.intent(id, { t: 'part', key, u: 1 }, now);
+      if (!last?.searched?.done) return;
+      continue;
+    }
     const r = session.intent(id, intent, now);
     if (!r.ok) return;
   }
@@ -195,4 +204,23 @@ test('the in-tab client has the session client shape', async () => {
   assert.ok(client.state.flight.hints.length > 0);
   assert.ok(client.state.flight.hints[0].text.th);
   client.close();
+});
+
+test('the security search: opening the compartments one by one searches the zone; a click on "search" alone does not', () => {
+  const s = new CrewSession({ seed: 7, dev: true });
+  let now = 1000;
+  s.join('a', 'Ann');
+  s.intent('a', { t: 'start' }, now);
+  s.intent('a', { t: 'skip' }, now); // (the briefing: on to pre-flight)
+  assert.equal(s.flight.phase.id, 'preflight');
+  assert.equal(s.intent('a', { t: 'act', id: 'search_zone', target: 'zone:fwd' }, now).reason, 'bad_action', 'no searching by saying so');
+  const zone = SEARCH_ZONES.L1;
+  let r = null;
+  for (const [i, key] of zone.parts.entries()) {
+    r = s.intent('a', { t: 'part', key, u: 1 }, now);
+    if (i < zone.parts.length - 1) { assert.equal(r.searched.seen, i + 1); assert.ok(!s.world.searched['zone:fwd'], 'not before the last one'); }
+  }
+  assert.equal(r.searched.done, true);
+  assert.equal(s.world.searched['zone:fwd'], true);
+  assert.equal(s.intent('a', { t: 'part', key: zone.parts[0], u: 0 }, now).searched, undefined, 'shutting one is not searching');
 });

@@ -85,18 +85,27 @@ export default async function (page) {
   check((await world()).boarding.exitRow.find((e) => e.seat === unfit.seat).unfit === unfit.kind, 'the room says why');
   check((await pax()).labels[unfit.seat] === WORDS.unfit[unfit.kind], `label over ${unfit.seat}: ${(await pax()).labels[unfit.seat]}`);
   // a fit one: "able and willing"
-  const fit = fw.exitRow.seats.find((s) => s !== unfit.seat);
+  const fit = fw.exitRow.seats.find((s) => s !== unfit.seat && s !== unfit.with); // (not the child's parent: theirs is 'With a child')
   if (!(await world()).boarding.exitRow.find((e) => e.seat === fit).briefed) await ev(`game.clickOn("pax:${fit}")`);
   await page.waitFor(`game.state.flight.world.boarding.exitRow.find(e => e.seat === "${fit}").briefed`, 2000);
   check((await pax()).labels[fit] === 'Able and willing', `label over ${fit}: ${(await pax()).labels[fit]}`);
   await shot('p1-exit-row', 0, rowZ(5) - 1.5, Math.PI, -0.22);
+  // a child sits with a parent: both are asked before either is moved (the family moves together)
+  if (unfit.with) {
+    if (!(await world()).boarding.exitRow.find((e) => e.seat === unfit.with).briefed) await ev(`game.clickOn("pax:${unfit.with}")`);
+    await page.waitFor(`game.state.flight.world.boarding.exitRow.find(e => e.seat === "${unfit.with}").briefed`, 2000);
+  }
   // move the unfit one
   await ev(`game.clickOn("pax:${unfit.seat}")`);
   const mv = await lastReply();
   check(mv?.ok && mv.kind === 'step', `move reply: ${JSON.stringify(mv)}`);
-  await page.waitFor(`game.passengers().at["${unfit.seat}"] === "${unfit.to}"`, 2000);
+  // they get up and walk there (people.js moverAt), then sit: not there at once
+  await page.waitFor(`game.passengers().at["${unfit.seat}"] === "aisle"`, 2000);
+  await page.waitFor(`game.passengers().at["${unfit.seat}"] === "${unfit.to}"`, 8000);
   check(!(await ids()).includes(`pax:${unfit.seat}`), 'the moved passenger is no longer an exit row interactable');
   page.log(`exit row ok: ${unfit.seat} (${unfit.kind}) moved to ${unfit.to}`);
+  // (a child's parent is moved with them and walks a little further: everyone moved is sat down before counting the aisle)
+  await page.waitFor('game.state.flight.world.boarding.exitRow.filter((e) => e.moved).every((e) => game.passengers().at[e.seat] === e.to)', 10000);
 
   // ---------------------------------------------------------------- the seat mix-up
   const X = fw.mixup.seat;
@@ -119,9 +128,11 @@ export default async function (page) {
   await shot('p2-mixup', 0, rowZ(rowOf(X)) - 1.4, Math.PI, -0.25);
   await ev(`game.clickOn("pax:${wrong}")`);
   await page.waitFor('game.state.flight.world.boarding.mixup.resolved', 2000);
-  await page.wait(100);
-  p = await pax();
   const to = fw.mixup.to;
+  // they walk to their seats (people.js moverAt): the one in the wrong seat gets up first, the other then sits
+  const atX = `game.passengers().at["${X}"]`, atS = `game.passengers().at["stand:${X}"]`;
+  await page.waitFor(wrong.startsWith('sit:') ? `${atX} === "${to}" && ${atS} === "${X}"` : `${atS} === "${to}" && ${atX} === "${X}"`, 10000);
+  p = await pax();
   const placed = wrong.startsWith('sit:') ? p.at[X] === to && p.at[`stand:${X}`] === X : p.at[`stand:${X}`] === to && p.at[X] === X;
   check(placed && p.standing === 0, `after the move: ${JSON.stringify({ X, to, sit: p.at[X], stand: p.at[`stand:${X}`] })}`);
   page.log(`mix-up ok: ${wrong} was wrong, now in ${to}`);
@@ -188,6 +199,7 @@ export default async function (page) {
   check(await ev('game.hold') === null, 'the drink was handed over');
   check(!(await pax()).labels[o.seat], 'a served order shows no drink');
   await shot('p4-service', 0, z0 + 1.0, 0, -0.3);
+  await page.waitFor('game.doneFx() === 0', 3000); // (the tick for the drink: three draw calls for a second and a half)
   const calls = await ev('game.drawCalls()');
   page.log(`service ok: served ${o.drink} to ${o.seat}; draw calls ${calls}`);
   check(calls < 150, `draw calls under 150: ${calls}`);
@@ -224,7 +236,7 @@ export default async function (page) {
       check((await json('game.calls()')).some((c) => c.action === 'pa_seatbelts' && c.ready), 'the handset offers the seatbelt PA');
       await ev('game.clickOn("L1:handset")');
       check(await ev('!!document.querySelector("[data-call=pa_seatbelts]")'), 'the panel shows the seatbelt PA');
-      await ev('document.querySelector("[data-call=pa_seatbelts]").click()');
+      await ev('document.querySelector("[data-call=pa_seatbelts]").click()'); await ev('document.querySelector("[data-do=sendcalls]").click()'); // (tick it, then call)
       await page.waitFor('game.state.flight.runs.find(r => r.key === "turbulence")?.steps.find(s => s.key === "pa")?.status === "done"', 2000);
       await ev('game.clickOn("cart:brake")');
       await page.waitFor('game.state.flight.world.turbulence.cartBraked', 2000);

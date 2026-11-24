@@ -16,7 +16,7 @@
 //     the fire and squeeze the trigger (it sprays while you squeeze; 1.5 s on the fire puts it out). Take the water
 //     bottle or the ice bucket from the galley and tip it over the device to pour. Take the fire bag off R1's rack and
 //     bring it down over the device to bag it. Let go of any of them and it is back where it came from.
-//   the safety demo: take each prop off the stand (in the hand it is life size), turn to the passengers and hold it up
+//   the safety demo: take each prop off the drinks cart's top (in the hand it is life size), turn to the passengers and hold it up
 //     in front of you, about shoulder height or higher, for 1.5 s. Let go: it is back on its peg. The order is the room's.
 //   boarding: take a boarding pass out of the passenger's hand and hold it up to read it (let go: it is back in their
 //     hand). The oversized bag, once tagged: it is heavy, so it takes both arms (both hands on it) to lift; carry it
@@ -115,7 +115,7 @@ const EXIT_GROUPS = ['front', 'wings', 'rear', 'floor'];
 const TAG_NEAR = 0.12; // the tag held this close to the bag's handle...
 const TAG_TIE = 0.6; // ...this long: tied on
 const HANDOVER_NEAR = 0.5; // the bag let go this close to the ground staff's spot: handed over
-const _one = new THREE.Vector3(1, 1, 1); // (a demo prop is shrunk on its stand; in the hand it is life size)
+const _one = new THREE.Vector3(1, 1, 1); // (a demo prop is shrunk on the cart; in the hand it is life size)
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export function createHands({ cabin, interact, camera, lib, hud, state = () => null, pulse = () => {} }) {
@@ -266,6 +266,9 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     const P0 = t.motion.pose(u0), L = toParent(t.item.mesh, pos).clone().applyMatrix4(P0.clone().invert());
     t.path = [];
     for (let i = 0; i <= 16; i++) t.path.push(L.clone().applyMatrix4(t.motion.pose(i / 16)));
+    // (pose() also moves what rides on the part, like a bin door's row label: sampling the way left it at the far
+    // end, floating off a door still shut. Put it back where the part is.)
+    t.motion.pose(u0);
     t.u = u0;
   }
   function setPath(t, u) { t.motion.pose(u).decompose(t.item.mesh.position, t.item.mesh.quaternion, _s); t.item.mesh.scale.copy(t.home.scale); }

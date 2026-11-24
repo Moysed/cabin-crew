@@ -32,7 +32,12 @@ export default async function (page) {
   check((await json('game.passengers()')).drawn === 0, 'nobody in the cabin yet');
   const story = await ev('document.querySelector("#flight .story")?.textContent ?? ""');
   check(/FA \d+/.test(story) && /ผู้โดยสาร \d+ คน/.test(story), `the HUD tells the flight of the day: ${story}`);
-  check((await json('game.glowing()')).includes('brief:screen'), 'the screen glows for the Purser');
+  check((await json('game.glowing()')).includes('brief:card:L1'), 'first my card glows: sign in for duty');
+  check((await ev('game.clickOn("brief:screen").local')) === 'notAllSigned', 'no briefing before the crew here have signed in');
+  check((await ev('game.clickOn("brief:card:L1").id')) === 'sign_in', 'my card first signs me in for duty');
+  await page.waitFor('game.state.flight.world.briefing.signed.L1', 3000);
+  await page.wait(200);
+  check((await json('game.glowing()')).includes('brief:screen'), 'signed in: now the screen glows for the Purser');
   check((await ev('game.clickOn("brief:card:L1").local')) === 'waitBriefing', 'no question before the briefing starts');
   await hide();
   await page.shot('brief-1-table');
@@ -55,6 +60,15 @@ export default async function (page) {
   check(after.wrong.L1 === 1 && !after.answered.L1, `a wrong answer counts, and the question stays open: ${JSON.stringify(after)}`);
   await ev('game.clickOn("brief:card:L1")');
   await ev(`game.call(${right})`);
+  // right: the first-aid question comes next on the same card (every crew member answers one of each)
+  await page.waitFor('game.state.flight.world.briefing.questions.L1.kind === "aid"', 3000);
+  check(!(await ev('game.state.flight.world.briefing.answered.L1')), 'not done after the safety question alone');
+  check(await ev('game.roomInfo?.().captain ?? true'), 'the Captain has joined the briefing');
+  const aidRight = await ev('game.client.session.flight.world.aid.L1.right');
+  await ev('game.clickOn("brief:card:L1")');
+  const panel2 = await json('({ title: document.querySelector("#calls h2")?.textContent })');
+  check(/ปฐมพยาบาล/.test(panel2.title ?? ''), `the first-aid question: ${JSON.stringify(panel2)}`);
+  await ev(`game.call(${aidRight})`);
   await page.waitFor('game.state.flight.world.briefing.answered.L1', 3000);
   check(await ev('["R1","L2","R2"].every(s => !game.state.flight.world.briefing.answered[s])'), 'nobody answers for the empty stations');
 

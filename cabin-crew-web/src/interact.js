@@ -17,6 +17,7 @@ const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return f
 
 export function createInteract({ cabin, client, hud, onHold = () => {} }) {
   let snap = null, seat = null, glow = new Set();
+  let nextQuiz = null; // { quiz, at }: the safety answer was right, the first-aid question opens once the room shows it
   const hovered = new Map(); // source key -> item id
   let hold = null; // 'extinguisher' | 'water' | 'ice' | 'kit' | 'juice' | 'coffee' | 'blanket' | 'sickbag' | 'bag' | null
   const cart = { pushing: false, holder: null, x: CART.home.x, z: CART.home.z }; // pushing: I am the one pushing it
@@ -26,6 +27,14 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
 
   const world = () => snap?.flight?.world ?? null;
   const openRun = (id) => (snap?.flight?.runs ?? []).some((r) => r.id === id);
+  // the first-aid question straight after a right safety answer, on the same card, wherever the card was opened
+  function openNextQuiz() {
+    if (!nextQuiz?.armed || calls) return;
+    if (snap?.flight?.world?.briefing?.questions?.[nextQuiz.quiz]?.kind !== 'aid') return; // (not in this snapshot yet)
+    calls = { quiz: nextQuiz.quiz, at: nextQuiz.at };
+    nextQuiz = null;
+    api.renderCalls();
+  }
   const send = (intent) => { client.send({ t: 'act', ...intent }); return intent; };
 
   function setHold(h) {
@@ -131,18 +140,27 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         if (!b) return null;
         const purserAway = !snap?.seats?.find((x) => x.role === 'purser')?.player; // (nobody plays the Purser: anyone runs it)
         if (seat?.role !== 'purser' && !purserAway) return { local: 'purserOnly' };
-        if (!b.started) return { id: 'start_briefing' };
+        if (!b.started) {
+          const here = (snap?.seats ?? []).filter((x) => x.player).map((x) => x.station);
+          return here.every((st) => b.signed?.[st]) ? { id: 'start_briefing' } : { local: 'notAllSigned' };
+        }
         if (b.go) return { local: 'goAircraft' };
         if (Object.keys(b.answered).length < (snap?.seats ?? []).filter((x) => x.player).length) return { local: 'notAllAnswered' }; // (only the crew who are here answer)
         return { id: 'go_to_aircraft' };
       }
-      case 'briefcard': { // my own safety question
+      case 'briefcard': { // my own card: sign in for duty, then my safety and first-aid questions
         const b = w?.briefing;
         if (!b) return null;
         if (item.target !== seat?.station) return { local: 'notYourCard' };
+        if (!b.signed?.[item.target]) return { id: 'sign_in', target: item.target };
         if (!b.started) return { local: 'waitBriefing' };
         if (b.answered[item.target] || !b.questions?.[item.target]) return { local: 'answeredAlready' };
         return { quiz: item.target };
+      }
+      case 'search': { // the security search of my zone before boarding
+        if (!openRun('equipment_check')) return { local: 'searchNotNow' };
+        if (w?.searched?.[item.target]) return { local: 'searchedAlready' };
+        return { local: 'searchOpenEach' }; // (the search is done by opening each compartment: cabin parts)
       }
       case 'cart': return { cart: true };
       case 'brake': return { id: 'brake_cart' };
@@ -159,6 +177,8 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       default: return null;
     }
   }
+
+  const callKey = (x) => `${x.action}|${x.target ?? ''}`;
 
   const api = {
     get hold() { return hold; },
@@ -180,7 +200,12 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     /** The room's answer to my own request: what I handed over is gone from my hands. */
     onReply(r) {
       if (r?.ok && r.intent?.t === 'talk' && r.kind === 'given') { setHold(null); return; } // the passenger took it
-      if (r?.ok && r.intent?.id === 'answer') { hud.toast(r.right ? 'quizRight' : 'quizWrong', r.right ? 'good' : 'warn'); return; }
+      if (r?.ok && r.intent?.id === 'answer') { hud.toast(r.stood ? 'quizStood' : r.more ? 'quizNext' : r.right ? 'quizRight' : 'quizWrong', r.right ? 'good' : 'warn'); if (r.more && nextQuiz) { nextQuiz.armed = true; openNextQuiz(); } else nextQuiz = null; return; }
+      if (r?.ok && r.searched) { // a compartment opened in my search: how many of the zone, and the zone done
+        if (r.searched.done) hud.toast('searchClear', 'good');
+        else hud.toast(t('searchCount').replace('{n}', r.searched.seen).replace('{of}', r.searched.of), 'info');
+      }
+      if (r?.ok && r.intent?.id === 'sign_in' && r.kind === 'step') hud.toast('signedIn', 'good');
       const id = r?.intent?.id;
       if (!r?.ok || !id || (r.kind !== 'step' && r.kind !== 'violation')) return;
       if (/^(serve_|give_)/.test(id) || id === 'bag_to_door') setHold(null);
@@ -193,6 +218,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       snap = s;
       seat = mySeat(s, client.id);
       glow = glowIds(s, seat);
+      openNextQuiz();
       if (s?.phase !== 'flight') { if (hold) setHold(null); if (calls) api.closeCalls(); cartHome(); }
       const w = s?.flight?.world;
       const stowed = !!w?.service?.stowed;
@@ -214,7 +240,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         let best = null, bestD = REACH.hand;
         for (const it of cabin.items.values()) {
           if (!shown(it.mesh)) continue;
-          const d = it.pos.distanceTo(src.pos);
+          const d = it.pos.distanceTo(src.pos) + (it.kind === 'talk' ? 0.08 : 0); // (talking loses to a thing on them: a belt, a pass)
           if (d < bestD) { bestD = d; best = it.id; }
         }
         return best;
@@ -222,7 +248,30 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       ray.set(src.ray.origin, src.ray.dir);
       ray.far = src.max ?? REACH.look;
       const meshes = [...cabin.items.values()].filter((it) => shown(it.mesh)).map((it) => it.mesh);
-      const hit = ray.intersectObjects(meshes, false)[0];
+      // the talk box wraps the whole passenger, so it is hit first: anything on them (an open belt, a pass) behind it wins
+      const hits = ray.intersectObjects(meshes, false);
+      // (only what is ON a person: the seat back behind a face must not win over talking to them)
+      const ON = new Set(['belt', 'pass', 'pax']);
+      const kindOf = (h) => cabin.items.get(h.object.userData.item)?.kind;
+      // ...and a job to put right (a "fault": a laptop on a lap, a tray, a bag; the fire and whoever sits by it) even past
+      // the next passenger along: a window seat is aimed at through the people in the middle and aisle seats
+      // (Mond 2026-11-24: a laptop only ever talked)
+      const JOB = new Set(['fault', 'fire', 'passenger']);
+      const onThem = (h) => ON.has(kindOf(h)) || JOB.has(kindOf(h));
+      let hit = hits[0] && kindOf(hits[0]) === 'talk' ? hits.find(onThem) ?? hits[0] : hits[0];
+      // several people of the same sort along the ray (the exit row: 5A at the window behind 5B): the one meant is the one
+      // whose middle the ray passes nearest, not the first box it happens to clip on the way
+      const PEOPLE = new Set(['talk', 'pax', 'passenger']);
+      if (hit && PEOPLE.has(kindOf(hit))) {
+        const sort = kindOf(hit) === 'talk' ? 'talk' : 'job';
+        const sortOf = (h) => (kindOf(h) === 'talk' ? 'talk' : PEOPLE.has(kindOf(h)) ? 'job' : null);
+        let bestD = Infinity;
+        for (const h of hits) {
+          if (sortOf(h) !== sort) continue;
+          const d = ray.ray.distanceSqToPoint(cabin.items.get(h.object.userData.item).pos);
+          if (d < bestD) { bestD = d; hit = h; }
+        }
+      }
       return hit?.object.userData.item ?? null;
     },
 
@@ -286,7 +335,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
 
     // ------------------------------------------------------------------ the handset panel
     onCalls(fn) { callListeners.push(fn); },
-    openCalls(station) { calls = { station }; api.renderCalls(); },
+    openCalls(station) { calls = { station, picked: new Set() }; api.renderCalls(); },
     /** The talk menu for a passenger (their own seat), shown where the call panel goes. at: where they are. */
     openTalk(paxSeat, at = null) { calls = { talk: paxSeat, at }; api.renderCalls(); },
     closeCalls() { calls = null; for (const fn of callListeners) fn(null); },
@@ -295,11 +344,33 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         const q = world()?.briefing?.questions?.[calls.quiz];
         if (!q || world()?.briefing?.answered?.[calls.quiz]) { api.closeCalls(); return; }
         const list = q.choices.map((c) => ({ label: L(c), text: '', ready: true }));
-        for (const fn of callListeners) fn({ quiz: calls.quiz, talk: true, at: calls.at, title: `${t('quizTitle')}: ${L(q.q)}`, list });
+        for (const fn of callListeners) fn({ quiz: calls.quiz, talk: true, at: calls.at, title: `${t(q.kind === 'aid' ? 'quizTitleAid' : 'quizTitle')}: ${L(q.q)}`, list });
         return;
       }
       if (calls.talk) { for (const fn of callListeners) fn({ talk: calls.talk, at: calls.at, title: `${t('talkTo')} ${calls.talk}`, list: talkList() }); return; }
-      const list = callsFor(snap, seat); for (const fn of callListeners) fn({ station: calls.station, list });
+      // the handset (Mond 2026-11-24): tick what I will report, then one call tells them all
+      const list = callsFor(snap, seat).map((x) => ({ ...x, picked: calls.picked.has(callKey(x)) }));
+      for (const fn of callListeners) fn({ station: calls.station, list, picked: list.filter((x) => x.picked).length });
+    },
+    /** A line of the panel tapped (a click, its number key, an MR button): on the handset it ticks that call (or
+     *  unticks it); in a talk menu or the briefing quiz it is the answer at once. */
+    tap(i) {
+      if (!calls) return null;
+      if (calls.talk || calls.quiz) return api.call(i);
+      const x = callsFor(snap, seat)[i];
+      if (!x) return { error: 'no_call' };
+      const k = callKey(x);
+      if (calls.picked.has(k)) calls.picked.delete(k); else calls.picked.add(k);
+      api.renderCalls();
+      return { picked: calls.picked.has(k) };
+    },
+    /** Make every ticked call, in the list's order, and hang up. */
+    sendPicked() {
+      if (!calls?.picked?.size) return [];
+      const made = callsFor(snap, seat).filter((x) => calls.picked.has(callKey(x)));
+      for (const x of made) send({ id: x.action, ...(x.target != null ? { target: x.target } : {}) });
+      api.closeCalls();
+      return made;
     },
     /** Make one call from the open panel (index into the list, or { action, target }); in the talk menu, say that line. */
     call(which) {
@@ -307,8 +378,10 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         const q = world()?.briefing?.questions?.[calls.quiz];
         const i = typeof which === 'number' ? which : -1;
         if (!q || !(i >= 0 && i < q.choices.length)) return { error: 'no_call' };
-        send({ id: 'answer', target: `${calls.quiz}:${i}` });
+        const was = calls;
         api.closeCalls();
+        nextQuiz = { quiz: was.quiz, at: was.at, armed: false }; // (before sending: offline, the reply comes back inside send)
+        send({ id: 'answer', target: `${was.quiz}:${i}` });
         return { answer: i };
       }
       if (calls?.talk) {

@@ -52,7 +52,6 @@ Code: `src/hands.js`. Tests drive a simulated controller with `window.game.hand(
 ## Not yet
 
 - None of this has been tried on a headset: grip offsets, ear distance, twist axis, how high "held up" is, how near "to the passenger" is, the belt's click distance and the pointing angle (25 degrees) are all guesses to tune on a Quest.
-- A thing set down is only on this player's screen: the room does not share where it lies (another player sees it back in its place).
 - Pointing down at the floor lights may count a little early if a relaxed hand already points down the aisle (only during the exits step).
 
 ## Placing the cabin on your floor, and the TV (2026-11-17)
@@ -99,6 +98,12 @@ None of this has been tried on a headset or a real TV.
 When everyone is lined up on the marks, the cabin stays put for the whole crew:
 - you walk to your own door
 - the left stick still walks, but the right stick does not turn
+
+Hold **A + B** on the right controller for a second to switch the sticks off (no walking, no turning), and the
+same again to switch them back on. The controller buzzes harder while you hold, gives one strong buzz when it
+switches, and a message says which way it went. It fires once per hold, and a quick press does nothing
+(`src/stick-toggle.js`). Tracked hands have no A + B, so this is controllers only. On a PC it is the A and B
+keys, held together a second: WASD and Q / E stop, and A does not strafe while B is down.
 - the crew room shows up at door L1's spot, around L1's place at the table
 
 Alone, without marks, each station's spot still lands where you placed the ghost.
@@ -116,3 +121,21 @@ the crew room shows at door L1's spot. Test: `offline-venue.cdp.mjs`.
 thumb (test: `offline-gloves.cdp.mjs`). Lined up on tape, you board a step into the jet bridge (`BRIDGE_MOUTH`)
 rather than at its end. The LowPoly plan of Happitat showed the end 4 m off the court: from the table it was 8.4 m
 to walk, more than the court is wide. Now it is 3.7 m. LowPoly scene: zc3gddtlas99 in project Cabin Crew.
+
+## The headset guide (2026-11-19)
+
+Woodshop's headset guide, copied in (`src/guide-mr.js`, `src/guide-steps.js`), in Fortal Airways' colours. In MR (and
+`?guide=1` on a PC):
+
+- **The next step.** An amber arrow bobs over the thing for my most pressing job (the top row of my board), with a ring
+  on it and its words on a label above. In a 30 m cabin the glow alone could be ten rows behind me. A step with nothing
+  in view to point at (the other area) shows its words low in front of me.
+- **Toasts in front.** Every message that goes to the door boards also floats in front of me for a moment.
+- **Results.** When I do a step: a green burst where I did it, a chime and a short buzz. A mistake: a red burst and a
+  long buzz.
+
+The galley prep steps (brew, pour the jug, load the drinks, heat and load the meals) had no object in `objectFor`, so
+they never glowed either. Now they point at the front coffee maker, the jug, the drinks pack and the meal box.
+
+Tests: `test/guide-steps.test.mjs` (every crew step of a whole bot flight points at something),
+`offline-guide.cdp.mjs`. Not tried on a headset yet: the arrow's height over each thing and the label size are guesses.
