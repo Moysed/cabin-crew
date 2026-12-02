@@ -92,7 +92,7 @@ export default async function (page) {
   await hand('right', { pos: at, quat: q, grip: true });
   const was = await json(`game.itemNow("${EXT}")`);
   await hand('right', { pos: at, quat: q, grip: false });
-  await page.wait(150);
+  await page.wait(700); // (it falls and settles: jiggle.js)
   const laid = (await json('game.downThings()'))[EXT];
   check(laid && Math.hypot(laid[0] - was[0], laid[2] - was[2]) < 0.01 && laid[1] < 0.4, `let go in the aisle: the extinguisher stands on the floor there: ${laid}`);
   check((await ev('game.hold')) === null, 'and my hands are empty');
@@ -104,7 +104,8 @@ export default async function (page) {
   check((await json('game.hands()')).right === EXT, 'it is taken again from the floor');
   await ev('game.teleport(-0.9, -3.4, Math.PI / 2)');
   await putBack('right', EXT, extHome);
-  check(near(await json(`game.itemNow("${EXT}")`), extHome), 'put back on its rack');
+  const backAt = await json(`game.itemNow("${EXT}")`);
+  check(near(backAt, extHome), `put back on its rack: ${backAt} vs ${extHome}`);
   await hand('right', null);
 
   // ---------------------------------------------------------------- the water bottle, tipped over the device

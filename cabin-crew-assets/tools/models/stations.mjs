@@ -51,7 +51,7 @@ const galleyUpper = [
   box('header stripe', [1.112, 0.02, 0.402], [0, 0.81, 0.2], C.coral, { colorVariance: 0 }),
   box('locker door', [0.34, 0.37, 0.02], [-0.36, 0.2, 0.385], doorGrey, { repeat: { count: [3, 2, 1], step: [0.36, 0.4, 0] } }),
   box('locker latch', [0.07, 0.035, 0.03], [-0.36, 0.34, 0.398], C.mDark, { repeat: { count: [3, 2, 1], step: [0.36, 0.4, 0] } }),
-  box('bottom lip', [1.1, 0.03, 0.04], [0, 0.015, 0.38], C.mMid),
+  box('bottom lip', [1.104, 0.034, 0.04], [0, 0.015, 0.38], C.mMid), // (2 mm proud of the carcass sides and bottom: flush, they flickered)
 ];
 
 // ---- the galley split into the pieces a hand moves (the game builds the galley from these, not from 'galley')
@@ -209,7 +209,7 @@ const rack = [
   box('back plate', [RW - 0.06, 1.7, 0.02], [0, 0.85, -0.1], C.panel),
   box('upright', [0.03, 1.7, 0.22], [RW / 2 - 0.015, 0.85, 0], C.trim, { mirror: true }),
   box('plinth', [RW - 0.06, 0.08, 0.22], [0, 0.04, 0], C.mMid),
-  box('header bar', [RW + 0.02, 0.12, 0.23], [0, 1.64, 0.005], C.navy),
+  box('header bar', [RW + 0.02, 0.124, 0.23], [0, 1.642, 0.005], C.navy), // (top 4 mm above the uprights and back plate)
   box('header stripe', [RW + 0.022, 0.02, 0.232], [0, 1.57, 0.005], C.coral, { colorVariance: 0 }),
   ...SH.flatMap((y, i) => [
     box(`shelf ${i + 1}`, [RW - 0.06, 0.025, 0.2], [0, y - 0.0125, 0], C.alu),

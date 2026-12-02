@@ -4,6 +4,7 @@ import { t, L, lang } from './i18n.js';
 import { mySeat, myHints, flightNow, didIt, hintKey as keyOf } from './my-hints.js';
 import { svgIcon, svgMark, iconFor, ICON } from './brand.js';
 import { motion } from './motion.js';
+import { PLAN } from './cabin/layout.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,7 +41,7 @@ export function createHud({ client, onCall, onCloseCalls, onSendCalls }) {
     const [what, arg] = b.dataset.do.split(':');
     if (what === 'seat') client.send({ t: 'seat', station: arg });
     if (what === 'ready') client.send({ t: 'ready', on: arg === 'on' });
-    if (what === 'start') client.send({ t: 'start' });
+    if (what === 'start') client.send({ t: 'start', cabin: PLAN.key }); // (the venue's cabin: layout.js PLAN)
     if (what === 'again') client.send({ t: 'again' });
     if (what === 'call') onCall(Number(arg));
     if (what === 'closecalls') onCloseCalls();

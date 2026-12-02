@@ -5,7 +5,8 @@
 // The rule: a player's device only asks ("I pulled the arm lever on L1"). This class
 // decides what happened and everyone shows the result.
 
-import { Flight, PHASES, SEARCH_ZONES } from './flight.js';
+import { Flight, PHASES, searchZones } from './flight.js';
+import { CABIN_PLANS, cabinPlan } from './cabin-plan.js';
 import { createTalk, QUESTIONS } from './talk.js';
 import { blankTally, crewReport } from './awards.js';
 
@@ -37,6 +38,7 @@ export const NO_PASSENGERS = new Set(['briefing', 'preflight']);
 // what a 'part' and an 'fx' intent may name (the screens' keys: PROTOCOL.md)
 const PART_KEY = /^(back|tray|bin|shade|oven|drawer|locker|carrier):[A-Za-z0-9:-]{1,12}$/;
 const FX_ID = /^(tap|flush|gtap|gknob|brew):[A-Z]$/;
+const LOOK_KEY = /^((pocket|under):[1-9]:-?1|lav:[DE])$/; // what a 'look' intent may name (the search: flight.js SEARCH_ZONES)
 const ITEM_ID = /^[A-Za-z0-9:_-]{1,40}$/;
 
 const NPC = {
@@ -123,6 +125,7 @@ export class CrewSession {
         if (this.phase !== 'lobby') return { ok: false, reason: 'not_now' };
         if (!this.seatOf(id)) return { ok: false, reason: 'no_seat' };
         if (this.seats.L1 == null) return { ok: false, reason: 'no_purser' };
+        this.cabin = CABIN_PLANS[msg.cabin] ? msg.cabin : 'full'; // (the host's venue: a short cabin where the whole one does not fit)
         this.#start(now);
         return { ok: true };
       }
@@ -247,6 +250,14 @@ export class CrewSession {
         const searched = u >= 0.5 ? this.#searchPart(msg.key, station, id) : null;
         return searched ? { ok: true, searched, kind: searched.kind } : { ok: true };
       }
+      case 'look': { // { t:'look', key }: I looked into a seat pocket, under a seat or into a lavatory, in the security search
+        if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        if (typeof msg.key !== 'string' || !LOOK_KEY.test(msg.key)) return { ok: false, reason: 'bad_target' };
+        const searched = this.#searchPart(msg.key, station, id);
+        return searched ? { ok: true, searched, kind: searched.kind } : { ok: false, reason: 'not_now' };
+      }
       case 'put': { // { t:'put', id, at }: a thing set down (at: [frame 0 cabin | 1 cart, x, y, z, qx, qy, qz, qw]) or picked up (null)
         if (this.phase !== 'flight') return { ok: false, reason: 'not_now' };
         const station = this.seatOf(id);
@@ -267,6 +278,21 @@ export class CrewSession {
         if (typeof msg.id !== 'string' || !FX_ID.test(msg.id)) return { ok: false, reason: 'bad_target' };
         this.events.push({ type: 'fx', id: msg.id, crew: station, player: id });
         return { ok: true };
+      }
+      case 'aside': { // { t:'aside', target:'stand:<seat>' }: ask the passenger standing in the aisle to step into a free row, so the queue behind them can pass (Mond 2026-11-25)
+        if (this.phase !== 'flight' || this.flight.phase?.id !== 'boarding') return { ok: false, reason: 'not_now' };
+        const station = this.seatOf(id);
+        if (!station) return { ok: false, reason: 'no_seat' };
+        this.#clock(now);
+        const m = this.world.boarding.mixup;
+        if (!m || m.over || m.resolved) return { ok: false, reason: 'not_now' };
+        if (msg.target !== `stand:${m.seat}`) return { ok: false, reason: 'bad_target' }; // (the one in their own seat is out of the way already)
+        if (m.aside) return { ok: true, kind: 'repeat' };
+        const to = this.#asideSeat(m.seat);
+        if (!to) return { ok: false, reason: 'no_room' };
+        m.aside = { at: this.flight.t, to, crew: station };
+        this.#touch({ type: 'aside', target: msg.target, to, crew: station, player: id });
+        return { ok: true, kind: 'aside', to };
       }
       case 'skip': {
         if (!this.dev || this.phase !== 'flight') return { ok: false, reason: 'not_now' };
@@ -299,10 +325,10 @@ export class CrewSession {
   #searchPart(key, station, player) {
     if (!(this.flight?.entries ?? []).some((e) => e.key === 'equipment_check' && e.run && !e.run.complete)) return null;
     if (this.flight.phase?.id !== 'preflight') return null;
-    const zone = Object.values(SEARCH_ZONES).find((z) => z.parts.includes(key));
+    const zone = Object.values(searchZones(cabinPlan(this.flight.world.cabin))).find((z) => z.parts.includes(key));
     if (!zone || this.world.searched[zone.id]) return null;
     const seen = (this.world.opened[zone.id] ??= []);
-    if (!seen.includes(key)) seen.push(key);
+    if (!seen.includes(key)) { seen.push(key); this.changed = true; } // (the snapshot carries it: the screen stops asking)
     const out = { zone: zone.id, seen: seen.length, of: zone.parts.length, kind: 'progress' };
     if (seen.length < zone.parts.length) return out;
     const r = this.#do(this.#crew(station), 'search_zone', zone.id, player);
@@ -318,7 +344,7 @@ export class CrewSession {
     const crew = STATIONS.map((s) => ({ id: s.station, role: s.role, station: s.station, name: s.name }));
     // the more real players, the more lands at once in the cruise (flight.js PEAK)
     const load = STATIONS.filter((s) => this.seats[s.station] != null).length;
-    this.flight = new Flight({ seed, crew, phases: this.phases, load });
+    this.flight = new Flight({ seed, crew, phases: this.phases, load, cabin: this.cabin ?? 'full' });
     this.flight.setAway(STATIONS.map((s) => s.station).filter((st) => this.seats[st] == null)); // no helper crew: the players do it all
     this.tally = Object.fromEntries(STATIONS.map((s) => [s.station, blankTally()])); // who did what, for the debrief (awards.js)
     for (const s of STATIONS) if (this.seats[s.station] != null) this.#mark(s.station, this.seats[s.station]); // (a player who never lifts a finger is on the list too)
@@ -337,6 +363,7 @@ export class CrewSession {
       doors: Object.fromEntries(w.doors.map((d) => [d, { armed: false, open: w.exitDoors.includes(d), slide: false }])),
       equipment: Object.fromEntries(w.equipment.map((i) => [i, { checked: false, defect: null, reported: false }])),
       secure: null,
+      crewBags: {}, // each crew member's own bag: station -> 'stowed' once it is in their crew bin (before: in the crew room)
       searched: {}, // the security search before boarding: zone id -> done
       opened: {}, // ...and the compartments opened so far in each zone: zone id -> [part keys]
       seated: {},
@@ -358,8 +385,10 @@ export class CrewSession {
       talk: { bubbles: [], known: [], told: [] }, // answers over heads, the problems crew have found, who has begun their story (talk.js)
     };
     // passengers already in some other trouble get no hidden problem as well
-    const busy = [...w.exitRow.seats, w.mixup.seat, w.bag.seat, ...w.service.orders.map((o) => o.seat), ...w.calls.map((c) => c.seat),
-      ...w.turbulence.unbelted, w.fire?.seat].filter(Boolean);
+    // (a short cabin's 18 passengers all have a drink, a call or a belt to see to: there only the big troubles count, or
+    // nobody would be left with a problem to find; cabin-plan.js, Mond 2026-12-01)
+    const busy = [...w.exitRow.seats, w.mixup.seat, w.bag.seat, w.fire?.seat,
+      ...(w.cabin === 'short' ? [] : [...w.service.orders.map((o) => o.seat), ...w.calls.map((c) => c.seat), ...w.turbulence.unbelted])].filter(Boolean);
     this.talk = createTalk(seed, w.passengers, busy, this.phases.map((p) => p.id));
     this.#touch({ type: 'started', seed });
     this.#handle(this.flight.start(0));
@@ -396,8 +425,8 @@ export class CrewSession {
         if (e.run === 'safety_demo') this.world.demo = [];
         if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
         const fw = this.flight.world;
-        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, since: this.flight.t, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
-        if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle' };
+        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, since: e.t ?? this.flight.t, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
+        if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle', since: e.t ?? this.flight.t, takenAt: null, handedAt: null }; // (since, takenAt: when it stood in the aisle, for the queue behind it; handedAt: when the ground staff took it at the door)
         if (e.run === 'cart_service') {
           this.world.service = {
             orders: fw.service.orders.map((o) => ({ ...o, served: false })),
@@ -415,7 +444,7 @@ export class CrewSession {
       }
       if (e.type === 'close') {
         const b = this.world.boarding;
-        if (e.run === 'seat_mixup' && b.mixup) b.mixup.over = true;
+        if (e.run === 'seat_mixup' && b.mixup) { b.mixup.over = true; b.mixup.overAt ??= e.t ?? this.flight.t; } // (overAt: when the one in the aisle left with the ground staff, and the queue behind them could move)
         if (e.run === 'giant_bag' && b.bag && b.bag.state !== 'gone') b.bag.state = 'left'; // still in the cabin when the door shut
         if (e.run === 'cart_service' && this.world.service) this.world.service.over = true;
         if (e.run.startsWith('call_')) this.world.calls = this.world.calls.filter((c) => c.run !== e.run);
@@ -494,6 +523,25 @@ export class CrewSession {
     for (const r of order) for (const l of 'ABCDEF') if (!used.has(`${r}${l}`)) return `${r}${l}`;
     return null;
   }
+  /**
+   * Where the passenger standing in the aisle at seat X steps aside to: a free aisle seat (C or D) they stand in front
+   * of, out of the aisle. Their own row across the aisle first, then the rows behind (the aisle aft of them is clear:
+   * the queue is in front of them); a side of a row nobody sits in beats one where somebody still has to get past them
+   * to their seat.
+   */
+  #asideSeat(X) {
+    const fw = this.flight.world, w = this.world;
+    const used = new Set([...(fw.passengers ?? []), ...(fw.exitRow?.unfit ?? []).map((u) => u.to), fw.mixup?.to, w.fire?.movedTo].filter(Boolean));
+    const row = parseInt(X, 10), mine = 'ABC'.includes(X.slice(-1)) ? 'C' : 'D', other = mine === 'C' ? 'D' : 'C';
+    const rows = Math.max(...(fw.passengers ?? ['8A']).map((x) => parseInt(x, 10)));
+    const order = [`${row}${other}`];
+    for (let r = row + 1; r <= rows; r++) order.push(`${r}${mine}`, `${r}${other}`);
+    // (never a row ahead: the queue they hold up is there, and they would have to walk back through it)
+    // best a side of a row with nobody in it at all (nobody has to get past them to a window seat), else any free aisle
+    // seat, else the legroom across the aisle in their own row, in front of whoever sits there
+    const block = (s) => (s.endsWith('C') ? 'ABC' : 'DEF').split('').map((l) => `${parseInt(s, 10)}${l}`);
+    return order.find((s) => block(s).every((x) => !used.has(x))) ?? order.find((s) => !used.has(s)) ?? order[0];
+  }
   #say(seat, line, crew = null) {
     if (!line || !this.world?.talk) return;
     const tw = this.world.talk, t = this.flight.t;
@@ -540,6 +588,7 @@ export class CrewSession {
       if (id === 'arm_door' && w.doors[target]) w.doors[target].armed = true;
       if (id === 'disarm_door' && w.doors[target]) w.doors[target].armed = false;
       if (id === 'open_door' && w.doors[target]) w.doors[target].open = true;
+      if (id === 'stow_crew_bag') w.crewBags[String(target).split(':')[0]] = 'stowed';
       if (id === 'fix_fault' && w.secure) { const f = w.secure.faults.find((x) => x.id === target); if (f) f.fixed = true; }
       if (id === 'secure_galley' && w.secure) w.secure.galley = true;
       if (id === 'check_lav' && w.secure) w.secure.lav = true;
@@ -579,11 +628,16 @@ export class CrewSession {
           b.mixup.checked[target.startsWith('sit:') ? 'sit' : 'stand'] = true;
           if (b.mixup.checked.sit && b.mixup.checked.stand) b.mixup.wrong = fw.mixup.wrong; // both passes read: now we know
         }
-        if (id === 'reseat_passenger' && target === fw.mixup.wrong) { b.mixup.resolved = true; b.mixup.movedAt = this.flight.t; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to; }
+        if (id === 'reseat_passenger' && target === fw.mixup.wrong) {
+          b.mixup.resolved = true; b.mixup.movedAt = this.flight.t; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to;
+          // the one in the aisle makes way first, if nobody asked them to before: into a free row, out of the way of the one
+          // getting up (or of the queue, if they are the one to go) (Mond 2026-11-25)
+          if (!b.mixup.aside) { const to = this.#asideSeat(b.mixup.seat); if (to) b.mixup.aside = { at: this.flight.t, to, crew: null }; }
+        }
       }
       if (b.bag) {
-        if (id === 'tag_bag') b.bag.state = 'tagged';
-        if (id === 'bag_to_door') b.bag.state = 'gone';
+        if (id === 'tag_bag') { b.bag.state = 'tagged'; b.bag.takenAt ??= this.flight.t; } // (out of the aisle from then: screens let the queue past)
+        if (id === 'bag_to_door') { b.bag.state = 'gone'; b.bag.takenAt ??= this.flight.t; b.bag.handedAt = this.flight.t; } // (handedAt: the ground staff take it then and walk it back up the bridge, every screen from that time: Mond 2026-11-25)
       }
       if (w.service) {
         const order = id.startsWith('serve_') && id !== 'serve_meal' ? w.service.orders.find((o) => o.seat === target) : null;
@@ -679,6 +733,7 @@ export class CrewSession {
       flight: f && this.phase !== 'lobby' ? {
         seed: f.seed,
         load: f.load, // real players when the flight began
+        cabin: f.world.cabin, // 'full' | 'short' (cabin-plan.js): the screens check theirs is the same
         passengers: f.world.passengers, // the seats that are taken, the same for the whole flight
         t: f.t,
         startedAt: this.startedAt,

@@ -3,7 +3,7 @@
 // both parks it. The brake pedal is pressed down. The cup is taken off the cart in one hand, the drink in the other is
 // tipped over it and it fills; the cup brought to the passenger who ordered it is taken (the order is served).
 // Then a call bell: answered, a blanket taken out of the rear locker and handed to the passenger who asked for it.
-//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-service-hands.cdp.mjs
+//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en&venue=happitat" test/browser/offline-service-hands.cdp.mjs   (the whole cabin: its seeds are pinned to 8 rows; Mond's room plays 4)
 // Throws (exit code 1) on any wrong result or page error.
 const fail = (msg) => { throw new Error(msg); };
 const check = (ok, msg) => { if (!ok) fail(msg); };

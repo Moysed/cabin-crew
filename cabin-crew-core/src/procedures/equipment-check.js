@@ -9,6 +9,16 @@ export const equipmentCheck = {
   title: { en: 'Emergency equipment check', th: 'เช็กอุปกรณ์ฉุกเฉิน' },
   steps: [
     {
+      // (Mond 2026-11-25: "everyone brings their bag and puts it up"): crew bags go in the bins kept for the crew, by
+      // each one's own station, before the checks; never in a passenger's bin, never left loose in the cabin
+      id: 'stow_bag', each: 'crewBags', action: 'stow_crew_bag', by: 'owner',
+      text: { en: 'Stow your bag in the crew bin by {target}', th: 'เก็บกระเป๋าของคุณเข้าช่องเก็บของลูกเรือใกล้ {target}' },
+      why: {
+        en: 'Crew bags have their own bins by the crew stations, so the passengers\' bins stay free and nothing of yours is loose in the cabin.',
+        th: 'กระเป๋าลูกเรือมีช่องเก็บของตัวเองใกล้สถานีลูกเรือ ช่องของผู้โดยสารจะได้ว่าง และไม่มีของเราวางเกะกะในห้องโดยสาร',
+      },
+    },
+    {
       id: 'check', each: 'equipment', action: 'check_item', by: 'owner',
       text: { en: 'Check: {target}', th: 'เช็ก: {target}' },
       why: {
@@ -33,7 +43,7 @@ export const equipmentCheck = {
       },
     },
     {
-      id: 'report_ready', action: 'report_cabin_ready', by: 'purser', after: ['check', 'search', 'report_defect'], early: 'critical',
+      id: 'report_ready', action: 'report_cabin_ready', by: 'purser', after: ['stow_bag', 'check', 'search', 'report_defect'], early: 'critical',
       text: { en: 'Purser tells the Captain: cabin ready for boarding', th: 'Purser แจ้งกัปตัน: ห้องโดยสารพร้อมรับผู้โดยสาร' },
       why: {
         en: 'The Captain relies on this report. Saying "ready" with checks still open is a false report.',

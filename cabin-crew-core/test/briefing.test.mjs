@@ -28,7 +28,7 @@ test('every flight has a story and a different safety question for each crew mem
     const w = makeWorld(seed);
     assert.equal(new Set(Object.values(w.aid).map((q) => q.id)).size, 4, `seed ${seed}: four different first-aid questions`);
     for (const q of Object.values(w.aid)) assert.ok(q.right >= 0 && q.choices.length === 3);
-    assert.equal(w.story.aircraft, 'Airbus A320');
+    assert.equal(w.story.aircraft, 'Airbus A320 cabin trainer');
     assert.equal(w.story.captain.length, 5, 'the Captain has his part of the briefing');
     assert.match(w.story.captain[1].en, w.story.turb ? /roughly \d+ to \d+ minutes after take-off/ : /clear-air turbulence/);
   }

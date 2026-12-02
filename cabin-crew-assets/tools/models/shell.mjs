@@ -10,17 +10,20 @@ const WIN = { y: 1.13, a: 0.13, b: 0.175, e: 3.4 }; // window centre, half openi
 const ZF = -0.075; // window belt face
 // The ceiling half over one row, in this frame (z = toward the aisle, the cabin middle is z 1.95): its underside.
 export const CEIL = [[0.7, 2.13], [0.95, 2.185], [1.25, 2.235], [1.6, 2.268], [1.98, 2.28]];
-const ceilPanel = (name, pts, color, depth = 0.8, x = 0, drop = 0) => {
-  const shape = [...pts.map(([z, y]) => [z, y - drop]), ...pts.slice().reverse().map(([z, y]) => [z, y + 0.025])];
+const ceilPanel = (name, pts, color, depth = 0.8, x = 0, drop = 0, top = 0.025) => {
+  const shape = [...pts.map(([z, y]) => [z, y - drop]), ...pts.slice().reverse().map(([z, y]) => [z, y + top])];
   return ext(name, shape, depth, [x, 0, 0], color, { rotation: [0, -90, 0] });
 };
+// the seam strip sits inside the panels' ends and top (flush with the panel ends at the last row it flickered)
+const SEAM = [[0.704, 2.131], ...CEIL.slice(1, -1), [1.976, 2.28]];
 function wallParts(exit) {
   const p = [
     box('back skin', [0.8, 2.3, 0.02], [0, 1.15, -0.15], C.trim),
     box('kick strip', [0.8, 0.09, 0.05], [0, 0.045, -0.02], C.mMid),
     box('lower panel', [0.8, 0.6, 0.05], [0, 0.34, -0.06], C.panel, { rotation: [-8, 0, 0] }),
     box('air grille', [0.56, 0.05, 0.012], [0, 0.15, -0.012], '#8f8a7e', { rotation: [-8, 0, 0], colorVariance: 0 }),
-    box('air grille slats', [0.54, 0.008, 0.014], [0, 0.135, -0.009], '#6f6b62', { rotation: [-8, 0, 0], colorVariance: 0, repeat: { count: [1, 3, 1], step: [0, 0.014, 0], frame: 'local' } }),
+    // (slats stand well proud of the grille: each one tilts with the panel, so at 4 mm some came within 2 mm and flickered)
+    box('air grille slats', [0.54, 0.008, 0.01], [0, 0.135, -0.003], '#6f6b62', { rotation: [-8, 0, 0], colorVariance: 0, repeat: { count: [1, 3, 1], step: [0, 0.014, 0], frame: 'local' } }),
     box('armrest ledge', [0.8, 0.07, 0.14], [0, 0.655, -0.07], C.trim, { taper: [1, 0.8] }),
     holePanel('window belt', C.panel, [-0.4, 0.69, 0.4, 1.57], 0, WIN.y, WIN.a, WIN.b, ZF, -0.14, -0.13, 20, { e: WIN.e }),
     ovalBezel('window bezel', C.wall, 0, WIN.y, WIN.a, WIN.b, 0.04, -0.05, -0.08, ZF, 20, { e: WIN.e }),
@@ -30,7 +33,7 @@ function wallParts(exit) {
     // the ceiling half: a warm band by the cove, a cooler middle, a trim lip that hides the cove light
     ceilPanel('ceiling by the cove', CEIL.slice(0, 3), '#f6efdf'),
     ceilPanel('ceiling middle', CEIL.slice(2), '#efede6'),
-    ceilPanel('ceiling seam', CEIL, '#d9d3c4', 0.014, 0.393, 0.006), // the joint between two ceiling panels, across the aisle
+    ceilPanel('ceiling seam', SEAM, '#d9d3c4', 0.012, 0.392, 0.006, 0.02), // the joint between two ceiling panels, across the aisle
     box('cove lip', [0.8, 0.05, 0.022], [0, 2.115, 0.705], C.trim),
     box('cove light', [0.8, 0.018, 0.05], [0, 2.075, 0.66], '#fff2cf', { colorVariance: 0 }),
   ];
@@ -53,14 +56,16 @@ function wallParts(exit) {
 const wallSockets = { window: [0, WIN.y, -0.126], shade: [0, WIN.y + 0.17, -0.1], bin: [0, 1.65, -0.066], ledge: [0, 0.69, -0.05] };
 
 // ---- overhead bin. Origin at the lower back edge centre; opening faces +Z.
+// back, shelf, top and rail fit between the two ends (x +-0.38), and the shelf between the back and the rail:
+// flush with the ends' outer faces (and the back's) their faces shared a plane and flickered
 const binParts = [
-  box('bin back', [0.8, 0.4, 0.06], [0, 0.2, 0.03], C.trim),
-  box('bin shelf', [0.8, 0.045, 0.8], [0, 0.0575, 0.4], C.panel),
+  box('bin back', [0.76, 0.4, 0.06], [0, 0.2, 0.03], C.trim),
+  box('bin shelf', [0.76, 0.045, 0.7], [0, 0.0575, 0.41], C.panel),
   box('bin liner', [0.74, 0.02, 0.7], [0, 0.085, 0.42], '#a8a192'),
-  box('bin top', [0.8, 0.04, 0.81], [0, 0.33, 0.4], C.panel, { rotation: [-7.1, 0, 0] }),
+  box('bin top', [0.76, 0.04, 0.81], [0, 0.33, 0.4], C.panel, { rotation: [-7.1, 0, 0] }),
   ext('bin end', [[0, 0], [0.8, 0], [0.8, 0.4], [0, 0.3]], 0.02, [0.39, 0, 0], C.panel, { rotation: [0, -90, 0] }),
   ext('bin end (other side)', [[0, 0], [0.8, 0], [0.8, 0.4], [0, 0.3]], 0.02, [-0.39, 0, 0], C.panel, { rotation: [0, -90, 0] }),
-  box('bin front rail', [0.802, 0.052, 0.042], [0, 0.055, 0.781], C.trim), // (1 mm proud of the shelf: shared faces flicker)
+  box('bin front rail', [0.76, 0.052, 0.042], [0, 0.055, 0.781], C.trim), // (2 mm proud of the ends' front edge)
   box('psu panel', [0.6, 0.03, 0.26], [0, 0.025, 0.52], C.pack),
   cyl('reading light ring', 0.042, 0.016, [0.12, 0.012, 0.5], C.mDark, { mirror: true }),
   cyl('reading light lens', 0.03, 0.016, [0.12, 0.004, 0.5], C.paper, { mirror: true }),
@@ -76,7 +81,7 @@ for (let k = 0; k <= 4; k++) doorProfile.push([bow(k / 4), -0.36 * (k / 4)]);
 for (let k = 4; k >= 0; k--) doorProfile.push([bow(k / 4) - 0.028, -0.36 * (k / 4)]);
 const doorParts = [
   ext('door', doorProfile, 0.78, [0, 0, 0], C.wall, { rotation: [0, -90, 0] }),
-  box('door lower lip', [0.784, 0.032, 0.047], [0, -0.345, 0.0], C.trim), // (1 mm proud of the door panel)
+  box('door lower lip', [0.784, 0.036, 0.047], [0, -0.346, 0.0], C.trim), // (a few mm proud of the door panel, under it too)
   box('latch', [0.2, 0.05, 0.03], [0, -0.3, 0.02], C.mDark),
   box('latch bar', [0.14, 0.02, 0.02], [0, -0.3, 0.035], C.alu),
 ];
@@ -103,7 +108,7 @@ function exitLetters(z) { // read from the side the face looks to: the -Z face i
 const exitSign = [
   cyl('hanger rod', 0.009, 0.03, [0.09, -0.015, 0], C.mMid, { mirror: true, segments: 8 }),
   box('sign case', [0.25, 0.1, 0.045], [0, -0.07, 0], C.mDark),
-  box('sign face', [0.235, 0.086, 0.047], [0, -0.07, 0], C.exit, { glow: 0.9 }),
+  box('sign face', [0.235, 0.086, 0.051], [0, -0.07, 0], C.exit, { glow: 0.9 }), // (3 mm proud of the case; 1 mm flickered)
   ...exitLetters(0.0255), ...exitLetters(-0.0255),
 ];
 
@@ -132,7 +137,7 @@ export const models = [
     parts: [
       cyl('hanger rod', 0.011, 0.07, [0.17, -0.035, 0], C.mMid, { mirror: true, segments: 8 }),
       box('sign box', [0.5, 0.16, 0.05], [0, -0.15, 0], C.black),
-      box('sign rim', [0.48, 0.14, 0.052], [0, -0.15, 0], C.mDark),
+      box('sign rim', [0.48, 0.14, 0.056], [0, -0.15, 0], C.mDark), // (3 mm proud of the box; 1 mm flickered)
       ...[1, -1].flatMap((s) => [
         box('belt strap left', [0.12, 0.035, 0.012], [-0.1, -0.15, 0.026 * s], C.white, { glow: 1.3 }),
         box('belt strap right', [0.12, 0.035, 0.012], [0.1, -0.15, 0.026 * s], C.white, { glow: 1.3 }),

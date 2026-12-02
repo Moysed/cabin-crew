@@ -11,6 +11,6 @@
     {"name":"header stripe","shape":"box","size":[1.112,0.02,0.402],"position":[0,0.81,0.2],"color":"#e8674a","colorVariance":0},
     {"name":"locker door","shape":"box","size":[0.34,0.37,0.02],"position":[-0.36,0.2,0.385],"color":"#d6dade","repeat":{"count":[3,2,1],"step":[0.36,0.4,0]}},
     {"name":"locker latch","shape":"box","size":[0.07,0.035,0.03],"position":[-0.36,0.34,0.398],"color":"#3a3f47","repeat":{"count":[3,2,1],"step":[0.36,0.4,0]},"colorVariance":0},
-    {"name":"bottom lip","shape":"box","size":[1.1,0.03,0.04],"position":[0,0.015,0.38],"color":"#8d939b"}
+    {"name":"bottom lip","shape":"box","size":[1.104,0.034,0.04],"position":[0,0.015,0.38],"color":"#8d939b"}
   ]
 }

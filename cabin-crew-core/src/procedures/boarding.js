@@ -43,8 +43,8 @@ export const seatMixup = {
       id: 'pass', each: 'parties', action: 'check_boarding_pass', score: 'passengers',
       text: { en: 'Read the boarding pass of {target}', th: 'อ่าน boarding pass ของ {target}' },
       why: {
-        en: 'One of them is on the wrong flight, the wrong date or the wrong row. Only the pass says which.',
-        th: 'มีคนหนึ่งขึ้นผิดเที่ยวบิน ผิดวัน หรือผิดแถว มีแต่ boarding pass ที่บอกได้ว่าใคร',
+        en: 'One of them has read the wrong row or the wrong seat letter. Only the pass says which.',
+        th: 'มีคนหนึ่งอ่านแถวหรือตัวอักษรที่นั่งผิด มีแต่ boarding pass ที่บอกได้ว่าใคร',
       },
     },
     {

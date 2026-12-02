@@ -1,7 +1,7 @@
 // The cabin secure faults by hand, offline, with simulated controllers (window.game.hand drives the same code as MR).
-// Seed 17 has every kind: before take-off seatback 7B, bag 3E, bin 3, tray 2D, bag 6E; before landing bag 5D,
-// belt 1A, device 3C, shade 5A, tray 7A. Three idle players hold the other stations so no helper fixes anything first.
-//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-faults-hands.cdp.mjs
+// Seed 17 has every kind: before take-off seatback 7B, bag 3E, bin 3, tray 2D, bag 5D (moved off the empty 6E, 2026-12-01: faults only where somebody sits); before landing bag 5D,
+// belt 1A, device 2B, shade 5A, tray 7A. Three idle players hold the other stations so no helper fixes anything first.
+//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en&venue=happitat" test/browser/offline-faults-hands.cdp.mjs   (the whole cabin: its seeds are pinned to 8 rows; Mond's room plays 4)
 // Throws (exit code 1) on any wrong result or page error.
 const fail = (msg) => { throw new Error(msg); };
 const check = (ok, msg) => { if (!ok) fail(msg); };
@@ -41,7 +41,7 @@ export default async function (page) {
   await page.waitFor('game.state.flight.world.secure?.run === "secure_takeoff"', 3000);
   await page.waitFor('game.room().where === "cabin" && !game.room().fading', 4000);
   const ids = (await json('game.state.flight.world.secure.faults')).map((f) => f.id).join(' ');
-  check(ids === 'seatback:7B bag:3E bin:3 tray:2D bag:6E', `seed 17 take-off faults: ${ids}`);
+  check(ids === 'seatback:7B bag:3E bin:3 tray:2D bag:5D', `seed 17 take-off faults: ${ids}`);
 
   // ---------------------------------------------------------------- the seat back: half a push springs back, a full one is upright
   let p = await push('seatback:7B', 0.5);
@@ -72,15 +72,15 @@ export default async function (page) {
   await letGo('right', p[16]);
 
   // ---------------------------------------------------------------- bags: put down in the aisle it comes back; up in a bin it is stowed
-  let b = await at('bag:6E');
+  let b = await at('bag:5D');
   await take('right', b);
   await hand('right', { pos: [0, 1.0, b[2] - 0.3], grip: true });
   await page.wait(100);
   await letGo('right', [0, 1.0, b[2] - 0.3]);
-  check(!(await fixed('bag:6E')), 'put down in the aisle: not stowed');
-  const b2 = await at('bag:6E');
+  check(!(await fixed('bag:5D')), 'put down in the aisle: not stowed');
+  const b2 = await at('bag:5D');
   check(Math.hypot(b2[0] - b[0], b2[2] - b[2]) < 0.02, `and it is back where it was: ${b2} vs ${b}`);
-  for (const id of ['bag:6E', 'bag:3E']) {
+  for (const id of ['bag:5D', 'bag:3E']) {
     b = await at(id);
     const side = b[0] > 0 ? 1 : -1;
     await take('right', b);
@@ -96,7 +96,7 @@ export default async function (page) {
   while ((await ev('game.state.flight.phase.id')) !== 'landing') await skip();
   await page.waitFor('game.state.flight.world.secure?.run === "secure_landing"', 3000);
   const ids2 = (await json('game.state.flight.world.secure.faults')).map((f) => f.id).join(' ');
-  check(ids2 === 'bag:5D belt:1A device:3C shade:5A tray:7A', `seed 17 landing faults: ${ids2}`);
+  check(ids2 === 'bag:5D belt:1A device:2B shade:5A tray:7A', `seed 17 landing faults: ${ids2}`);
 
   // the belt: one end in each hand, brought together
   const belt = await at('belt:1A');
@@ -114,11 +114,11 @@ export default async function (page) {
   await hand('left', null);
 
   // the laptop: taken off the lap, put down low under the seat ahead
-  const lap = await at('device:3C');
+  const lap = await at('device:2B');
   await take('right', lap);
   await hand('right', { pos: [lap[0], 0.3, lap[2] - 0.4], grip: true }); await page.wait(80);
   await letGo('right', [lap[0], 0.3, lap[2] - 0.4]);
-  await page.waitFor('game.state.flight.world.secure.faults.find(f => f.id === "device:3C").fixed', 2000);
+  await page.waitFor('game.state.flight.world.secure.faults.find(f => f.id === "device:2B").fixed', 2000);
 
   // the shade: slid up
   p = await push('shade:5A', 0.5);

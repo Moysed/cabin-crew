@@ -19,7 +19,7 @@
    "file": "glb/seat-back.glb",
    "size": [0.42, 0.71, 0.21],
    "bounds": {
-    "min": [-0.21, 0, -0.159],
+    "min": [-0.21, -0.004, -0.16],
     "max": [0.21, 0.709, 0.05]
    },
    "tris": 144,
@@ -57,8 +57,8 @@
    "file": "glb/door-leaf.glb",
    "size": [1.06, 1.93, 0.28],
    "bounds": {
-    "min": [0, 0.038, -0.052],
-    "max": [1.06, 1.97, 0.233]
+    "min": [-0.002, 0.038, -0.052],
+    "max": [1.062, 1.97, 0.233]
    },
    "tris": 416,
    "origin": "floor on the hinge edge (door-frame socket leaf); swing about local Y",
@@ -352,8 +352,8 @@
    "file": "glb/bin-module.glb",
    "size": [0.8, 0.41, 0.81],
    "bounds": {
-    "min": [-0.401, -0.01, -0.004],
-    "max": [0.401, 0.4, 0.804]
+    "min": [-0.4, -0.01, -0.004],
+    "max": [0.4, 0.4, 0.804]
    },
    "tris": 336,
    "origin": "lower back edge centre (wall-module socket bin); opening faces +Z",
@@ -371,7 +371,7 @@
    "file": "glb/bin-door.glb",
    "size": [0.78, 0.36, 0.07],
    "bounds": {
-    "min": [-0.392, -0.361, -0.023],
+    "min": [-0.392, -0.364, -0.023],
     "max": [0.392, 0, 0.045]
    },
    "tris": 72,
@@ -462,7 +462,7 @@
    "file": "glb/galley-upper.glb",
    "size": [1.11, 0.9, 0.41],
    "bounds": {
-    "min": [-0.556, 0, -0.001],
+    "min": [-0.556, -0.002, -0.001],
     "max": [0.556, 0.9, 0.413]
    },
    "tris": 192,
@@ -539,7 +539,7 @@
    "file": "glb/galley-upper-shell.glb",
    "size": [1.11, 0.9, 0.4],
    "bounds": {
-    "min": [-0.556, 0, -0.001],
+    "min": [-0.556, -0.002, -0.001],
     "max": [0.556, 0.9, 0.401]
    },
    "tris": 120,
@@ -722,7 +722,7 @@
    "size": [0.54, 1.7, 0.23],
    "bounds": {
     "min": [-0.271, 0, -0.111],
-    "max": [0.271, 1.7, 0.121]
+    "max": [0.271, 1.704, 0.121]
    },
    "tris": 168,
    "origin": "floor centre; back at z = -0.11; faces +Z",
@@ -911,14 +911,28 @@
     "wristL": [0.081, 0.571, 0.069]
    }
   },
+  "passenger-child-standing": {
+   "file": "glb/passenger-child-standing.glb",
+   "size": [0.53, 1.78, 0.35],
+   "bounds": {
+    "min": [-0.263, 0, -0.166],
+    "max": [0.263, 1.782, 0.181]
+   },
+   "tris": 1099,
+   "origin": "floor centre; faces +Z",
+   "sockets": {
+    "hand": [0.165, 1.16, 0.25],
+    "head": [0, 1.522, 0.004]
+   }
+  },
   "passenger-standing-a": {
    "file": "glb/passenger-standing-a.glb",
-   "size": [0.53, 1.73, 0.46],
+   "size": [0.53, 1.72, 0.33],
    "bounds": {
-    "min": [-0.263, 0, -0.136],
-    "max": [0.263, 1.726, 0.322]
+    "min": [-0.263, 0, -0.152],
+    "max": [0.263, 1.716, 0.181]
    },
-   "tris": 999,
+   "tris": 1055,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
@@ -927,12 +941,68 @@
   },
   "passenger-standing-b": {
    "file": "glb/passenger-standing-b.glb",
-   "size": [0.48, 1.72, 0.46],
+   "size": [0.48, 1.72, 0.32],
    "bounds": {
     "min": [-0.241, 0, -0.137],
-    "max": [0.241, 1.716, 0.322]
+    "max": [0.241, 1.716, 0.181]
    },
-   "tris": 1023,
+   "tris": 1055,
+   "origin": "floor centre; faces +Z",
+   "sockets": {
+    "hand": [0.165, 1.16, 0.25],
+    "head": [0, 1.522, 0.004]
+   }
+  },
+  "passenger-standing-c": {
+   "file": "glb/passenger-standing-c.glb",
+   "size": [0.48, 1.77, 0.34],
+   "bounds": {
+    "min": [-0.241, 0, -0.163],
+    "max": [0.241, 1.768, 0.181]
+   },
+   "tris": 1075,
+   "origin": "floor centre; faces +Z",
+   "sockets": {
+    "hand": [0.165, 1.16, 0.25],
+    "head": [0, 1.522, 0.004]
+   }
+  },
+  "passenger-standing-d": {
+   "file": "glb/passenger-standing-d.glb",
+   "size": [0.53, 1.77, 0.36],
+   "bounds": {
+    "min": [-0.263, 0, -0.175],
+    "max": [0.263, 1.772, 0.181]
+   },
+   "tris": 1103,
+   "origin": "floor centre; faces +Z",
+   "sockets": {
+    "hand": [0.165, 1.16, 0.25],
+    "head": [0, 1.522, 0.004]
+   }
+  },
+  "passenger-standing-e": {
+   "file": "glb/passenger-standing-e.glb",
+   "size": [0.53, 1.72, 0.32],
+   "bounds": {
+    "min": [-0.263, 0, -0.136],
+    "max": [0.263, 1.716, 0.181]
+   },
+   "tris": 1223,
+   "origin": "floor centre; faces +Z",
+   "sockets": {
+    "hand": [0.165, 1.16, 0.25],
+    "head": [0, 1.522, 0.004]
+   }
+  },
+  "passenger-standing-f": {
+   "file": "glb/passenger-standing-f.glb",
+   "size": [0.47, 1.72, 0.44],
+   "bounds": {
+    "min": [-0.236, 0, -0.264],
+    "max": [0.236, 1.716, 0.181]
+   },
+   "tris": 1227,
    "origin": "floor centre; faces +Z",
    "sockets": {
     "hand": [0.165, 1.16, 0.25],
@@ -1289,16 +1359,16 @@
   },
   "life-vests": {
    "file": "glb/life-vests.glb",
-   "size": [0.32, 0.25, 0.22],
+   "size": [0.32, 0.25, 0.21],
    "bounds": {
-    "min": [-0.16, 0, -0.11],
-    "max": [0.16, 0.247, 0.11]
+    "min": [-0.16, 0, -0.107],
+    "max": [0.16, 0.247, 0.107]
    },
    "tris": 192,
    "origin": "base centre; open side faces +Z",
    "sockets": {},
    "grip": {
-    "position": [0, 0.235, -0.1],
+    "position": [0, 0.235, -0.097],
     "rotation": [0, 90, 90]
    }
   },

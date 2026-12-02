@@ -1,0 +1,45 @@
+{
+  "id": "mondroom",
+  "name": "Mond Room",
+  "title": "Mond Room",
+  "lowpoly": {
+    "scene": "wy76ufyy67sa",
+    "scan": "mtyh6b6n2i9s",
+    "planes": "9la74b13e0a9",
+    "_old": "first scan 2026-11-25 (dark, walls missed): scan 5kgikjyma5nc, scene spfwja6hgbec"
+  },
+  "_frame": "Venue frame = scene mtyh6b6n2i9s (scan 2026-11-26), squared to the grid: the back wall runs along X at z -5.76 (x -6.09..6.47, 12.6 m), the left wall at x about -6.1..-6.5. Obstacles (Mond's floor notes): a parked car x -5.07..-1.0 z -2.0..-0.13, hedges, three motorbikes.",
+  "_cabin": "A short cabin (4 rows, core cabin-plan.js; Mond 2026-12-01) along the back wall, 0.05 m off it, cockpit end to the left (-X), turned 90 deg: its floor x -1.0..6.4, z -5.71..-1.81, all of it east of the parked car (x -5.08..-1.0), door L1 at x -0.2. The whole cabin (10.6 m) cannot clear the car anywhere along the wall: door L1 or R2 always lands in it. The jet bridge (L side, +Z) runs over the car and the middle hedge: only its picture, nobody walks there in MR.",
+  "bridge": {
+    "length": 0.8,
+    "_why": "Only the first 0.8 m of the jet bridge outside door L1, fading into the dark: the car is out there (Mond 2026-11-26). Passengers and the ground staff come out of the dark."
+  },
+  "room": {
+    "spot": [3.4, -3.4],
+    "toward": [0, -3.4],
+    "_why": "Mond 2026-12-01: lined up on the tape the crew room sat at door L1's spot and its jet bridge mouth (where you board) fell 0.9 m outside the back wall: nobody could board. The room now lies on the cabin's own floor (clear, along the back wall): L1's place at the table at x 3.4, the bridge mouth 3.8 m toward the cockpit end (-X)."
+  },
+  "cabin": {
+    "position": [4.0, 0, -3.76],
+    "yaw": 90,
+    "plan": "short",
+    "_was": "position [0, 0, -3.76] with the whole cabin (8 rows): door L1 stood in the parked car (Mond 2026-12-01: \"มันเล่นจริงไม่ได้มันโดนรถบัง\")"
+  },
+  "sets": [
+    {
+      "name": "Floor marks",
+      "default": true,
+      "_where": "Where Mond circled them in LowPoly scene wy76ufyy67sa (2026-11-26): red just right of the end of the middle hedge, blue 3.88 m from red toward the right-hand wall, about 0.5 m short of the corner at x 4.03 z 0.14.",
+      "red": [-0.35, 0, 0.18],
+      "blue": [3.53, 0, 0.16]
+    }
+  ],
+  "_walls": "The real walls (scene mtyh6b6n2i9s, its wall outline), venue frame [x, z] in order, closed: the safety fade (src/prox.js) fades to passthrough near them and outside them.",
+  "walls": [[4.03, 0.58], [3.74, 0.58], [3.74, 2.51], [3.57, 2.51], [3.57, 4.8], [-3.4, 4.79], [-3.4, 5.76], [-6.49, 5.75], [-6.09, -5.76], [6.47, -5.76], [6.49, 0.14], [4.03, 0.14]],
+  "keepOut": [
+    { "name": "Parked car (Vios)", "x0": -5.075, "x1": -1.005, "z0": -2.005, "z1": -0.135 },
+    { "name": "Hedge middle", "x0": -6.365, "x1": -0.615, "z0": -0.04, "z1": 1.3 },
+    { "name": "Hedge left", "x0": -6.6, "x1": -6.0, "z0": 1.07, "z1": 5.69 },
+    { "name": "Motorbikes", "x0": -0.695, "x1": 3.035, "z0": 2.795, "z1": 5.145 }
+  ]
+}

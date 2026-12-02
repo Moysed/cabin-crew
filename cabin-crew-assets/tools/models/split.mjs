@@ -21,6 +21,10 @@ const trayP = seat.parts.find((p) => p.name === 'tray table');
 const TRAY_EDGE = sub(trayP.position, rotV([0, trayP.size[1] / 2, 0], trayP.rotation));
 const seatBack = ['back', 'lumbar pad', 'back bolster', 'headrest', 'headrest wing', 'headrest cover', 'cover stripe', 'back shell', 'seat pocket', 'safety card'];
 const seatTray = ['tray table', 'tray latch'];
+// shared planes flickered: the back shell's ends lay 0.4 mm off the back's, the cover stripe 0.3 mm off the cover's
+// back; the shell now reaches 4 mm past the back at both ends and the stripe stands 3 mm proud of the cover
+const seatBackFix = { 'back shell': { size: [0.405, 0.648, 0.03] }, 'cover stripe': { size: [0.316, 0.02, 0.112] } };
+const seatBackParts = pick(seat, seatBack).map((p) => ({ ...p, ...seatBackFix[p.name] }));
 const seatM = { roughness: 0.9, metalness: 0 };
 
 // ---- door
@@ -30,7 +34,11 @@ const HANDLE = [0, 1.0, 0.15];
 const frameN = ['frame left', 'frame top', 'sill', 'exit sign', 'exit sign arrow'];
 const leverN = ['lever arm', 'lever knob'];
 const handleN = ['handle bar', 'handle grip'];
-const leafParts = rest(door, [...frameN, ...leverN, ...handleN]).map((p) => (p.name === 'status lamp' ? { ...p, material: 'status-lamp' } : p));
+const leafParts = rest(door, [...frameN, ...leverN, ...handleN]).map((p) => (p.name === 'status lamp' ? { ...p, material: 'status-lamp' }
+  // the livery stripe stands 2 mm proud of the slab's edges too (flush with them the red flickered through the cream)
+  : p.name === 'livery stripe' ? { ...p, size: [1.064, p.size[1], p.size[2]] }
+  // and the slide pack's underside 4 mm above the slab's (they shared a plane)
+  : p.name === 'slide pack' ? { ...p, size: [p.size[0], 0.336, p.size[2]], position: [p.position[0], 0.212, p.position[2]] } : p));
 const inLeaf = (v) => sub(v, LEAF_O);
 
 // ---- lavatory: its bi-fold door comes out so a hand can push it open (the leaves fold in at the middle)
@@ -57,7 +65,7 @@ export const models = [
     id: 'seat-back', name: 'Seat Back', material: seatM,
     desc: 'Economy seat back with headrest, cover, pocket and card, drawn upright as approved (leaning 8 deg). Origin at the recline hinge.',
     tags: ['seat', 'prop', 'kitbash'],
-    parts: shift(pick(seat, seatBack), neg(HINGE)),
+    parts: shift(seatBackParts, neg(HINGE)),
     origin: 'recline hinge (seat-base socket back); rotate about local X to recline',
     sockets: { tray: sub(TRAY_EDGE, HINGE) },
   },

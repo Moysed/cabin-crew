@@ -227,6 +227,8 @@ export function createView(cabin) {
     setClock(fn) { people.setClock(fn); },
     markUpset(target) { people.markUpset(target); },
     people: () => people.info(),
+    grips: () => people.grips(),
+    paxMesh: (look) => people.paxMesh(look),
     speakers: () => people.speakers(),
     get turbulence() { return !!world?.turbulence && !world.turbulence.soon; },
 

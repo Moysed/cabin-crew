@@ -63,7 +63,8 @@ export default async function (page) {
   // right: the first-aid question comes next on the same card (every crew member answers one of each)
   await page.waitFor('game.state.flight.world.briefing.questions.L1.kind === "aid"', 3000);
   check(!(await ev('game.state.flight.world.briefing.answered.L1')), 'not done after the safety question alone');
-  check(await ev('game.roomInfo?.().captain ?? true'), 'the Captain has joined the briefing');
+  await page.waitFor('game.room().captain', 12000).catch(() => {}); // (he walks in from the aircraft at the start of the briefing: Mond 2026-11-25)
+  check(await ev('game.room().captain'), 'the Captain has joined the briefing');
   const aidRight = await ev('game.client.session.flight.world.aid.L1.right');
   await ev('game.clickOn("brief:card:L1")');
   const panel2 = await json('({ title: document.querySelector("#calls h2")?.textContent })');
@@ -129,7 +130,8 @@ export default async function (page) {
   await json('game.send({ t: "skip" })');
   await page.waitFor('game.state.flight.phase.id === "boarding"', 3000);
   await page.wait(400);
-  await page.waitFor('game.passengers().standing >= 1', 4000); // (they walk on one at a time through door L1)
+  await page.waitFor('game.passengers().standing >= 1', 10000); // (they walk on one at a time through door L1; on a
+  // short jet bridge (Mond's room) the first comes out of the dark about 5 s in)
   check((await json('game.passengers()')).drawn >= 1, 'the passengers come on board at boarding');
 
   // ---------------------------------------------------------------- a crew member who stays behind is taken to their station

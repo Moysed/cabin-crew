@@ -40,6 +40,7 @@ Plain JSON messages. `n` is optional: a number the room echoes in its reply.
 | `{ t:'cart', do:'take' }` | flight | Start pushing the drinks cart. Refused (`taken`) while someone else pushes it |
 | `{ t:'cart', do:'park', x, z }` | flight | Leave the cart at that spot. Only the one pushing it (`not_yours`) |
 | `{ t:'part', key, u }` | flight | Where I left a cabin part: `back:3C`, `tray:3C`, `bin:3:-1`, `shade:3:1`, `oven:F:1`, `drawer:A:2`, `locker:F:6` (u 0 = home, 1 = all the way), or `carrier:F` (u = the oven the meal carrier went into, 1 or 2). Kept in `world.parts` (a part at 0 is left out). Anything else is `bad_target` |
+| `{ t:'look', key }` | flight | The security search, the part that is looked at, not opened: a seat pocket `pocket:3:-1`, under a seat `under:3:1` (row:side, a block of three) or inside a lavatory `lav:D`. Counts in pre-flight while the equipment check is open (`world.opened`, then `world.searched`); otherwise `not_now`. Anything else is `bad_target` |
 | `{ t:'put', id, at }` | flight | I set a thing down (`at`: `[frame, x, y, z, qx, qy, qz, qw]`, frame 0 = the cabin, 1 = on the cart, riding with it) or picked it up / put it back (`null`). Kept in `world.down`: every screen draws it there and anyone can take it from there |
 | `{ t:'fx', id }` | flight | I used a fixture: `tap:D`, `flush:E`, `gtap:F`, `gknob:A`, `brew:F`... Nothing is kept: the others get an `fx` event and play it |
 | `{ t:'again' }` | debrief | Back to the lobby, seats kept |

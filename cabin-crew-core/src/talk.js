@@ -21,7 +21,7 @@ export const QUESTIONS = ['greet', 'need', 'trip', 'reassure', 'give'];
 export const CONCERNS = {
   cold: { from: 'cruise', item: 'blanket', label: { en: 'Cold: wants a blanket', th: 'หนาว อยากได้ผ้าห่ม' } },
   thirsty: { from: 'cruise', item: 'water', label: { en: 'Thirsty: wants water', th: 'คอแห้ง อยากได้น้ำ' } },
-  unwell: { from: 'cruise', item: 'sickbag', label: { en: 'Feels sick: needs a sick bag', th: 'คลื่นไส้ ต้องการถุงอาเจียน' } },
+  unwell: { from: 'cruise', item: 'sickbag', label: { en: 'Feels sick: no sick bag in the seat pocket', th: 'คลื่นไส้ ช่องหลังเบาะไม่มีถุงอาเจียน' } },
   nervous: { from: 'boarding', item: 'reassure', label: { en: 'Scared of flying: needs calming', th: 'กลัวเครื่องบิน ต้องการคนปลอบ' } },
   connection: { from: 'cruise', item: 'reassure', label: { en: 'Tight connection: worried', th: 'ต่อเครื่องกระชั้น กังวลอยู่' } },
 };
@@ -77,7 +77,7 @@ const LINES = {
       S('Great! First time on this airline. Love the uniform, by the way.', 'ดีมากเลย{k} เพิ่งเคยบินสายนี้ครั้งแรก ชุดลูกเรือสวยดีนะ{q}'),
       S('Really good! I even slept a bit, and I never sleep on planes.', 'ดีเลย{k} เมื่อกี้หลับไปแป๊บนึงด้วย ปกติบนเครื่องไม่เคยหลับได้เลยนะ{q}'),
       S('Lovely, thanks! Do you fly this route a lot?', 'ดีเลย{k} บินเส้นนี้บ่อยไหม{q}'),
-      S("Great! I'm halfway through a film and it's better than I expected.", 'ดี{k} กำลังดูหนังเพลินเลย เรื่องนี้สนุกกว่าที่คิดอีก'),
+      S("Great! I'm halfway through a series on my phone and it's better than I expected.", 'ดี{k} กำลังดูซีรีส์ในมือถือเพลินเลย เรื่องนี้สนุกกว่าที่คิดอีก'),
       S('Lovely! Have you done this job long? I always wanted to try it.', 'ดีมาก{k} ทำงานนี้มานานหรือยัง{q} เคยอยากเป็นลูกเรือเหมือนกัน'),
     ],
     quiet: [
@@ -170,8 +170,8 @@ const LINES = {
       S("Yes please, just water. I'm parched.", 'ขอน้ำเปล่าหน่อย{k} คอแห้งมาก'),
     ],
     unwell: [
-      S('I think I might need a sick bag...', 'ขอถุงอาเจียนไว้หน่อยได้ไหม{q} เผื่อไว้ก่อน'),
-      S('Do you have one of those paper bags? Just in case.', 'มีถุงสำหรับอาเจียนไหม{q} เผื่อไม่ไหว'),
+      S("There's no sick bag in my seat pocket... could I have one?", 'ช่องหลังเบาะไม่มีถุงอาเจียน{k} ขอสักใบได้ไหม{q} เผื่อไว้ก่อน'),
+      S("My seat pocket's empty. Do you have one of those paper bags? Just in case.", 'ช่องหลังเบาะว่างเปล่าเลย{k} มีถุงสำหรับอาเจียนไหม{q} เผื่อไม่ไหว'),
     ],
     nervous: [
       S('Can you just tell me those noises are normal?', 'ช่วยบอกหน่อยได้ไหม{q} ว่าเสียงพวกนี้มันปกติ'),
@@ -223,12 +223,12 @@ const LINES = {
   },
   // why they travel: what they say first, then what they add if you ask on (quiet and grumpy people stop at one)
   trip: {
-    home: [[S('Heading home. Six months away for work.', 'กลับบ้าน{k} ไปทำงานต่างประเทศมาหกเดือน'), S("First thing I'm doing is eating my mum's cooking.", 'ถึงบ้านปุ๊บจะกินข้าวฝีมือแม่ก่อนเลย{k}')]],
+    home: [[S('Heading home. Six months away for work.', 'กลับบ้าน{k} ไปทำงานต่างจังหวัดมาหกเดือน'), S("First thing I'm doing is eating my mum's cooking.", 'ถึงบ้านปุ๊บจะกินข้าวฝีมือแม่ก่อนเลย{k}')]],
     beach: [[S('Holiday! A week by the sea.', 'ไปเที่ยว{k} ไปทะเลหนึ่งอาทิตย์'), S('No plan at all. Just sleep and eat and swim.', 'ไม่มีแผนอะไรเลย{k} นอน กิน แล้วก็เล่นน้ำ')]],
     work: [[S('Work. Two days of meetings and straight back.', 'ไปทำงาน{k} ประชุมสองวันแล้วก็กลับเลย'), S('I never get to see the city. Just the hotel and the office.', 'ไม่เคยได้เที่ยวเลย{k} เห็นแต่โรงแรมกับห้องประชุม')]],
     wedding: [[S("My sister's getting married!", 'ไปงานแต่งพี่สาว{k}'), S("I'm giving a speech. Haven't written a word yet.", 'ต้องขึ้นพูดบนเวทีด้วย{k} ยังไม่ได้เตรียมอะไรเลย')]],
     concert: [[S("A concert! I've waited two years for this.", 'ไปดูคอนเสิร์ต{k} รอมาสองปีแล้ว'), S('Front row tickets. I nearly cried when I got them.', 'ได้บัตรแถวหน้าด้วยนะ{q} ตอนกดได้แทบร้องไห้')]],
-    first: [[S("It's my first trip abroad!", 'ไปเที่ยวต่างประเทศครั้งแรกเลย{k}'), S('I checked my passport about ten times this morning.', 'เมื่อเช้าเช็กพาสปอร์ตไปสิบรอบได้{k} กลัวลืม')]],
+    first: [[S("It's my first time on a plane!", 'ขึ้นเครื่องบินครั้งแรกเลย{k}'), S('I checked my boarding pass about ten times this morning.', 'เมื่อเช้าเช็ก boarding pass ไปสิบรอบได้{k} กลัวลืม')]],
     study: [[S('Going back to uni. Term starts Monday.', 'กลับไปเรียน{k} เปิดเทอมวันจันทร์นี้แล้ว'), S("I haven't touched the holiday reading. Don't tell anyone.", 'การบ้านปิดเทอมยังไม่ได้แตะเลย{k} อย่าบอกใครนะ{q}')]],
     reunion: [[S('Meeting old university friends. Ten years since we were all together.', 'ไปเจอเพื่อนสมัยมหาลัย{k} ไม่ได้เจอกันครบแก๊งมาสิบปีแล้ว'), S("They all have kids now. I'm the only one who hasn't changed, ha.", 'ตอนนี้ทุกคนมีลูกกันหมดแล้ว{k} เหลือ{i}คนเดียวที่ยังเหมือนเดิม ฮ่าๆ')]],
     move: [[S('Moving, actually. New job, new city.', 'ย้ายที่ทำงาน{k} ได้งานใหม่ในเมืองใหม่'), S('Everything I own is in two suitcases down below. Feels strange.', 'ของทั้งชีวิตอยู่ในกระเป๋าสองใบใต้ท้องเครื่อง{k} รู้สึกแปลกๆ เหมือนกัน')]],
@@ -251,7 +251,7 @@ const LINES = {
     ],
     connection: [
       S("Oh, that's a relief. Thank you.", 'โล่งใจไปเยอะเลย{k} ขอบคุณมาก{k}'),
-      S("Okay. If someone's waiting for me I can relax.", 'โอเค{k} ถ้ามีคนรอรับก็สบายใจแล้ว'),
+      S('Thanks for checking. At least I know what to do when we land.', 'ขอบคุณที่ช่วยเช็กให้{k} อย่างน้อยก็รู้แล้วว่าลงไปต้องทำยังไง'),
     ],
   },
   // told not to worry before anyone asked what is wrong

@@ -51,7 +51,7 @@ export default async function (page) {
   await page.wait(100);
   const was = await json('game.itemNow("brief:card:L1")');
   await hand({ pos: over, grip: false });
-  await page.wait(150);
+  await page.wait(700); // (it falls and settles: jiggle.js)
   h = await json('game.hands()');
   const lay = (await json('game.downThings()'))['brief:card:L1'];
   check(!h.right && h.things['brief:card:L1'] === 'down' && lay && Math.hypot(lay[0] - was[0], lay[2] - was[2]) < 0.01 && Math.abs(lay[1] - cardAt[1]) < 0.06,

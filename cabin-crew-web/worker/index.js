@@ -3,6 +3,7 @@
 import { routeRoom } from './sdk/router.js';
 import { FortalRoom } from './sdk/room.js';
 import { CrewSession } from '../../cabin-crew-core/src/session.js';
+import { CABIN_PLANS } from '../../cabin-crew-core/src/cabin-plan.js';
 import { checkLayout, LAYOUT_KEY } from './layout.js';
 
 export default {
@@ -19,6 +20,7 @@ const short = (v) => v == null || (typeof v === 'string' && v.length <= 40);
 /** What is wrong with this intent's shape, if anything. (CrewSession checks the meaning.) */
 function shapeError(msg) {
   if (msg.t === 'seat' && !(typeof msg.station === 'string' && msg.station.length <= 8)) return 'bad_station';
+  if (msg.t === 'start' && !(msg.cabin == null || Object.hasOwn(CABIN_PLANS, msg.cabin))) return 'bad_target'; // (the host's cabin plan)
   if (msg.t === 'act' && !(typeof msg.id === 'string' && msg.id.length <= 40)) return 'bad_action';
   if (msg.t === 'act' && !short(msg.target)) return 'bad_target';
   if (msg.t === 'part' && !(typeof msg.key === 'string' && msg.key.length <= 24 && typeof msg.u === 'number')) return 'bad_target';

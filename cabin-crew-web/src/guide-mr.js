@@ -103,6 +103,7 @@ export function createGuide({ scene, camera, pulse = () => {} }) {
 
   // ---- the toast in front of you
   const toastLabel = makeLabel(0.45);
+  toastLabel.mesh.name = 'guide-toast'; // (main.js keeps it over the safety fade: prox-fade.js)
   root.add(toastLabel.mesh);
   let toastUntil = 0, toastIn = 0;
   const toastPos = new THREE.Vector3();

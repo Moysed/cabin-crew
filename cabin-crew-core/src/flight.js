@@ -6,6 +6,7 @@
 // a seeded random generator, so a test (or a replay) sees exactly what the players saw.
 
 import { ProcedureRun } from './procedure.js';
+import { cabinPlan } from './cabin-plan.js';
 import {
   equipmentCheck, armDoors, safetyDemo, cabinSecure, FAULT_KINDS, seated, batteryFire, disarmDoors,
   exitRowBriefing, seatMixup, giantBag, cartService, callBell, DRINKS, NEEDS, turbulenceLight, TURBULENCE_WARNING,
@@ -51,19 +52,38 @@ export const STATION_KIT = {
   R2: ['extinguisher', 'oxygen', 'smoke_hood', 'life_vests'],
 };
 const DEFECT_KINDS = ['missing', 'expired', 'seal_broken'];
+// What can be wrong with each item at the pre-flight check (Mond 2026-12-01, realism review): a dated item can be
+// out of date, a sealed one can have its seal broken, anything can be missing; a megaphone or a torch has no date or seal.
+const ITEM_DEFECTS = {
+  extinguisher: ['missing', 'expired', 'seal_broken'], oxygen: ['missing', 'expired', 'seal_broken'],
+  first_aid: ['missing', 'expired', 'seal_broken'], smoke_hood: ['missing', 'expired', 'seal_broken'],
+  life_vests: ['missing', 'expired', 'seal_broken'], fire_bag: ['missing', 'seal_broken'], aed: ['missing', 'expired'],
+  megaphone: ['missing'], torch: ['missing'],
+};
 // The security search: each station's zone of the cabin (web cabin/search-spots.js puts them in the cabin).
 // parts: every compartment in the zone, by the screens' part keys (web cabin/build-models.js); the zone is searched
 // once each has been opened and looked into (Mond 2026-11-24: "open them one at a time", as a real search is).
 const GALLEY_PARTS = (g) => [1, 2].map((i) => `oven:${g}:${i}`).concat([1, 2, 3].map((i) => `drawer:${g}:${i}`), [1, 2, 3, 4, 5, 6].map((i) => `locker:${g}:${i}`));
 const BIN_PARTS = (r0, r1) => { const o = []; for (let r = r0; r <= r1; r++) o.push(`bin:${r}:-1`, `bin:${r}:1`); return o; };
-export const SEARCH_ZONES = {
-  L1: { id: 'zone:fwd', parts: GALLEY_PARTS('F'), name: { en: 'forward galley: every oven, drawer and locker', th: 'ครัวหน้า: เตาอบ ลิ้นชัก ตู้ ทุกช่อง' } },
-  R1: { id: 'zone:rows1', parts: BIN_PARTS(1, 4), name: { en: 'rows 1-4: every overhead bin', th: 'แถว 1-4: ช่องเก็บของเหนือศีรษะทุกช่อง' } },
-  L2: { id: 'zone:rows5', parts: BIN_PARTS(5, 8), name: { en: 'rows 5-8: every overhead bin', th: 'แถว 5-8: ช่องเก็บของเหนือศีรษะทุกช่อง' } },
-  R2: { id: 'zone:aft', parts: GALLEY_PARTS('A'), name: { en: 'aft galley: every oven, drawer and locker', th: 'ครัวท้าย: เตาอบ ลิ้นชัก ตู้ ทุกช่อง' } },
-};
+// Seat pockets and under the seats, per block of three seats (row:side): not opened but LOOKED into, from close by
+// (under a seat: crouched down). Mond 2026-11-25, MOY-42: a real search covers the pockets, under every seat and the
+// lavatories, not only the bins and the galley.
+const SEAT_PARTS = (r0, r1) => { const o = []; for (let r = r0; r <= r1; r++) for (const sd of [-1, 1]) o.push(`pocket:${r}:${sd}`, `under:${r}:${sd}`); return o; };
+/** A search key that is looked at ('look' intent), not opened by hand ('part' intent). */
+export const isLookKey = (key) => /^(pocket|under|lav):/.test(key);
+/** The four search zones of a cabin plan (cabin-plan.js): the seat rows split in two halves (ids stay rows1 / rows5). */
+export function searchZones(plan = cabinPlan()) {
+  const h = plan.rows / 2, n = plan.rows;
+  return {
+    L1: { id: 'zone:fwd', parts: GALLEY_PARTS('F'), name: { en: 'forward galley: every oven, drawer and locker', th: 'ครัวหน้า: เตาอบ ลิ้นชัก ตู้ ทุกช่อง' } },
+    R1: { id: 'zone:rows1', parts: [...BIN_PARTS(1, h), ...SEAT_PARTS(1, h)], name: { en: `rows 1-${h}: every overhead bin, seat pocket and under every seat`, th: `แถว 1-${h}: ช่องเหนือศีรษะ กระเป๋าหลังเบาะ และใต้เบาะทุกที่` } },
+    L2: { id: 'zone:rows5', parts: [...BIN_PARTS(h + 1, n), ...SEAT_PARTS(h + 1, n)], name: { en: `rows ${h + 1}-${n}: every overhead bin, seat pocket and under every seat`, th: `แถว ${h + 1}-${n}: ช่องเหนือศีรษะ กระเป๋าหลังเบาะ และใต้เบาะทุกที่` } },
+    R2: { id: 'zone:aft', parts: [...GALLEY_PARTS('A'), 'lav:D', 'lav:E'], name: { en: 'aft galley and both lavatories: every oven, drawer and locker, inside each lavatory', th: 'ครัวท้ายและห้องน้ำทั้งสอง: เตาอบ ลิ้นชัก ตู้ทุกช่อง และในห้องน้ำ' } },
+  };
+}
+/** The whole cabin's zones (a short cabin's: searchZones(cabinPlan(world.cabin))). */
+export const SEARCH_ZONES = searchZones();
 const ZONES = { front: { en: 'Front', th: 'ด้านหน้า' }, rear: { en: 'Rear', th: 'ด้านหลัง' } };
-const ROWS = 8;
 const SEATS = 'ABCDEF';
 
 // Small seeded random generator (mulberry32).
@@ -78,7 +98,8 @@ function rng(seed) {
   };
 }
 
-function makeFaults(rand, count) {
+function makeFaults(rand, count, plan = cabinPlan()) {
+  const ROWS = plan.rows;
   const kinds = Object.keys(FAULT_KINDS);
   const faults = [];
   const labels = {};
@@ -114,7 +135,8 @@ function makeStory(seed, stations, pax) {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     quiz[st] = { id: q.id, q: q.q, choices: order.map((i) => q.choices[i]), right: order.indexOf(q.right) };
   });
-  const story = { airline: 'Fortal Airways', flight: `FA ${200 + Math.floor(rand() * 700)}`, aircraft: 'Airbus A320', from: route.from, to: route.to, mins: route.mins, pax };
+  // (the cabin is a cut-down section, 8 or 4 rows, as a real crew training mock-up is: Mond 2026-12-01, realism review)
+  const story = { airline: 'Fortal Airways', flight: `FA ${200 + Math.floor(rand() * 700)}`, aircraft: 'Airbus A320 cabin trainer', from: route.from, to: route.to, mins: route.mins, pax };
   // the first-aid question: its own stream after everything above, so the safety questions are what they were
   const r2 = rng((seed ^ 0xa1d) >>> 0);
   const pool2 = FIRST_AID_QUESTIONS.map((q, i) => i);
@@ -129,8 +151,8 @@ function makeStory(seed, stations, pax) {
   return { story, quiz, aid };
 }
 
-export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
-  const rand = rng(seed);
+export function makeWorld(seed, crew = DEFAULT_CREW, load = 1, plan = cabinPlan()) {
+  const rand = rng(seed), ROWS = plan.rows;
   const doors = crew.map((c) => c.station);
   const equipment = [];
   const ownerOf = {};
@@ -147,10 +169,12 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   while (defects.length < 2) {
     const item = equipment[Math.floor(rand() * equipment.length)];
     if (defects.some((d) => d.item === item)) continue;
-    defects.push({ item, kind: DEFECT_KINDS[Math.floor(rand() * DEFECT_KINDS.length)] });
+    const kinds = ITEM_DEFECTS[item.split(':')[1]] ?? DEFECT_KINDS; // (the same draw as before, read against the item's own kinds)
+    defects.push({ item, kind: kinds[Math.floor(rand() * kinds.length)] });
   }
   const crewNames = Object.fromEntries(crew.map((c) => [c.id, c.name ?? c.id]));
   const world = {
+    cabin: plan.key, // (cabin-plan.js: how many rows)
     seed,
     doors,
     exitDoors: [doors[0]],
@@ -159,16 +183,17 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
     equipmentNames: names,
     defects,
     crewNames,
-    secureTakeoff: makeFaults(rand, 5),
-    secureLanding: makeFaults(rand, 5),
+    secureTakeoff: makeFaults(rand, 5, plan),
+    secureLanding: makeFaults(rand, 5, plan),
     fire: {
       at: 60 + Math.floor(rand() * 140),
       seat: `${1 + Math.floor(rand() * ROWS)}${SEATS[Math.floor(rand() * SEATS.length)]}`,
       device: rand() < 0.5 ? 'power_bank' : 'phone',
     },
   };
-  const people = makePassengers(rand, world.fire.at, load);
+  const people = makePassengers(rand, world.fire.at, load, plan);
   if (people.peak) world.fire.at = people.peak.at;
+  onBoard(seed, world, people, plan);
   people.boardAt = boardingOrder(seed, people);
   const told = makeStory(seed, doors, people.passengers.length);
   // the Captain's turbulence warning at the briefing: where this flight's turbulence sits in the cruise (0..300 s),
@@ -181,14 +206,61 @@ export function makeWorld(seed, crew = DEFAULT_CREW, load = 1) {
   const wx = rng((seed ^ 0x7b1d) >>> 0);
   const forecast = wx() < 0.7;
   const mid = turbMin + Math.round((wx() * 2 - 1) * 2) * 5;
-  told.story.turb = forecast ? { from: Math.max(5, mid - 10), to: Math.max(15, mid + 10) } : null;
+  // (the window ends before the descent: about 15 minutes before landing the seat belt sign is on anyway)
+  const last = told.story.mins - 15;
+  told.story.turb = forecast ? { from: Math.min(Math.max(5, mid - 10), last - 10), to: Math.min(Math.max(15, mid + 10), last) } : null;
   people.turbulence.forecast = forecast;
   told.story.captain = captainBrief(told.story, told.story.turb);
   return { ...world, ...people, ...told };
 }
 
-export const EXIT_ROW = 5; // the overwing exits
-const PASSENGERS = 30; // of 48 seats
+/**
+ * Put what happens to a passenger where a passenger sits (Mond 2026-12-01, realism review: the burning phone was on the
+ * lap of an empty seat; 'seatbelt not fastened' at a seat nobody had). What was already on board stays where it was;
+ * the rest moves to a passenger, from its own random stream (the flight's other draws are untouched).
+ * The fire: a passenger with a neighbour (move_passengers moves them), not in the exit row, not in the seat mix-up or
+ * the bag. The faults: a belt, a device or a bag only at a passenger's seat; a window shade only at a window (A, F).
+ */
+function onBoard(seed, world, people, plan) {
+  const r = rng((seed ^ 0x0b0a4d) >>> 0);
+  const sat = new Set(people.passengers), exit = String(plan.exitRow);
+  const nb = (s) => { const i = SEATS.indexOf(s.slice(-1)); return `${parseInt(s, 10)}${SEATS[i % 3 === 2 ? i - 1 : i + 1]}`; };
+  const other = new Set([people.mixup?.seat, people.mixup?.to, people.bag?.seat].filter(Boolean));
+  const fireOk = (s) => sat.has(s) && sat.has(nb(s)) && String(parseInt(s, 10)) !== exit && !other.has(s);
+  if (!fireOk(world.fire.seat)) {
+    const ok = people.passengers.filter(fireOk), any = people.passengers.filter((s) => String(parseInt(s, 10)) !== exit && !other.has(s));
+    const from = ok.length ? ok : any;
+    if (from.length) world.fire.seat = from[Math.floor(r() * from.length)];
+  }
+  for (const set of [world.secureTakeoff, world.secureLanding]) {
+    const used = new Set(set.faults.map((f) => f.id));
+    set.faults = set.faults.map((f) => {
+      let seat = f.seat;
+      if (f.kind === 'shade' && !/[AF]$/.test(seat)) {
+        const wins = [];
+        for (let row = 1; row <= plan.rows; row++) for (const l of 'AF') wins.push(`${row}${l}`);
+        const near = `${f.row}${'ABC'.includes(seat.slice(-1)) ? 'A' : 'F'}`, free = wins.filter((s) => !used.has(`shade:${s}`));
+        seat = !used.has(`shade:${near}`) ? near : free[Math.floor(r() * free.length)] ?? seat;
+      }
+      if (['belt', 'device', 'bag'].includes(f.kind) && !sat.has(seat)) {
+        const free = people.passengers.filter((s) => !used.has(`${f.kind}:${s}`));
+        const zone = free.filter((s) => (parseInt(s, 10) <= plan.rows / 2) === (f.zone === 'front'));
+        const from = zone.length ? zone : free;
+        if (from.length) seat = from[Math.floor(r() * from.length)];
+      }
+      const id = `${f.kind}:${seat}`;
+      if (id === f.id || used.has(id)) return f;
+      used.delete(f.id); used.add(id);
+      const lab = set.labels[f.id]; delete set.labels[f.id];
+      const fill = (words) => Object.fromEntries(Object.entries(words).map(([l, s]) => [l, s.replaceAll('{seat}', seat)]));
+      set.labels[id] = { text: fill(FAULT_KINDS[f.kind].text), why: lab.why };
+      const row = parseInt(seat, 10);
+      return { ...f, id, seat, row, zone: row <= plan.rows / 2 ? 'front' : 'rear' };
+    });
+  }
+}
+
+export const EXIT_ROW = cabinPlan().exitRow; // the overwing exits (the whole cabin's; a short cabin's: cabin-plan.js)
 
 /**
  * Boarding, one passenger at a time through door L1: seconds into the boarding phase when each one steps in.
@@ -247,7 +319,8 @@ export const PEAK = {
 const FIRE_LASTS = 90;
 
 // Who is on board, and the passenger trouble of this flight: boarding, service, call bells, turbulence.
-function makePassengers(rand, fireAt, load = 1) {
+function makePassengers(rand, fireAt, load = 1, cab = cabinPlan()) {
+  const { rows: ROWS, exitRow: EXIT_ROW, passengers: PASSENGERS } = cab;
   const all = [];
   for (let row = 1; row <= ROWS; row++) for (const s of SEATS) all.push(`${row}${s}`);
   const shuffled = (arr) => {
@@ -260,13 +333,17 @@ function makePassengers(rand, fireAt, load = 1) {
   const passengers = all.filter((s) => taken.has(s));
   const free = shuffled(all.filter((s) => !taken.has(s) && !s.startsWith(String(EXIT_ROW))));
   const pool = shuffled(passengers.filter((s) => !s.startsWith(String(EXIT_ROW))));
-  const pick = (n) => pool.splice(0, n);
+  // (a short cabin has fewer passengers than the flight has jobs for them: when the pool runs dry it starts over, so a
+  // passenger may also order a drink or ring the bell. Never the seat mix-up's: that one is standing in the aisle.)
+  const refill = () => shuffled(passengers.filter((s) => !s.startsWith(String(EXIT_ROW)) && s !== mixSeat));
+  let mixSeat = null;
+  const pick = (n) => { const out = pool.splice(0, n); while (out.length < n && cab.key !== 'full') { const more = refill(); if (!more.length) break; pool.push(...more); out.push(...pool.splice(0, n - out.length)); } return out; };
   const any = (arr) => arr[Math.floor(rand() * arr.length)];
 
   const exitSeats = passengers.filter((s) => s.startsWith(String(EXIT_ROW)));
   const unfitSeat = any(exitSeats);
   const unfitKind = any(['child', 'unwilling', 'injured']);
-  const mixSeat = pick(1)[0];
+  mixSeat = pick(1)[0];
   const wrong = rand() < 0.5 ? `sit:${mixSeat}` : `stand:${mixSeat}`;
   const orders = pick(8).map((seat) => ({ seat, drink: any(Object.keys(DRINKS)) }));
   const calls = pick(2).map((seat, i) => ({ seat, need: any(Object.keys(NEEDS)), at: 25 + i * 110 + Math.floor(rand() * 60) }));
@@ -301,7 +378,7 @@ function makePassengers(rand, fireAt, load = 1) {
 // warn: the crew are told this many seconds before it opens, and may do its steps from then on (their clocks
 //       still count from the opening). hold: it stays open for its whole time even when every step is done.
 function makePlan(world, crew) {
-  const crewIds = crew.map((c) => c.id);
+  const crewIds = crew.map((c) => c.id), ZONES_ = searchZones(cabinPlan(world.cabin));
   const secureCtx = (set) => ({
     faults: set.faults.map((f) => f.id), zones: Object.keys(ZONES), labels: set.labels, names: ZONES,
   });
@@ -314,9 +391,16 @@ function makePlan(world, crew) {
       key: 'equipment_check', phase: 'preflight', at: 0, def: equipmentCheck,
       ctx: {
         equipment: world.equipment, defects: world.defects.map((d) => d.item),
-        zones: crew.map((c) => SEARCH_ZONES[c.station]?.id).filter(Boolean),
-        ownerOf: { ...world.ownerOf, ...Object.fromEntries(crew.filter((c) => SEARCH_ZONES[c.station]).map((c) => [SEARCH_ZONES[c.station].id, c.station])) },
-        names: { ...world.equipmentNames, ...Object.fromEntries(Object.values(SEARCH_ZONES).map((z) => [z.id, z.name])) },
+        zones: crew.map((c) => ZONES_[c.station]?.id).filter(Boolean),
+        crewBags: crew.filter((c) => c.station).map((c) => `${c.station}:crew_bag`), // (one each: "L1:crew_bag")
+        ownerOf: {
+          ...world.ownerOf, ...Object.fromEntries(crew.filter((c) => ZONES_[c.station]).map((c) => [ZONES_[c.station].id, c.station])),
+          ...Object.fromEntries(crew.filter((c) => c.station).map((c) => [`${c.station}:crew_bag`, c.station])),
+        },
+        names: {
+          ...world.equipmentNames, ...Object.fromEntries(Object.values(ZONES_).map((z) => [z.id, z.name])),
+          ...Object.fromEntries(crew.filter((c) => c.station).map((c) => [`${c.station}:crew_bag`, { en: `door ${c.station}`, th: `ประตู ${c.station}` }])),
+        },
       },
     },
     {
@@ -364,12 +448,12 @@ function makePlan(world, crew) {
 }
 
 export class Flight {
-  constructor({ seed = 1, crew = DEFAULT_CREW, phases = PHASES, load = 1 } = {}) {
+  constructor({ seed = 1, crew = DEFAULT_CREW, phases = PHASES, load = 1, cabin = 'full' } = {}) {
     this.seed = seed;
     this.crew = crew;
     this.phases = phases;
     this.load = load; // real players on board: decides how much lands at once (PEAK)
-    this.world = makeWorld(seed, crew, load);
+    this.world = makeWorld(seed, crew, load, cabinPlan(cabin));
     this.t = 0;
     this.started = false;
     this.ended = false;

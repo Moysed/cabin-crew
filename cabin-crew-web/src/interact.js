@@ -15,13 +15,14 @@ const ray = new THREE.Raycaster();
 /** Hidden things (a bag I carry, the hand-over spot before it is needed) cannot be touched. */
 const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 
-export function createInteract({ cabin, client, hud, onHold = () => {} }) {
+export function createInteract({ cabin, client, hud, onHold = () => {}, autoBag = () => true }) {
   let snap = null, seat = null, glow = new Set();
   let nextQuiz = null; // { quiz, at }: the safety answer was right, the first-aid question opens once the room shows it
   const hovered = new Map(); // source key -> item id
   let hold = null; // 'extinguisher' | 'water' | 'ice' | 'kit' | 'juice' | 'coffee' | 'blanket' | 'sickbag' | 'bag' | null
   const cart = { pushing: false, holder: null, x: CART.home.x, z: CART.home.z }; // pushing: I am the one pushing it
   let stowedSeen = false;
+  let bagGiven = false; // my bag came with me when the crew left the briefing (once a flight)
   let calls = null; // { station } while the handset panel is open
   const callListeners = [];
 
@@ -126,6 +127,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       case 'passenger': return { id: 'move_passengers' };
       case 'pax': return paxIntent(item.target);
       case 'talk': return { talk: item.target };
+      case 'aside': return { aside: item.target }; // the "blocking the aisle" label over someone in the way: ask them to step into a free row (people.js)
       case 'pass': return { id: 'check_boarding_pass', target: item.target };
       case 'belt': return { id: 'fasten_belt', target: item.target };
       case 'bag': {
@@ -135,6 +137,13 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         return null;
       }
       case 'handover': return hold === 'bag' ? { id: 'bag_to_door', give: true } : { local: 'needBag' };
+      case 'crewbag': // my own bag, by the crew room door (any bag when nobody plays that station? no: only mine)
+        if (item.target !== seat?.station) return { local: 'notYourBag' };
+        return { pick: 'crewbag' };
+      case 'crewbin':
+        if (hold !== 'crewbag') return null;
+        if (item.target !== seat?.station) return { local: 'notYourBin' };
+        return { id: 'stow_crew_bag', target: `${seat.station}:crew_bag`, give: true };
       case 'briefscreen': { // the Purser runs the briefing from the screen
         const b = w?.briefing;
         if (!b) return null;
@@ -208,7 +217,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (r?.ok && r.intent?.id === 'sign_in' && r.kind === 'step') hud.toast('signedIn', 'good');
       const id = r?.intent?.id;
       if (!r?.ok || !id || (r.kind !== 'step' && r.kind !== 'violation')) return;
-      if (/^(serve_|give_)/.test(id) || id === 'bag_to_door') setHold(null);
+      if (/^(serve_|give_)/.test(id) || id === 'bag_to_door' || id === 'stow_crew_bag') setHold(null);
       if (id === 'stow_cart' && r.kind === 'step') cartHome();
     },
     glowing: () => glow,
@@ -231,6 +240,17 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
         if (!sc.holder) { cart.x = sc.x; cart.z = sc.z; }
       }
       if (hold === 'bag' && w?.boarding?.bag?.state !== 'tagged') setHold(null); // gone, or left when the door shut
+      if (hold === 'crewbag' && w?.crewBags?.[seat?.station] === 'stowed') setHold(null);
+      // Leaving the briefing for the aircraft, I take my bag with me (Mond 2026-11-25: "really carry them": the step to
+      // stow it only opens on board, so nobody ever went back for it). Once: if I put it down for something else, it
+      // is not pushed back into my hands.
+      const ph = s?.phase === 'flight' ? s.flight?.phase?.id : null;
+      const leaving = (ph === 'briefing' && !!w?.briefing?.go) || ph === 'preflight';
+      if (!leaving) bagGiven = false;
+      else if (!bagGiven) {
+        bagGiven = true;
+        if (autoBag() && !hold && seat?.station && w?.crewBags && w.crewBags[seat.station] !== 'stowed') setHold('crewbag');
+      }
       if (calls) api.renderCalls();
     },
 
@@ -310,6 +330,8 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
     hoveredBy: (key) => hovered.get(key) ?? null,
 
     /** The same path as a real trigger: a hand, a click, or window.game.clickOn. Returns what it did. */
+    /** What a trigger on it would do now, without doing it (brief-gaze.js: look at the screen only when it would act). */
+    peek(itemId) { const item = cabin.items.get(itemId); return item ? intentFor(item) : null; },
     trigger(itemId) {
       const item = cabin.items.get(itemId);
       if (!item) return { error: 'no_item' };
@@ -319,6 +341,7 @@ export function createInteract({ cabin, client, hud, onHold = () => {} }) {
       if (what.fx) { what.fx(); return what; } // only on this screen: a lavatory tap, flush, lav E's door
       if (what.calls) { api.openCalls(what.calls); return what; }
       if (what.talk) { api.openTalk(what.talk, item.pos); return what; }
+      if (what.aside) { client.send({ t: 'aside', target: what.aside }); return what; } // (the room picks the row: session.js #asideSeat)
       if (what.quiz) { calls = { quiz: what.quiz, at: item.pos }; api.renderCalls(); return what; }
       if (what.cart) {
         if (cart.holder && !cart.pushing) { hud.toast('cartBusy', 'info'); return { ...what, busy: true }; }

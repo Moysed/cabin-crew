@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { specText, toSpec } from './lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const T = 'C:/Users/forta/OneDrive/Desktop/moysed/AI/Almondo-local/ψ/tools/lowpoly';
+// the LowPoly toolkit: LOWPOLY_DIR on this machine, else where it lives on the machine this was first built on
+const T = (process.env.LOWPOLY_DIR ?? 'C:/Users/forta/OneDrive/Desktop/moysed/AI/Almondo-local/ψ/tools/lowpoly').replaceAll('\\', '/');
 const sdk = await import('file:///' + T + '/sdk/lowpoly-bake.js');
 
 const groups = ['split', 'shell', 'stations', 'people', 'trouble', 'emergency', 'demo', 'briefing'];

@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addOutline } from './toon.js';
 import { PAX_POSE, addPaxAttributes, paxify } from './pax-life.js';
+import { buildBook, buildEarbuds, appendParts } from './pax-props.js';
 
 /**
  * Materials shared by every model. shell: walls, floor and ceiling (see-through in MR, so not shared with the rest).
@@ -57,9 +58,9 @@ function plain(mesh) {
 }
 
 /** One GLB scene -> { base, glow, named: { name: { geo, color } } }. */
-function bake(scene) {
+function bake(scene, { book = false } = {}) {
   scene.updateMatrixWorld(true);
-  const parts = { base: [], glow: [] }, named = {};
+  const parts = { base: [], glow: [] }, named = {}, bookParts = {};
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material, g = plain(o);
@@ -70,16 +71,28 @@ function bake(scene) {
     else if (/^arm-/.test(m.name)) { // a passenger's arm (pax-life.js bends it): the baker put its colour in the material
       const c = g.attributes.color;
       for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * m.color.r, c.getY(i) * m.color.g, c.getZ(i) * m.color.b);
-      g.userData.arm = true;
-      parts.base.push(g);
+      g.userData.arm = /^arm-(phone|screen|book|pages)$/.test(m.name) ? 2 : 1; // (2: what the hand holds, the phone or the book: pax-life.js brings it out of a pocket)
+      if (book && /^arm-(book|pages)$/.test(m.name)) (bookParts[m.name] ??= []).push(g); // (rebuilt below as a book that opens)
+      else parts.base.push(g);
     } else parts.base.push(g);
   });
-  // a model with arms: every vertex says whether it is on an arm (paxArm 1) before the parts merge
+  // the book (seated-b): the asset's closed box, rebuilt as two halves on a hinge and a leaf (pax-props.js; Mond
+  // 2026-11-25: "let the book open"), in the same place and colours
+  let bookFrame = null;
+  if (bookParts['arm-book']) {
+    const merge1 = (l) => (l.length === 1 ? l[0] : mergeGeometries(l));
+    const bk = buildBook(merge1(bookParts['arm-book']), merge1(bookParts['arm-pages'] ?? bookParts['arm-book']));
+    for (const g of bk.parts) { g.userData.arm = 2; parts.base.push(g); }
+    bookFrame = bk.frame;
+  }
+  // a model with arms: every vertex says whether it is on an arm (paxArm 1) before the parts merge; and which part of
+  // the book (paxG, pax-props.js)
   if (parts.base.some((g) => g.userData.arm)) {
-    for (const g of parts.base) g.setAttribute('paxArm', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.arm ? 1 : 0), 1));
+    for (const g of parts.base) g.setAttribute('paxArm', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.arm || 0), 1));
+    for (const g of parts.base) g.setAttribute('paxG', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.group || 0), 1));
   }
   const merge = (list) => (list.length ? (list.length === 1 ? list[0] : mergeGeometries(list)) : null);
-  return { base: merge(parts.base), glow: merge(parts.glow), named };
+  return { base: merge(parts.base), glow: merge(parts.glow), named, book: bookFrame };
 }
 
 /** Flip the winding of a non-indexed geometry (after a mirror). */
@@ -107,9 +120,16 @@ export async function loadModels(ids = CABIN_MODELS, base = '/models/') {
     const m = manifest.models[id];
     if (!m) throw new Error(`${id} is not in the manifest`);
     const gltf = await loader.loadAsync(base + m.file + (m.v ? `?v=${m.v}` : ''));
-    const b = bake(gltf.scene);
+    const pose = PAX_POSE[id];
+    const b = bake(gltf.scene, { book: pose?.kind === 1 && !pose.walk });
+    // a seated passenger with empty hands: earbuds, in the ears (pax-props.js; they come out of a pocket when they sit)
+    let ears = null;
+    if (pose && !pose.walk && pose.kind === 0 && b.base && m.sockets?.head && m.sockets.shoulderL) {
+      const eb = buildEarbuds(b.base, m.sockets.head);
+      if (eb) { b.base = appendParts(b.base, eb.parts); ears = eb.ears; }
+    }
     // a passenger: the shader breathes, blinks and turns their head (pax-life.js)
-    if (PAX_POSE[id] && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: PAX_POSE[id].hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: PAX_POSE[id].kind, walk: !!PAX_POSE[id].walk });
+    if (pose && b.base && m.sockets?.head) addPaxAttributes(b.base, { head: m.sockets.head, hip: pose.hip, arm: m.sockets.shoulderL ? { shoulder: m.sockets.shoulderL, elbow: m.sockets.elbowL, wrist: m.sockets.wristL } : null, kind: pose.kind, walk: !!pose.walk, book: b.book, ears });
     baked.set(id, b);
   }));
   return createLib(baked, manifest);
@@ -208,6 +228,27 @@ export function createLib(baked, manifest) {
       for (let i = 0; i < count; i++) im.setMatrixAt(i, zero);
       if (part === 'base') addOutline(im, outlineFor(im.material));
       return im;
+    },
+
+    /** An InstancedMesh of geometry built in code (non-indexed, with a colour attribute), in the models' look. */
+    instancedGeometry(g, count, name = 'built') {
+      const im = new THREE.InstancedMesh(g, MAT.base, count);
+      im.name = `${name}*${count}`;
+      im.frustumCulled = false;
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < count; i++) im.setMatrixAt(i, zero);
+      addOutline(im, outlineFor(im.material));
+      return im;
+    },
+
+    /** One mesh of geometry built in code (non-indexed, with a colour attribute), in the models' look. own: its own material (it glows, or takes a colour, on its own). */
+    built(g, { own = false, name = 'built' } = {}) {
+      const mat = own ? MAT.base.clone() : MAT.base;
+      if (own) mat.userData.ownOf = MAT.base;
+      const m = new THREE.Mesh(g, mat);
+      m.name = name;
+      addOutline(m, outlineFor(mat));
+      return m;
     },
 
     /**

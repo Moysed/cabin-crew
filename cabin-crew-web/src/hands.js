@@ -21,6 +21,9 @@
 //   boarding: take a boarding pass out of the passenger's hand and hold it up to read it (let go: it is back in their
 //     hand). The oversized bag, once tagged: it is heavy, so it takes both arms (both hands on it) to lift; carry it
 //     to the ground staff at the L1 door and let go there. Put down anywhere else, it is back in the aisle.
+//   my crew bag (a trolley, by the crew room door): take it by its handle and it rolls along behind the hand on its
+//     wheels, the bag itself (not a copy in the hand). Lift it up into my crew bin by my door and let go: stowed. Let go
+//     anywhere else and it stands on its wheels there until I take it again.
 //   the service: both hands on a push handle take the cart and move it (let go of both: it is parked). The brake pedal:
 //     no feet in MR, so reach down, close your hand on it and press it down. Take the cup off the cart in one hand and
 //     a drink in the other, tip the drink over the cup and it fills; bring the cup to the passenger and they take it.
@@ -29,6 +32,8 @@
 //     shut, slide a shade up (each moves on its own hinge or slide as far as the hand takes it; near the end it is put
 //     right); carry a bag up into a bin or a laptop down under the seat; a seat belt takes both hands, one on each end,
 //     brought together.
+// Weight (jiggle.js): a thing in the hand sways about the grip as the hand speeds up and stops, my trolley rocks round
+// a turn and rattles on its wheels (lifted, it swings from the hand), and a thing let go falls, lands and wobbles still.
 // Put down: let go of a thing you carry and it drops onto what is under it (a worktop, a seat, the cart top, the floor),
 // standing upright, and stays there until someone takes it again. Let go close to its own place (22 cm) and it goes
 // back there (on its rack, its peg, the cart). The handset still hangs on its cord; a boarding pass goes back to its
@@ -37,6 +42,7 @@
 // On a PC there are no hands: a click does it, and the handset is shown lifted in front of you while the line is open.
 import * as THREE from 'three';
 import { STATION, CABIN, EXIT_HATCH } from './cabin/layout.js';
+import { SWAY, makeSway, handAccel, stepSway, stepRoll, rumble, makeSettle, stepSettle } from './jiggle.js';
 
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const deg = (d) => (d * Math.PI) / 180;
@@ -66,6 +72,7 @@ const KINDS = {
   supply: { reach: 0.17, motion: true, when: (s, it) => !!it.ready?.() }, // the service from scratch: drinks basket, meal carrier, coffee jug
   part: { reach: 0.22, motion: true }, // any seat back, tray, bin door or shade, any time (build-models parts): it stays where it is left
   belt: { reach: 0.22, motion: true }, // a passenger's open seat belt (turbulence)
+  crewbag: { reach: 0.12, when: (s, it) => s?.phase === 'flight' && !!s.flight?.world?.crewBags && s.flight.world.crewBags[it.target] !== 'stowed' }, // my own trolley: anywhere on it
 };
 export const GRABBABLE = new Set(Object.keys(KINDS));
 
@@ -85,6 +92,31 @@ function toolOf(it, s) {
   if (it.kind === 'cup') return serving(s) ? 'cup' : null;
   return null;
 }
+// My crew bag is a trolley: it rolls, it is not held up in the air (Mond 2026-11-25: "really carried and really
+// dragged"). Its grip is in my hand and its wheels are on the floor behind the hand, the bag leaning between the two;
+// the wheels stay where they are until the hand pulls them along, so it trails round a corner like a real one. Lifted
+// higher than its own length, it hangs from the hand. (crew-trolley: the wheels and the handle at its back, -Z)
+export const BAG_AXLE = new THREE.Vector3(0, 0.035, -0.09), BAG_L = 0.975;
+const _tx = new THREE.Vector3(), _ty = new THREE.Vector3(), _tz = new THREE.Vector3(), _th = new THREE.Vector3(), _tm = new THREE.Matrix4();
+/**
+ * The trolley's pose (its model origin, world) with its grip at `hand`. drag: { w: wheels (world) or null, dir } is kept
+ * from frame to frame; null wheels start behind me along `ahead`. Writes outPos / outQuat.
+ */
+export function trolleyPose(drag, hand, floorY, ahead, outPos, outQuat) {
+  const h = hand.y - floorY - BAG_AXLE.y, r = h < BAG_L ? Math.sqrt(Math.max(0, BAG_L * BAG_L - Math.max(0, h) ** 2)) : 0;
+  if (!drag.w) { drag.dir.copy(ahead).setY(0).normalize(); drag.w = new THREE.Vector3(hand.x, 0, hand.z).addScaledVector(drag.dir, -r); }
+  _th.set(hand.x - drag.w.x, 0, hand.z - drag.w.z);
+  if (_th.lengthSq() > 1e-6) drag.dir.copy(_th).normalize(); // (the hand straight over the wheels: it keeps facing as it was)
+  drag.w.set(hand.x, 0, hand.z).addScaledVector(drag.dir, -r); // a rigid handle: the wheels follow at its length
+  drag.w.y = floorY + BAG_AXLE.y + Math.max(0, h - BAG_L); // (lifted: off the floor)
+  _ty.copy(hand).sub(drag.w).normalize(); // the bag's up: from its wheels to its grip
+  _tz.copy(drag.dir).negate().addScaledVector(_ty, _ty.dot(drag.dir)).normalize(); // its front: away from the hand, up off the floor
+  _tx.crossVectors(_ty, _tz);
+  outQuat.setFromRotationMatrix(_tm.makeBasis(_tx, _ty, _tz));
+  outPos.copy(drag.w).sub(_th.copy(BAG_AXLE).applyQuaternion(outQuat));
+}
+const BIN_NEAR = 0.45; // the bag let go this close to my crew bin's opening: it goes in
+
 const DRINK_COLOUR = { water: '#8fc4e6', juice: '#f0a030', coffee: '#6b4423' };
 
 const EAR_ON = 0.17, EAR_OFF = 0.3; // the ear piece within this of the head opens the line; past the other it closes
@@ -153,7 +185,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   }
 
   /** Can this kind be taken in a hand right now (some only in this cabin, some only at one moment)? */
-  const usable = (it) => GRABBABLE.has(it.kind) && (!KINDS[it.kind].needs || KINDS[it.kind].needs(cabin)) && (!KINDS[it.kind].when || KINDS[it.kind].when(state(), it) || things.get(it.id)?.state === 'down');
+  const usable = (it) => GRABBABLE.has(it.kind) && (it.kind !== 'crewbag' || it.target === interact.seat?.station) && (!KINDS[it.kind].needs || KINDS[it.kind].needs(cabin)) && (!KINDS[it.kind].when || KINDS[it.kind].when(state(), it) || things.get(it.id)?.state === 'down');
 
   function thing(id, force = false) {
     let t = things.get(id);
@@ -184,7 +216,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       const t = things.get(it.id);
       if (t?.hand && !((t.join || KINDS[it.kind].two) && t.hands.size < 2)) continue; // (a belt, the cart: the other hand takes the other end)
       // (a part to push or carry is taken anywhere on it: the distance to its box; the rest by their grab point)
-      const d = KINDS[it.kind].motion ? _box.setFromObject(it.mesh).distanceToPoint(pos) * 2.2 : it.kind === 'bag' ? _box.setFromObject(it.mesh).distanceToPoint(pos) : grabPoint(it, _v).distanceTo(pos);
+      const d = KINDS[it.kind].motion ? _box.setFromObject(it.mesh).distanceToPoint(pos) * 2.2 : it.kind === 'bag' || it.kind === 'crewbag' ? _box.setFromObject(it.mesh).distanceToPoint(pos) : grabPoint(it, _v).distanceTo(pos);
       if (d < KINDS[it.kind].reach && d < bestD) { bestD = d; best = it.id; }
     }
     return best;
@@ -524,6 +556,65 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     letGo(t, near);
     if (near) { interact.takeHold('bag'); interact.trigger('bag:door'); } // (the room says yes: the bag is gone)
   }
+  // ------------------------------------------------------------------ my crew bag: the trolley itself, rolled and lifted
+  const floorY = () => (camera.parent ? camera.parent.getWorldPosition(_v2).y : 0);
+  const _tp = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ahead = new THREE.Vector3();
+  function dragTrolley(t, inp, dt = 1 / 72) {
+    if (!t.drag.w) { // (it starts where it stands: the wheels under it, the handle toward the hand)
+      const m = t.item.mesh;
+      t.drag.w = m.localToWorld(BAG_AXLE.clone()).setY(0);
+      t.drag.dir.set(inp.pos.x - t.drag.w.x, 0, inp.pos.z - t.drag.w.z);
+      if (t.drag.dir.lengthSq() < 1e-6) t.drag.dir.set(0, 0, 1);
+      t.drag.dir.normalize();
+    }
+    const fy = floorY(), w0x = t.drag.w.x, w0z = t.drag.w.z;
+    trolleyPose(t.drag, inp.pos, fy, _ahead.set(0, 0, 1), _tp, _tq);
+    _m.compose(_tp, _tq, _s.set(1, 1, 1));
+    // weight: lifted off the floor it swings from the hand; on its wheels it rocks round a turn and rattles along
+    const sw = t.sway ??= makeSway(), a = handAccel(sw, inp.pos, dt);
+    if (inp.pos.y - fy - BAG_AXLE.y > BAG_L) { const tl = stepSway(sw, a, dt, SWAY.hang); tiltAbout(_m, inp.pos, tl.x, tl.z); }
+    else {
+      const dir = t.drag.dir, roll = stepRoll(sw, a, [-dir.z, dir.x], dt);
+      const moved = Math.hypot(t.drag.w.x - w0x, t.drag.w.z - w0z);
+      if (roll) { // about the line it is pulled along, through its wheels
+        _j1.makeRotationAxis(_jv.set(dir.x, 0, dir.z), roll);
+        _j2.makeTranslation(t.drag.w.x, t.drag.w.y, t.drag.w.z).multiply(_j1).multiply(_j1.makeTranslation(-t.drag.w.x, -t.drag.w.y, -t.drag.w.z));
+        _m.premultiply(_j2);
+      }
+      _m.elements[13] += rumble(sw, moved, moved / Math.max(dt, 1e-3));
+    }
+    setWorld(t.item.mesh, _m, t.home.scale);
+    t.item.mesh.updateMatrixWorld(true);
+    t.state = 'held';
+  }
+  /** Let go of my bag: in my crew bin's opening it is stowed; anywhere else it stands up on its wheels there. */
+  function leaveTrolley(t, side) {
+    const st = t.item.target, bin = cabin.crewBins?.[st];
+    const grip = inputsBySide.get(side)?.pos ?? t.item.mesh.getWorldPosition(_v);
+    const spot = bin?.spot.getWorldPosition(_v2);
+    if (spot && grip.distanceTo(spot) < BIN_NEAR) {
+      t.state = 'home';
+      goHome(t); // (stowed: the room hides it here and shows it in the bin)
+      interact.takeHold('crewbag');
+      interact.trigger(`crewbin:${st}`);
+      pulse(side, 0.6, 50);
+      return;
+    }
+    const home = (t.homeParent ?? t.item.mesh.parent).localToWorld(t.home.pos.clone());
+    if (t.item.mesh.getWorldPosition(_v).setY(home.y).distanceTo(home) < HANG_BACK) { goHome(t); return; }
+    // stood up where it is: the wheels stay, the bag upright over them, facing the way it was pulled (it rocks still)
+    t.item.mesh.updateWorldMatrix(true, false);
+    const fromWorld = t.item.mesh.matrixWorld.clone();
+    const fy = floorY(), w = t.drag?.w ?? t.item.mesh.getWorldPosition(new THREE.Vector3());
+    const up = _ahead.set(w.x, fy + BAG_AXLE.y + BAG_L, w.z);
+    const drag = { w: new THREE.Vector3(w.x, 0, w.z), dir: (t.drag?.dir ?? new THREE.Vector3(0, 0, 1)).clone() };
+    trolleyPose(drag, up, fy, drag.dir, _tp, _tq);
+    setWorld(t.item.mesh, _m.compose(_tp, _tq, _s.set(1, 1, 1)), t.home.scale);
+    (cabin.root.visible ? cabin.root : t.homeParent ?? t.item.mesh.parent).attach(t.item.mesh); // (it stays in the space it was left in)
+    t.state = 'down';
+    t.drag = null;
+    startSettle(t, fromWorld, 0.25);
+  }
   function pressBrake(t, inp) {
     const m = t.item.mesh;
     if (m.getWorldPosition(_v).distanceTo(inp.pos) > 0.3) return false;
@@ -708,9 +799,49 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     return m.visible !== false && m.side !== THREE.BackSide && !(m.transparent && m.opacity < 0.1);
   }
   /** Let go away from its place: it drops onto what is under it, upright, keeping which way it faces. */
+  // ------------------------------------------------------------------ weight: sway in the hand, settle when let go
+  const _j1 = new THREE.Matrix4(), _j2 = new THREE.Matrix4(), _jq = new THREE.Quaternion(), _je = new THREE.Euler(), _jv = new THREE.Vector3();
+  /** How a thing sways in the hand: heavy, light, or steady enough to aim. */
+  const swayOf = (t) => (t.tool === 'extinguisher' ? SWAY.tool
+    : t.tool === 'fire_bag' || t.item.target === 'ice' || (t.item.kind === 'item' && !t.tool) ? SWAY.heavy
+      : ['card', 'briefcard', 'pass', 'tag'].includes(t.item.kind) ? SWAY.light : SWAY.normal);
+  /** A world matrix turned by (x, z) radians about the world X and Z axes through a pivot (world). */
+  function tiltAbout(mat, pivot, x, z) {
+    if (!x && !z) return mat;
+    _j1.makeRotationFromQuaternion(_jq.setFromEuler(_je.set(x, 0, z, 'XYZ')));
+    _j2.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(_j1).multiply(_j1.makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+    return mat.premultiply(_j2);
+  }
+  /** Let go: from its pose in the hand (fromWorld) to its rest (where the mesh is now): a fall, a wobble. */
+  function startSettle(t, fromWorld, minFall = 0.08) {
+    const m = t.item.mesh, par = m.parent;
+    par.updateWorldMatrix(true, false);
+    const local = _j1.copy(par.matrixWorld).invert().multiply(fromWorld);
+    const from = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+    local.decompose(from.pos, from.quat, _jv);
+    const drop = fromWorld.elements[13] - m.getWorldPosition(_jv).y;
+    t.settle = { ...makeSettle(drop, minFall), from, rest: { pos: m.position.clone(), quat: m.quaternion.clone() } };
+    tickSettle(t, 0);
+  }
+  function tickSettle(t, dt) {
+    const S = t.settle, m = t.item.mesh, r = stepSettle(S, dt);
+    m.position.lerpVectors(S.from.pos, S.rest.pos, r.k);
+    m.position.y += r.lift;
+    m.quaternion.slerpQuaternions(S.from.quat, S.rest.quat, r.k);
+    if (r.tilt) m.quaternion.multiply(_jq.setFromAxisAngle(_jv.set(1, 0, 0), r.tilt)); // (rocking on its foot)
+    if (r.done) { m.position.copy(S.rest.pos); m.quaternion.copy(S.rest.quat); t.settle = null; }
+  }
+  /** Stop a settle where it would end (taken again, or sent home). */
+  function endSettle(t) {
+    if (!t.settle) return;
+    t.item.mesh.position.copy(t.settle.rest.pos); t.item.mesh.quaternion.copy(t.settle.rest.quat);
+    t.settle = null;
+  }
+
   function setDown(t) {
     const m = t.item.mesh;
     m.updateWorldMatrix(true, true);
+    const fromWorld = m.matrixWorld.clone();
     const at = m.getWorldPosition(new THREE.Vector3());
     const q = m.getWorldQuaternion(new THREE.Quaternion()), ws = m.getWorldScale(new THREE.Vector3());
     let f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
@@ -731,6 +862,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     setWorld(m, _m.compose(_v.set(at.x, y + below, at.z), up, _s.set(1, 1, 1)), ws.divide(carrier.getWorldScale(new THREE.Vector3())));
     m.updateMatrixWorld(true);
     t.state = 'down';
+    startSettle(t, fromWorld);
   }
   /** Let go of a thing: back to its place if it is near it (or must go back), else set down where it is. */
   function letGo(t, home = false) {
@@ -750,6 +882,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   }
 
   function goHome(t) {
+    t.settle = null;
     const m = t.item.mesh;
     if (t.homeParent && m.parent !== t.homeParent) t.homeParent.add(m);
     m.position.copy(t.home.pos); m.quaternion.copy(t.home.quat); m.scale.copy(t.home.scale);
@@ -804,6 +937,8 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   function grab(side, id) {
     const t = thing(id);
     if (!t) return false;
+    endSettle(t);
+    t.sway = makeSway();
     const inp = inputsBySide.get(side);
     if (t.join) { // a belt end in each hand
       t.hands.add(side);
@@ -838,6 +973,13 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       return true;
     }
     if (t.item.kind === 'brake') { t.y0 = inp.pos.y; t.press = 0; }
+    if (t.item.kind === 'crewbag') { // (in my hand it is in the scene itself: the crew room and the cabin are shown one at a time)
+      let top = camera; while (top.parent) top = top.parent;
+      top.attach(t.item.mesh);
+      t.drag = { w: null, dir: new THREE.Vector3() };
+      pulse(side, 0.4, 40);
+      return true;
+    }
     if (KINDS[t.item.kind].life && !t.join) { // held the way it was taken, life size
       const m = t.item.mesh;
       m.scale.copy(_one).divide(m.parent.getWorldScale(_v2));
@@ -869,6 +1011,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
     }
     t.hand = null;
     if (t.item.kind === 'part') { leavePart(t); return; }
+    if (t.item.kind === 'crewbag') { leaveTrolley(t, side); return; }
     if (t.motion?.mode === 'path') { t.state = 'returning-path'; return; } // (put right: the room swaps it back soon)
     if (t.motion?.mode === 'carry') {
       const at = toParent(t.item.mesh, t.item.mesh.getWorldPosition(_v));
@@ -1086,6 +1229,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         }
         if (t.motion?.mode === 'path') { if (!pushPath(t, inp)) release(inp.side); continue; }
         if (t.item.kind === 'bag') { carryBag(t, inp); continue; }
+        if (t.item.kind === 'crewbag') { dragTrolley(t, inp, dt); continue; }
         if (t.join) {
           if (t.hands.size === 2 && !t.sent) {
             const [a, b] = [...t.hands].map((s) => inputsBySide.get(s)?.pos);
@@ -1095,6 +1239,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
         }
         // the thing follows the hand
         _m.compose(inp.pos, inp.quat, _s.set(1, 1, 1)).multiply(t.hold);
+        { const sw = t.sway ??= makeSway(), tl = stepSway(sw, handAccel(sw, inp.pos, dt), dt, swayOf(t)); tiltAbout(_m, inp.pos, tl.x, tl.z); }
         setWorld(t.item.mesh, _m, KINDS[t.item.kind].show || KINDS[t.item.kind].life ? _one : t.home.scale);
         t.item.mesh.updateMatrixWorld(true);
         if (t.item.kind === 'handset') {
@@ -1135,6 +1280,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
       if (inputs.length) pointExits(dt);
       // a hanging handset swings a little; a handle let go drops back down
       for (const t of things.values()) {
+        if (t.settle) tickSettle(t, dt);
         if (t.state === 'hanging') { hang(t, time); cord(t); }
         if (t.state === 'returning') {
           t.lift = Math.max(0, t.lift - dt * 4);

@@ -16,10 +16,10 @@ export const crewBriefing = {
   steps: [
     {
       id: 'sign_in', each: 'crew', action: 'sign_in', by: 'self',
-      text: { en: '{target}: sign in for duty, passport and crew licence ready (your card)', th: '{target}: ลงชื่อเข้างาน เตรียมพาสปอร์ตและใบอนุญาตลูกเรือ (การ์ดของตัวเอง)' },
+      text: { en: '{target}: sign in for duty, crew ID and crew licence ready (your card)', th: '{target}: ลงชื่อเข้างาน เตรียมบัตรพนักงานและใบอนุญาตลูกเรือ (การ์ดของตัวเอง)' },
       why: {
-        en: 'Every crew member signs in before the briefing, and the Purser checks the passport and crew licence. No valid documents, no flight.',
-        th: 'ลูกเรือทุกคนต้องลงชื่อก่อนบรีฟ และ Purser ตรวจพาสปอร์ตกับใบอนุญาตลูกเรือ เอกสารไม่ครบหรือหมดอายุ บินไม่ได้',
+        en: 'Every crew member signs in before the briefing, and the Purser checks the crew ID and crew licence (a domestic flight: no passport). No valid documents, no flight.',
+        th: 'ลูกเรือทุกคนต้องลงชื่อก่อนบรีฟ และ Purser ตรวจบัตรพนักงานกับใบอนุญาตลูกเรือ (บินในประเทศ ไม่ต้องใช้พาสปอร์ต) เอกสารไม่ครบหรือหมดอายุ บินไม่ได้',
       },
     },
     {
@@ -215,7 +215,7 @@ export function captainBrief(story, turb) { // turb: { from, to } minutes after 
     { en: `Good morning, I'm your Captain today. Flight time about ${h} h ${m} min.`, th: `สวัสดีครับ ผมกัปตันเที่ยวบินนี้ ใช้เวลาบินประมาณ ${h} ชม. ${m} นาที` },
     turb
       ? { en: `The forecast shows some turbulence on the route, roughly ${turb.from} to ${turb.to} minutes after take-off. Plan the service around it; I'll call the Purser before we get there.`, th: `พยากรณ์อากาศมีหลุมอากาศบนเส้นทาง ประมาณ ${turb.from} ถึง ${turb.to} นาทีหลังขึ้นบิน วางแผนเสิร์ฟเลี่ยงช่วงนั้น ก่อนถึงผมจะโทรแจ้ง Purser` }
-      : { en: 'Nothing significant on the weather forecast. But clear-air turbulence comes without warning: if the seat belt sign comes on, secure the cabin and sit down straight away.', th: 'พยากรณ์อากาศไม่มีอะไรน่าห่วง แต่หลุมอากาศในท้องฟ้าใสมาได้โดยไม่มีสัญญาณเตือน ถ้าไฟรัดเข็มขัดติด ให้เก็บห้องโดยสารแล้วนั่งทันที' },
+      : { en: 'Nothing significant on the weather forecast. But clear-air turbulence comes without warning: if the seat belt sign comes on, brake the carts, stop the hot drinks and check belts. If I call "cabin crew, take your seats", sit down straight away.', th: 'พยากรณ์อากาศไม่มีอะไรน่าห่วง แต่หลุมอากาศในท้องฟ้าใสมาได้โดยไม่มีสัญญาณเตือน ถ้าไฟรัดเข็มขัดติด ให้ล็อกล้อรถเข็น งดเครื่องดื่มร้อน และเช็กเข็มขัดผู้โดยสาร ถ้าผมประกาศ "cabin crew, take your seats" ให้นั่งทันที' },
     { en: 'Coming to the flight deck: call us on the interphone first, every time.', th: 'จะเข้าห้องนักบิน โทรอินเตอร์โฟนก่อนทุกครั้ง' },
     { en: 'If you hear "Cabin crew at stations", get ready. "Evacuate, evacuate": open your exits.', th: 'ถ้าได้ยิน "Cabin crew at stations" ให้เตรียมพร้อม ถ้าได้ยิน "Evacuate, evacuate" ให้เปิดทางออก' },
     { en: 'See you on board.', th: 'เจอกันบนเครื่องครับ' },

@@ -31,7 +31,7 @@ export const cartService = {
     prep('brew', 'brew_coffee', null, 'Brew the coffee in the galley', 'ชงกาแฟที่เครื่องชงในครัว', READY_WHY),
     prep('fill_pot', 'fill_pot', 'brew', 'Pour the coffee into the cart pot', 'เทกาแฟจากเหยือกลงกาบนรถเข็น', READY_WHY),
     prep('load_drinks', 'load_cart', null, 'Load the water and juice onto the cart', 'ยกตะกร้าน้ำเปล่ากับน้ำผลไม้ขึ้นรถเข็น', READY_WHY),
-    prep('heat', 'heat_meals', null, 'Heat the hot meals in the oven', 'อุ่นอาหารร้อนในเตาอบ', {
+    prep('heat', 'heat_meals', null, 'Heat the pre-ordered hot meals in the oven', 'อุ่นอาหารร้อนที่สั่งล่วงหน้าในเตาอบ', {
       en: 'Hot meals are heated in their carrier with the oven door shut, and only served hot.',
       th: 'อาหารร้อนต้องอุ่นทั้งกล่องโดยปิดประตูเตาอบ และเสิร์ฟตอนยังร้อน',
     }),
@@ -41,7 +41,7 @@ export const cartService = {
     { ...serve('coffee', DRINKS.coffee.en, DRINKS.coffee.th), after: 'fill_pot', early: 'reject' },
     {
       id: 'serve_meal', each: 'mealSeats', action: 'serve_meal', after: 'load_meals', early: 'reject', score: 'passengers',
-      text: { en: 'Seat {target}: hot meal', th: 'ที่นั่ง {target}: อาหารร้อน' },
+      text: { en: 'Seat {target}: pre-ordered hot meal', th: 'ที่นั่ง {target}: อาหารร้อนที่สั่งล่วงหน้า' },
       why: { en: 'A hot meal that waits on the cart goes cold.', th: 'อาหารร้อนที่วางรอบนรถเข็นนานจะเย็น' },
     },
     {

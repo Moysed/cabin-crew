@@ -3,15 +3,22 @@
 // origin on the floor in the middle of the cabin). No three.js here: the server can reuse this file
 // later for reach checks ("was that hand really on the L1 lever?").
 
+import { cabinPlan } from '../../../cabin-crew-core/src/cabin-plan.js';
+import { PAGE_VENUE, venueCabin } from '../venue.js';
+/** This page's cabin plan (core cabin-plan.js), from its venue: a short cabin where the whole one does not fit. */
+export const PLAN = cabinPlan(venueCabin(PAGE_VENUE));
+/** How far the aft end (lavatories, doors 2, aft galley) moves up in a short cabin: the seat rows it leaves out. */
+const AFT = (8 - PLAN.rows) * 0.8;
+
 export const CABIN = {
   halfWidth: 1.95, // inner face of the side walls
   front: -5.0, // inner face of the forward bulkhead
-  rear: 5.6, // inner face of the aft bulkhead (the aft end as on a classic A320: lavatories, then doors 2, then the aft galley)
+  rear: 5.6 - AFT, // inner face of the aft bulkhead (the aft end as on a classic A320: lavatories, then doors 2, then the aft galley)
   height: 2.3,
   eye: 1.6,
 };
 
-export const ROWS = 8;
+export const ROWS = PLAN.rows;
 export const SEAT_X = { A: -1.55, B: -1.05, C: -0.55, D: 0.55, E: 1.05, F: 1.55 };
 export const SEAT = { width: 0.46, depth: 0.46, cushionY: 0.42, backTop: 1.1 };
 export const rowZ = (row) => -2.8 + (row - 1) * 0.8;
@@ -59,8 +66,8 @@ export const wallYaw = (side) => -side * Math.PI / 2;
 export const STATIONS = ['L1', 'R1', 'L2', 'R2'];
 // The aft end, after a classic A320 [verify]: behind the last row a lavatory on each side of the aisle (doors facing aft),
 // then doors L2 and R2, then the aft galley across the rear bulkhead with a jump seat each side of it.
-const LAV_Z0 = 3.2, LAV_FACE = LAV_Z0 + 0.65; // lavatory blocks: from the end of the seat rows to their door face
-const DOOR2_Z = 4.55;
+const LAV_Z0 = 3.2 - AFT, LAV_FACE = LAV_Z0 + 0.65; // lavatory blocks: from the end of the seat rows to their door face
+const DOOR2_Z = 4.55 - AFT;
 const SIDE = { L: -1, R: 1 }; // -1 = left (-X)
 
 /** One door station: the door itself, its parts and the crew things around it. */
@@ -195,8 +202,7 @@ export function fireNeighbour(seat) {
 }
 
 // ------------------------------------------------------------------ passengers and their trouble
-export { EXIT_ROW } from '../../../cabin-crew-core/src/flight.js';
-import { EXIT_ROW } from '../../../cabin-crew-core/src/flight.js';
+export const EXIT_ROW = PLAN.exitRow; // (core flight.js draws the passengers from the same plan)
 
 /** A passenger figure: a box body (unit height, scaled) and a ball head. */
 export const PAX = {
@@ -214,6 +220,11 @@ export function standAt(seat) {
   const s = seatAt(seat);
   return s?.letter ? { x: Math.sign(s.x) * 0.13, z: s.z - 0.08, standing: true, seat: null } : null;
 }
+/** Where someone who steps out of the aisle stands (session.js 'aside'): in the legroom of a free seat ("3D"), clear of the aisle. */
+export function asideAt(seat) {
+  const s = seatAt(seat);
+  return s?.letter ? { x: s.x, z: s.z - 0.36, standing: true, seat: null } : null; // (between the seat's cushion and the seat back in front)
+}
 /** The boarding pass a passenger holds up, in front of them toward the aisle. */
 export function passAt(fig) {
   // standing (facing the nose): in the bent arm's hand (passenger-standing socket hand); seated: held up toward the aisle
@@ -230,7 +241,7 @@ export function beltAt(seat) {
 export const EXIT_HATCH = { z: rowZ(EXIT_ROW), y: 1.12, w: 0.62, h: 1.0 };
 
 // The oversized bag stands in the aisle by its owner's row; the ground staff take it at door L1
-export const BAG = { w: 0.42, h: 0.56, d: 0.3 };
+export const BAG = { w: 0.3, h: 0.82, d: 0.5 }; // (the big check-in case, side on to the aisle: bags.js BIG_CASE, Mond 2026-11-25)
 export function bagAt(seat) {
   const s = seatAt(seat);
   return s?.letter ? { x: Math.sign(s.x) * 0.06, y: BAG.h / 2, z: s.z + 0.32 } : null;
@@ -272,6 +283,12 @@ export const BRIDGE_END = BRIDGE.x1 - 0.55;
 /** Lined up on a real court (MR on tape): you board a step into the jet bridge instead. Its end lies 8.4 m from the
  *  table, more than the Happitat court is wide (7 m): at its mouth it is 3.7 m (the LowPoly plan, 2026-11-17). */
 export const BRIDGE_MOUTH = BRIDGE.x0 + 0.5;
+/** A venue with no room for the jet bridge outside door L1 (venue.json "bridge": { "length" }) draws only that much of
+ *  it, fading into the dark (Mond 2026-11-26: Mond's room, a parked car and a hedge are out there). Where it is cut (x),
+ *  or null: the whole bridge. Only the picture: everyone still walks the whole of it, unseen in the dark. */
+export const bridgeCut = (bridge) => (bridge?.length > 0 ? BRIDGE.x1 - bridge.length : null);
+/** How far before the cut the dark begins: the last of it fades to black. */
+export const BRIDGE_DARK = 0.32;
 
 // Where a body (radius r) may stand: the cabin; or the jet bridge, the crew room and the doorway between them.
 // The two are separate scenes (a fade between them), so there is no way through door L1. For the PC rig.
@@ -317,15 +334,15 @@ export function clampCart(p) {
 
 // The rear galley locker: blankets and sick bags (call bells)
 // The rear-locker hangs on lav D's side wall that faces the aisle, its pigeonholes toward the aisle (x y z: its middle)
-const LOCKER_AT = { x: -0.75 + 0.15, y: 0.45, z: 3.52, yaw: Math.PI / 2 };
+const LOCKER_AT = { x: -0.75 + 0.15, y: 0.45, z: 3.52 - AFT, yaw: Math.PI / 2 };
 const lockerAt = (k, h) => { const p = place(LOCKER_AT, LOCKER_AT.yaw, SOCKET.locker[k]); return { ...p, y: p.y + h / 2, base: p.y }; };
 export const LOCKER = {
-  x: -0.6, y: 0.75, z: 3.52, w: 0.32, h: 0.6, d: 0.5, model: LOCKER_AT,
+  x: -0.6, y: 0.75, z: 3.52 - AFT, w: 0.32, h: 0.6, d: 0.5, model: LOCKER_AT,
   blanket: lockerAt('blanket', 0.078), sickbag: lockerAt('sickbag', 0.191),
 };
 
 // The "fasten seatbelt" signs, hanging from the ceiling at both ends of the seat rows
-export const SIGNS = [{ z: -3.3, facing: 1 }, { z: 3.35, facing: -1 }];
+export const SIGNS = [{ z: -3.3, facing: 1 }, { z: 3.35 - AFT, facing: -1 }];
 
 // Handset calls (PROTOCOL.md section 6): done on the handset, not on an object.
 export const CALL_ACTIONS = new Set([
@@ -366,6 +383,7 @@ export function objectFor(action, target, station = null) {
     case 'check_boarding_pass': return `pass:${target}`;
     case 'tag_bag': return 'bag';
     case 'bag_to_door': return 'bag:door';
+    case 'stow_crew_bag': return `crewbag:${String(target).split(':')[0]}`; // (main.js: the bin, once I carry it)
     case 'stow_cart': return 'cart:bay';
     case 'brake_cart': return 'cart:brake';
     case 'fasten_belt': return `belt:${target}`;
@@ -382,8 +400,9 @@ export function objectFor(action, target, station = null) {
 // searches. The forward and aft galley stowage, and the overhead bins over rows 1-4 (left) and 5-8 (right).
 export const SEARCH_SPOTS = {
   'zone:fwd': { x: 0, y: 1.75, z: CABIN.front + 0.32, w: 0.9, h: 0.4, d: 0.3 },
-  'zone:rows1': { x: -1.45, y: 1.85, z: rowZ(2.5), w: 0.6, h: 0.3, d: 2.6 },
-  'zone:rows5': { x: 1.45, y: 1.85, z: rowZ(6.5), w: 0.6, h: 0.3, d: 2.6 },
+  // (each over its half of the rows: rows 1-4 and 5-8, or 1-2 and 3-4 in a short cabin)
+  'zone:rows1': { x: -1.45, y: 1.85, z: rowZ((1 + ROWS / 2) / 2), w: 0.6, h: 0.3, d: (ROWS / 2 - 1) * 0.8 + 0.2 },
+  'zone:rows5': { x: 1.45, y: 1.85, z: rowZ((ROWS / 2 + 1 + ROWS) / 2), w: 0.6, h: 0.3, d: (ROWS / 2 - 1) * 0.8 + 0.2 },
   'zone:aft': { x: 0, y: 1.75, z: CABIN.rear - 0.32, w: 0.9, h: 0.4, d: 0.3 },
 };
 

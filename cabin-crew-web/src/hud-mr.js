@@ -9,7 +9,7 @@ import { clock, secs, pct } from './hud.js';
 import { iconFor, C } from './brand.js';
 import * as THREE from 'three';
 
-export function createMrHud({ scene, client }) {
+export function createMrHud({ scene, client, camera = null }) {
   const boards = STATIONS.map((id) => {
     const st = STATION[id];
     const p = new BoardPanel(scene, { width: 0.8, height: 0.62, px: 768, code: id });
@@ -138,15 +138,25 @@ export function createMrHud({ scene, client }) {
       calls = c;
       if (!visible) return;
       if (!c) { callPanel.lines([]); return; }
-      if (c.quiz && c.at) { // over my question card in the crew room, facing me
+      if (c.quiz && c.at && camera) { // over my question card, a little toward me, low enough to read the question at
+        // the top without looking up (Mond 2026-12-01: it stood 1.5 m up, its question cut off over my head), facing me
+        const eye = camera.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(eye.x - c.at.x, 0, eye.z - c.at.z);
+        to.normalize();
+        callPanel.mesh.position.set(c.at.x, 1.34, c.at.z); // (right over the card, about 0.6 m from my eyes)
+        callPanel.mesh.rotation.set(0, Math.atan2(to.x, to.z), 0);
+        callPanel.mesh.scale.setScalar(0.9); // (the handset panel's size is for an arm's length further off)
+      } else if (c.quiz && c.at) { // (no camera given: over the card, as before)
+        callPanel.mesh.scale.setScalar(1);
         const s = c.at.z < -4.2 ? -1 : 1;
         callPanel.mesh.position.set(c.at.x, 1.5, c.at.z + s * 0.08);
         callPanel.mesh.rotation.set(0, s < 0 ? Math.PI : 0, 0);
       } else if (c.talk && c.at) { // by the passenger, over the aisle, facing it
+        callPanel.mesh.scale.setScalar(1);
         const side = c.at.x < 0 ? -1 : 1;
         callPanel.mesh.position.set(side * 0.25, 1.45, c.at.z);
         callPanel.mesh.rotation.set(0, side < 0 ? Math.PI / 2 : -Math.PI / 2, 0);
       } else {
+        callPanel.mesh.scale.setScalar(1);
         const st = STATION[c.station];
         callPanel.mesh.position.set(st.handset.x - st.side * 0.15, st.handset.y + 0.2, st.handset.z - st.end * 0.45);
         callPanel.mesh.rotation.set(0, st.end < 0 ? 0 : Math.PI, 0);

@@ -34,7 +34,15 @@ export default async function (page) {
   // ---------------------------------------------------------------- the seat mix-up: read both passes
   const X = fw.mixup.seat;
   await jumpTo(T.boarding + fw.mixup.at + 0.5);
-  await page.waitFor(`game.state.flight.world.boarding.mixup && game.interactables.includes("pass:stand:${X}")`, 3000);
+  // they board at the back of the queue (aisle.js: nobody walks through anybody), so they may still be on the jet
+  // bridge: the clock on, 2 s at a time, until they are in the cabin holding their pass up (as offline-passengers)
+  const passUp = `game.state.flight.world.boarding.mixup && game.interactables.includes("pass:stand:${X}")`;
+  for (let t = fw.mixup.at + 2; t < fw.mixup.at + 75 && !(await ev(passUp)); t += 2) {
+    await jumpTo(T.boarding + t);
+    await ev('game.client.session.changed = true; game.send({ t: "noop" })'); // (a fresh snapshot carries the moved clock to the screen)
+    await page.wait(60);
+  }
+  await page.waitFor(passUp, 3000);
   await ev(`game.teleport(0, ${rowZ(Number(X.slice(0, -1))) - 1.0}, Math.PI); game.look(Math.PI, -0.3)`);
   await page.wait(200);
   for (const side of ['sit', 'stand']) {
@@ -105,7 +113,7 @@ export default async function (page) {
   await hide();
   await page.shot('boarding-2-bag-lifted');
   // set down in the aisle: back where it was
-  await hand('left', { pos: L, grip: false }); await page.wait(150);
+  await hand('left', { pos: L, grip: false }); await page.wait(700); // (it falls and settles: jiggle.js)
   check((await json('game.bagHands()'))?.hands === 0, 'one arm off: it goes down');
   const down = await json('game.itemNow("bag")');
   check(Math.hypot(down[0] - bag[0], down[2] - bag[2]) < 0.01 && Math.abs(down[1] - bag[1]) < 0.03, `it goes down on the floor where it is: ${down} vs ${bag}`);

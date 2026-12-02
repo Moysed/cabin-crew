@@ -239,8 +239,9 @@ function scaled({ parts, sockets }, s, piv) {
 
 // ------------------------------------------------------------------ standing adult (about 1.72 m)
 // left: what the left arm (+X) does: 'bent' (held forward, a boarding pass goes in the hand), 'thumb' (raised, thumbs up), 'none'.
+// mat: the arms and hands in arm-<colour> materials, so the game can find them and swing them as the passenger walks on.
 const STAND_HEAD = [0, 1.412, 0.004];
-function standing(v, { left = 'bent', arms = true, withHead = true, open = true } = {}) {
+function standing(v, { left = 'bent', arms = true, withHead = true, open = true, mat = false } = {}) {
   const fr = FR.standing, b = BUILD[v.build ?? 'm'];
   const { skin, top, bottom, shoes = C.black } = v;
   const p = [
@@ -252,22 +253,24 @@ function standing(v, { left = 'bent', arms = true, withHead = true, open = true 
   if (withHead) p.push(...head(STAND_HEAD, v, v.headK ?? 1.1, { open }));
   for (const s of [1, -1]) {
     const X = ([x, y, z]) => [s * x, y, z];
-    p.push(tube('leg', [X([0.086, 0.86, 0]), X([0.09, 0.1, 0.004])], [0.094, 0.064], bottom, { segments: 8, cap: 0.3 }), ...shoe(s * 0.09, 0, shoes, v.sole));
+    // (a ring of vertices at the knee, 0.39 under the hip: the game bends the leg there as they walk and sit down)
+    p.push(tube('leg', [X([0.086, 0.86, 0]), X([0.088, 0.47, 0.002]), X([0.09, 0.1, 0.004])], [0.094, 0.08, 0.064], bottom, { segments: 8, cap: 0.3 }), ...shoe(s * 0.09, 0, shoes, v.sole));
     if (!arms) continue;
     const S = fr.tf([b.sh + 0.008, 0.905, -0.07]);
     if (s === 1 && left === 'bent') {
       const E = [b.sh + 0.03, 1.045, -0.012], W = [0.178, 1.125, 0.17];
-      p.push(...arm(v, b, S, E, W), ...placeY(hand(1, skin), -8, [0.174, 1.125, 0.185]));
+      p.push(...arm(v, b, S, E, W, mat), ...placeY(hand(1, skin, { mat }), -8, [0.174, 1.125, 0.185]));
     } else if (s === 1 && left === 'thumb') {
       const E = [b.sh + 0.13, 1.25, 0.03], W = [b.sh + 0.15, 1.45, 0.07];
       p.push(...arm(v, b, S, E, W), box('fist', [0.09, 0.09, 0.09], [W[0] + 0.004, W[1] + 0.05, W[2] + 0.004], skin, { colorVariance: 0 }),
         box('thumb', [0.032, 0.07, 0.036], [W[0] - 0.02, W[1] + 0.125, W[2] + 0.008], skin, { colorVariance: 0 }));
     } else {
       const E = X([b.sh + 0.03, 1.04, -0.008]), W = X([b.sh + 0.036, 0.815, 0.03]);
-      p.push(...arm(v, b, X(S), E, W),
-        box('palm', [0.036, 0.088, 0.08], [W[0], W[1] - 0.04, W[2] + 0.004], skin, { colorVariance: 0, taper: [0.96, 0.94] }),
-        box('fingers', [0.03, 0.056, 0.074], [W[0] - s * 0.004, W[1] - 0.106, W[2] + 0.012], skin, { colorVariance: 0, rotation: [-16, 0, 0] }),
-        box('thumb', [0.026, 0.056, 0.028], [W[0] - s * 0.002, W[1] - 0.05, W[2] + 0.05], skin, { colorVariance: 0, rotation: [24, 0, 0] }));
+      const o = { colorVariance: 0, ...(mat ? { material: 'arm-skin' } : {}) };
+      p.push(...arm(v, b, X(S), E, W, mat),
+        box('palm', [0.036, 0.088, 0.08], [W[0], W[1] - 0.04, W[2] + 0.004], skin, { ...o, taper: [0.96, 0.94] }),
+        box('fingers', [0.03, 0.056, 0.074], [W[0] - s * 0.004, W[1] - 0.106, W[2] + 0.012], skin, { ...o, rotation: [-16, 0, 0] }),
+        box('thumb', [0.026, 0.056, 0.028], [W[0] - s * 0.002, W[1] - 0.05, W[2] + 0.05], skin, { ...o, rotation: [24, 0, 0] }));
     }
   }
   return p;
@@ -341,12 +344,11 @@ const SEATED = {
     look: 'a young woman with a brown ponytail in a dusty pink T-shirt, headphones round the neck' },
 };
 const KID = { build: 'f', skin: SKIN[1], top: '#8fb5dc', trim: '#f1ece0', bottom: '#4a5a6a', shoes: '#d9694c', hair: HAIR.dark, style: 'pigtails', outfit: 'tee', sleeve: 'short', headK: 1.34 };
-const STANDING = {
-  a: { build: 'm', skin: SKIN[2], top: '#8a9463', collar: '#8a9463', bottom: '#465166', shoes: '#4a3528', hair: HAIR.black, style: 'side', outfit: 'shirt',
-    look: 'olive shirt, short black hair with a side parting' },
-  b: { build: 'f', skin: SKIN[0], top: '#b97f7a', inner: C.cream, bottom: '#4a4f57', shoes: '#3c4048', hair: HAIR.blonde, brow: '#a07c3c', style: 'bob', outfit: 'cardigan', lash: true, jaw: 0.086,
-    look: 'dusty rose cardigan over a cream top, a blonde bob' },
-};
+// The passengers on their feet, walking on: the same six people as SEATED, letter for letter (passenger-standing-c is
+// passenger-seated-c standing up), so nobody turns into someone else when they sit down (Mond 2026-11-24: "why does
+// the person change model after sitting"). The hand is empty: the boarding pass is separate, and whatever they hold in
+// their seat (a phone, a book) comes out once they sit.
+const STANDING = SEATED;
 
 const seatedModel = (k, v) => {
   const m = seated(v);
@@ -362,9 +364,15 @@ export const models = [
   { id: 'passenger-child-seated', name: 'Passenger Child Seated', tags: ['person', 'passenger', 'child', 'seated', 'npc'], parts: kid.parts,
     desc: 'A child sitting in an economy seat (exit-row trouble): pigtails, a light blue T-shirt, legs dangling off the cushion.',
     origin: 'seat floor centre; faces +Z', sockets: kid.sockets },
+  // the child of the exit row, on their feet: the same girl as passenger-child-seated, built at an adult's size so the
+  // game's walk (its leg lengths and steps) fits her as it is, and drawn at 0.72 (build-models.js CHILD_K)
+  { id: 'passenger-child-standing', name: 'Passenger Child Standing', tags: ['person', 'passenger', 'child', 'standing', 'npc'],
+    parts: standing(KID, { mat: true, left: 'hang' }),
+    desc: 'The exit-row child standing in the aisle (drawn at 0.72 of this size): pigtails, a light blue T-shirt, left arm bent forward. The arms are in arm- materials (the game swings them as she walks).',
+    origin: 'floor centre; faces +Z', sockets: { hand: [0.165, 1.16, 0.25], head: [0, STAND_HEAD[1] + 0.11, STAND_HEAD[2]] } },
   ...Object.entries(STANDING).map(([k, v]) => ({
-    id: `passenger-standing-${k}`, name: `Passenger Standing ${k.toUpperCase()}`, tags: ['person', 'passenger', 'standing', 'npc'], parts: standing(v),
-    desc: `An adult passenger standing in the aisle, left arm bent forward, hand empty (the boarding pass is separate): ${v.look}.`,
+    id: `passenger-standing-${k}`, name: `Passenger Standing ${k.toUpperCase()}`, tags: ['person', 'passenger', 'standing', 'npc'], parts: standing(v, { mat: true, left: 'hang' }), // (both arms hang: the game bends the elbows, cabin-crew-web pax-life.js HANDS)
+    desc: `An adult passenger standing in the aisle, left arm bent forward, hand empty (the boarding pass is separate): ${v.look}. The arms are in arm- materials (the game swings them as they walk).`,
     origin: 'floor centre; faces +Z', sockets: { hand: [0.165, 1.16, 0.25], head: [0, STAND_HEAD[1] + 0.11, STAND_HEAD[2]] },
   })),
   { id: 'ground-staff', name: 'Ground Staff', tags: ['person', 'crew', 'standing', 'npc'],

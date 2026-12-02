@@ -7,7 +7,7 @@
 //   node scripts/voice-gen.mjs --budget 900     spend at most ~900 credits (characters)
 //   node scripts/voice-gen.mjs --lang th --voice kid
 //
-// The key: ELEVENLABS_API_KEY in D:\Folder Project\xr-sims\.env (gitignored) or the environment.
+// The key: ELEVENLABS_API_KEY in cabin-crew-web/.env.local (gitignored) or the environment.
 // The voices: scripts/voices.json { m, f, elder, kid } -> ElevenLabs voice ids. Missing, it is filled from your voice
 // list by their labels and written down; change an id there and delete that voice's mp3s to make them again.
 // The model: ELEVENLABS_MODEL, else the newest text-to-speech model your account has that speaks Thai.

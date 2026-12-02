@@ -1,4 +1,4 @@
-# xr-sims
+# cabin-crew
 
 Two co-op WebXR sim games on one shared kit. Quest 3, controllers, three.js, Fortal Game SDK.
 

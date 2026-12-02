@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CrewSession, STATIONS } from '../src/session.js';
 import { createLocalClient } from '../src/local-client.js';
-import { SEARCH_ZONES } from '../src/flight.js';
+import { SEARCH_ZONES, isLookKey } from '../src/flight.js';
 
 // A human who does every step the rules let their crew member do, the moment it is possible.
 function humanActs(session, id, now, { skip = () => false } = {}) {
@@ -25,7 +25,7 @@ function humanActs(session, id, now, { skip = () => false } = {}) {
     if (mine.action === 'search_zone') { // the search: every compartment in the zone opened, one at a time
       const zone = Object.values(SEARCH_ZONES).find((z) => z.id === mine.target);
       let last = null;
-      for (const key of zone.parts) last = session.intent(id, { t: 'part', key, u: 1 }, now);
+      for (const key of zone.parts) last = session.intent(id, isLookKey(key) ? { t: 'look', key } : { t: 'part', key, u: 1 }, now);
       if (!last?.searched?.done) return;
       continue;
     }
@@ -223,4 +223,145 @@ test('the security search: opening the compartments one by one searches the zone
   assert.equal(r.searched.done, true);
   assert.equal(s.world.searched['zone:fwd'], true);
   assert.equal(s.intent('a', { t: 'part', key: zone.parts[0], u: 0 }, now).searched, undefined, 'shutting one is not searching');
+});
+
+test('the security search covers seat pockets, under the seats and the lavatories, looked at one by one', () => {
+  const s = new CrewSession({ seed: 7, dev: true });
+  const now = 1000;
+  s.join('a', 'Ann');
+  s.intent('a', { t: 'start' }, now);
+  s.intent('a', { t: 'skip' }, now);
+  assert.ok(SEARCH_ZONES.R1.parts.includes('pocket:1:-1') && SEARCH_ZONES.R1.parts.includes('under:4:1'), 'rows 1-4: pockets and under the seats');
+  assert.ok(SEARCH_ZONES.L2.parts.includes('pocket:8:1') && !SEARCH_ZONES.L2.parts.includes('pocket:4:1'));
+  assert.ok(SEARCH_ZONES.R2.parts.includes('lav:D') && SEARCH_ZONES.R2.parts.includes('lav:E'), 'aft: both lavatories');
+  assert.equal(s.intent('a', { t: 'look', key: 'bin:1:1' }, now).reason, 'bad_target', 'a bin is opened, not looked at');
+  assert.equal(s.intent('a', { t: 'look', key: 'lav:Z' }, now).reason, 'bad_target');
+  assert.equal(s.intent('a', { t: 'part', key: 'pocket:1:1', u: 1 }, now).reason, 'bad_target', 'a pocket is not a cabin part');
+  const zone = SEARCH_ZONES.R1;
+  const looks = zone.parts.filter(isLookKey);
+  assert.equal(looks.length, 16);
+  s.flush();
+  s.intent('a', { t: 'look', key: looks[0] }, now);
+  assert.equal(s.flush().changed, true, 'a look changes the snapshot');
+  assert.deepEqual(s.snapshot(now).flight.world.opened['zone:rows1'], [looks[0]]);
+  let r = null;
+  for (const key of zone.parts) r = s.intent('a', isLookKey(key) ? { t: 'look', key } : { t: 'part', key, u: 1 }, now);
+  assert.equal(r.searched.done, true);
+  assert.equal(s.world.searched['zone:rows1'], true);
+  assert.equal(s.intent('a', { t: 'look', key: looks[0] }, now).ok, false, 'a searched zone counts no more');
+  // the bins alone do not search rows 1-4 any more
+  const s2 = new CrewSession({ seed: 7, dev: true });
+  s2.join('a', 'Ann'); s2.intent('a', { t: 'start' }, now); s2.intent('a', { t: 'skip' }, now);
+  for (const key of zone.parts.filter((k) => !isLookKey(k))) r = s2.intent('a', { t: 'part', key, u: 1 }, now);
+  assert.ok(!r.searched.done && !s2.world.searched['zone:rows1'], 'bins only: not searched');
+});
+
+// ------------------------------------------------------------------ someone in the way in the aisle (Mond 2026-11-25)
+/** A dev room in boarding, its clock moved to boarding second t. */
+function boardingAt(seed, t) {
+  const s = new CrewSession({ seed, dev: true });
+  s.join('a', 'Ann');
+  s.join('b', 'Bo');
+  let now = 1000;
+  s.intent('a', { t: 'start' }, now);
+  while (s.flight.phase.id !== 'boarding') s.intent('a', { t: 'skip' }, now);
+  now += (t - (s.flight.t - s.flight.phaseStart.boarding)) * 1000;
+  s.tick(now);
+  return { s, now };
+}
+
+test('aside: the mix-up passenger standing in the aisle steps into a free row when asked', () => {
+  const { s, now } = boardingAt(1729, 5);
+  assert.equal(s.intent('a', { t: 'aside', target: 'stand:1A' }, now).reason, 'not_now', 'no mix-up yet');
+  const fw = s.flight.world, X = fw.mixup.seat;
+  const later = now + (fw.mixup.at + 10 - 5) * 1000;
+  s.tick(later);
+  const m = s.world.boarding.mixup;
+  assert.ok(m && !m.aside);
+  assert.equal(s.intent('a', { t: 'aside', target: X }, later).reason, 'bad_target', 'the one in the seat is not in the way');
+  assert.equal(s.intent('a', { t: 'aside', target: 'stand:9Z' }, later).reason, 'bad_target');
+  assert.equal(s.intent('z', { t: 'aside', target: `stand:${X}` }, later).ok, false, 'not a player');
+  s.flush();
+  const r = s.intent('b', { t: 'aside', target: `stand:${X}` }, later);
+  assert.equal(r.ok, true);
+  assert.equal(r.kind, 'aside');
+  // a free aisle seat: nobody sits there or is shown there; across the aisle in their own row first, else a row behind
+  const used = new Set([...fw.passengers, ...fw.exitRow.unfit.map((u) => u.to), fw.mixup.to]);
+  assert.ok(/^\d+[CD]$/.test(r.to) && !used.has(r.to), `a free aisle seat: ${r.to}`);
+  assert.ok(parseInt(r.to, 10) >= parseInt(X, 10), 'their own row or one behind: never back through the queue');
+  const block = (s) => (s.endsWith('C') ? 'ABC' : 'DEF').split('').map((l) => `${parseInt(s, 10)}${l}`);
+  assert.ok(block(r.to).every((x) => !used.has(x)), `nobody has to get past them there: ${r.to}`);
+  // a flight with no free aisle seat at or behind the row: the legroom across the aisle in their own row
+  for (let seed = 1; seed < 400; seed++) {
+    const { s: s2, now: n2 } = boardingAt(seed, 5);
+    const f2 = s2.flight.world, X2 = f2.mixup.seat, row2 = parseInt(X2, 10);
+    const used2 = new Set([...f2.passengers, ...f2.exitRow.unfit.map((u) => u.to), f2.mixup.to]);
+    const free2 = [...Array(8).keys()].map((i) => i + 1).filter((r2) => r2 >= row2).flatMap((r2) => [`${r2}C`, `${r2}D`]).filter((x) => !used2.has(x) && x !== `${row2}${'ABC'.includes(X2.slice(-1)) ? 'C' : 'D'}`);
+    if (free2.length) continue;
+    const t2 = n2 + (f2.mixup.at + 3 - 5) * 1000;
+    s2.tick(t2);
+    const r2 = s2.intent('a', { t: 'aside', target: `stand:${X2}` }, t2);
+    assert.equal(r2.to, `${row2}${'ABC'.includes(X2.slice(-1)) ? 'D' : 'C'}`, `seed ${seed}: across the aisle in row ${row2}`);
+    break;
+  }
+  assert.deepEqual(s.world.boarding.mixup.aside, { at: s.flight.t, to: r.to, crew: 'R1' });
+  const ev = s.flush();
+  assert.ok(ev.changed && ev.events.some((e) => e.type === 'aside' && e.target === `stand:${X}` && e.to === r.to && e.crew === 'R1'), 'every screen hears of it');
+  assert.equal(s.snapshot(later).flight.world.boarding.mixup.aside.to, r.to, 'in the snapshot');
+  assert.equal(s.intent('a', { t: 'aside', target: `stand:${X}` }, later).kind, 'repeat', 'asked once is enough');
+  // their seat is still sorted out the usual way, from where they stand
+  s.intent('a', { t: 'act', id: 'check_boarding_pass', target: `sit:${X}` }, later);
+  s.intent('a', { t: 'act', id: 'check_boarding_pass', target: `stand:${X}` }, later);
+  assert.equal(s.intent('a', { t: 'act', id: 'reseat_passenger', target: fw.mixup.wrong }, later).kind, 'step');
+  assert.equal(s.world.boarding.mixup.resolved, true);
+  assert.equal(s.world.boarding.mixup.aside.to, r.to, 'the row they stepped into is kept');
+  assert.equal(s.intent('a', { t: 'aside', target: `stand:${X}` }, later).reason, 'not_now', 'sorted out: nothing to ask');
+});
+
+test('aside: sorting out the mix-up makes the one in the aisle make way, and it is only for boarding', () => {
+  const { s, now } = boardingAt(1729, 5);
+  const fw = s.flight.world, X = fw.mixup.seat;
+  const later = now + (fw.mixup.at + 10 - 5) * 1000;
+  s.tick(later);
+  s.intent('a', { t: 'act', id: 'check_boarding_pass', target: `sit:${X}` }, later);
+  s.intent('a', { t: 'act', id: 'check_boarding_pass', target: `stand:${X}` }, later);
+  s.intent('a', { t: 'act', id: 'reseat_passenger', target: fw.mixup.wrong }, later);
+  const m = s.world.boarding.mixup;
+  assert.ok(m.resolved && m.aside && m.aside.crew === null && m.aside.at === m.movedAt, `made way on their own: ${JSON.stringify(m.aside)}`);
+  const d = boardingAt(1729, 5);
+  while (d.s.flight.phase.id === 'boarding') d.s.intent('a', { t: 'skip' }, d.now);
+  assert.equal(d.s.intent('a', { t: 'aside', target: `stand:${X}` }, d.now).reason, 'not_now', 'after boarding');
+});
+
+test('the oversized bag says when it stood in the aisle and when the crew took it', () => {
+  const { s, now } = boardingAt(1729, 5);
+  const fw = s.flight.world;
+  const later = now + (fw.bag.at + 3 - 5) * 1000;
+  s.tick(later);
+  const b = s.world.boarding.bag;
+  assert.equal(b.state, 'aisle');
+  assert.equal(b.since, s.flight.phaseStart.boarding + fw.bag.at);
+  assert.equal(b.takenAt, null);
+  s.intent('a', { t: 'act', id: 'tag_bag' }, later + 2000);
+  assert.equal(s.world.boarding.bag.takenAt, s.flight.t, 'taken out of the aisle when tagged');
+  const at = s.world.boarding.bag.takenAt;
+  s.intent('a', { t: 'act', id: 'bag_to_door' }, later + 5000);
+  assert.equal(s.world.boarding.bag.takenAt, at, 'handed out: still the time it left the aisle');
+});
+
+test('the oversized bag says when it was handed to the ground staff (screens walk them off with it from then)', () => {
+  const { s, now } = boardingAt(1729, 5);
+  const fw = s.flight.world;
+  const later = now + (fw.bag.at + 3 - 5) * 1000;
+  s.tick(later);
+  assert.equal(s.world.boarding.bag.handedAt, null, 'still in the aisle');
+  s.intent('a', { t: 'act', id: 'tag_bag' }, later + 2000);
+  assert.equal(s.world.boarding.bag.handedAt, null, 'tagged, not handed over yet');
+  s.intent('a', { t: 'act', id: 'bag_to_door' }, later + 9000);
+  const b = s.world.boarding.bag;
+  assert.equal(b.state, 'gone');
+  assert.equal(b.handedAt, s.flight.t, 'the flight second it went out of the door');
+  assert.ok(b.handedAt > b.takenAt, 'after it was taken out of the aisle');
+  s.tick(later + 15000);
+  assert.equal(s.world.boarding.bag.handedAt, b.handedAt, 'and it stays that time');
 });

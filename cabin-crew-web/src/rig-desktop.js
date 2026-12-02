@@ -7,6 +7,7 @@ import { holdToggle } from './stick-toggle.js';
 
 const R = 0.25; // body radius
 const SPEED = 2.2; // m/s
+const CROUCH = 1.0; // eye height with C held (to look under a seat in the security search: search-look.js)
 
 export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks }) {
   camera.position.set(0, CABIN.eye, 0);
@@ -16,6 +17,7 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks 
   // walking on or off: hold A + B a second, the headset's A + B on the keyboard (stick-toggle.js). While B is down,
   // A does not strafe, so the combo does not walk you into a seat.
   const api = { enabled: true, locked: false, sticks: true };
+  let seat = null; // in a jump seat (take-off, landing): { eye } — no walking, the eye at a seated height
   const sticksHold = holdToggle();
 
   dom.addEventListener('click', () => {
@@ -62,7 +64,7 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks 
     update(dt) {
       if (!api.enabled) return;
       if (sticksHold.step(keys.has('KeyA') && keys.has('KeyB'), dt)) { api.sticks = !api.sticks; onSticks?.(api.sticks); }
-      const go = api.sticks && !keys.has('KeyB');
+      const go = api.sticks && !keys.has('KeyB') && !seat;
       const f = !go ? 0 : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const s = !go ? 0 : (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
       if (go && keys.has('KeyQ')) yaw += dt * 1.8;
@@ -74,9 +76,11 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks 
         rig.position.z += ((-Math.cos(yaw) * f - Math.sin(yaw) * s) / n) * SPEED * dt;
         walk(from, rig.position);
       }
-      collide(rig.position);
+      if (!seat) collide(rig.position); // (a jump seat is against the bulkhead: nowhere one may stand)
       rig.rotation.set(0, yaw, 0);
       camera.rotation.set(pitch, 0, 0);
+      const eye = seat ? seat.eye : keys.has('KeyC') ? CROUCH : CABIN.eye; // (eased: getting down takes a moment)
+      camera.position.y += (eye - camera.position.y) * Math.min(1, dt * 8);
     },
     teleport(x, z, toYaw = yaw) {
       rig.position.set(x, 0, z);
@@ -86,6 +90,10 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks 
       api.update(0);
     },
     look(toYaw, toPitch = 0) { yaw = toYaw; pitch = toPitch; api.update(0); },
+    /** Sit down in a jump seat: at (x, z) looking along toYaw, eyes at `eye`; no walking until stand(). */
+    sit(x, z, toYaw, eye) { seat = { eye }; rig.position.set(x, 0, z); yaw = toYaw; pitch = 0; },
+    /** Get up from the seat, onto (x, z). */
+    stand(x, z, toYaw = yaw) { seat = null; api.teleport(x, z, toYaw); },
     /** One step as walking does it (walls and doors stop it), for tests. */
     move(dx, dz) {
       const from = { x: rig.position.x, z: rig.position.z };
@@ -102,5 +110,6 @@ export function createDesktopRig({ rig, camera, dom, onTrigger, onKey, onSticks 
     },
     feet: () => rig.position.clone(),
   });
+  Object.defineProperty(api, 'seated', { get: () => !!seat }); // (not in Object.assign: it would copy the value once)
   return api;
 }

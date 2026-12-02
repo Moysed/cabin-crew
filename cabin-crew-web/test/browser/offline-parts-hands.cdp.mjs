@@ -1,7 +1,7 @@
 // Any seat back, tray table, bin door and window shade by hand at any time (not only as a cabin fault), offline, with a
 // simulated controller: each moves on its own hinge or slide as far as the hand takes it and stays where it is left.
 // A PC click flips one.
-//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-parts-hands.cdp.mjs
+//   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en&venue=happitat" test/browser/offline-parts-hands.cdp.mjs   (the whole cabin: its seeds are pinned to 8 rows; Mond's room plays 4)
 // Throws (exit code 1) on any wrong result or page error.
 const fail = (msg) => { throw new Error(msg); };
 const check = (ok, msg) => { if (!ok) fail(msg); };

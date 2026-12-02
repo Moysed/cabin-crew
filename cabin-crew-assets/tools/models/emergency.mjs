@@ -36,10 +36,10 @@ export const models = [
   { id: 'first-aid-kit', name: 'First Aid Kit', tags: ['first-aid', 'medical', 'emergency', 'held', 'grab'],
     parts: [
       box('case', [0.3, 0.185, 0.1], [0, 0.0925, 0], white, { taper: [0.97, 0.94] }),
-      box('seam', [0.304, 0.19, 0.022], [0, 0.095, 0], C.mMid),
+      box('seam', [0.304, 0.19, 0.026], [0, 0.097, 0], C.mMid), // (2 mm up off the case's bottom, 2 mm clear of the handle's flats)
       box('cross bar', [0.1, 0.032, 0.012], [0, 0.095, 0.05], C.red),
       box('cross post', [0.032, 0.1, 0.012], [0, 0.095, 0.05], C.red),
-      box('latch', [0.03, 0.03, 0.02], [0.09, 0.17, 0.045], C.mDark, { mirror: true }),
+      box('latch', [0.03, 0.03, 0.02], [0.09, 0.172, 0.045], C.mDark, { mirror: true }), // (top 2 mm proud of the case top)
       arch('handle', 0.06, 0.18, 0.04, 0, 0.012, C.mDark),
     ],
     desc: 'A white first aid case with a red cross and a carry handle.',
@@ -103,19 +103,22 @@ export const models = [
     grip: { position: [0, 0.08, 0], rotation: GRIP_UP }, origin: 'base (tail) centre; lens points +Y', sockets: { beam: [0, 0.2, 0] } },
   { id: 'life-vests', name: 'Life Vests', tags: ['life-vest', 'emergency', 'held', 'grab'],
     parts: [
-      box('pouch back', [0.32, 0.2, 0.02], [0, 0.1, -0.1], C.navyD),
-      box('pouch bottom', [0.32, 0.02, 0.22], [0, 0.01, 0], C.navyD),
-      box('pouch side', [0.02, 0.11, 0.22], [0.15, 0.065, 0], C.navyD, { mirror: true }),
-      box('pouch front', [0.32, 0.09, 0.02], [0, 0.055, 0.1], C.navy),
+      // (0.214 deep, not 0.22: on the rack's top shelf a 0.22 pouch put its back on the rack's back plate and its front
+      // on the shelf lip, and they flickered. Sides and bottom fit between back and front, not flush with their faces)
+      box('pouch back', [0.32, 0.2, 0.02], [0, 0.1, -0.097], C.navyD),
+      box('pouch bottom', [0.28, 0.02, 0.174], [0, 0.01, 0], C.navyD),
+      box('pouch side', [0.02, 0.12, 0.174], [0.15, 0.06, 0], C.navyD, { mirror: true }),
+      box('pouch front', [0.32, 0.1, 0.02], [0, 0.05, 0.097], C.navy),
       ...[0.045, 0.095, 0.145].flatMap((y, i) => [
         box(`vest ${i + 1}`, [0.27, 0.048, 0.18], [0.006 * (i - 1), y, 0.0], C.amber, { taper: [0.95, 0.92], rotation: [0, (i - 1) * 3, 0] }),
-        box(`vest ${i + 1} strap`, [0.03, 0.05, 0.182], [0.07 + 0.006 * (i - 1), y, 0.0], '#d39a2a', { rotation: [0, (i - 1) * 3, 0], colorVariance: 0 }),
+        // (3 mm proud of the vest all round: 1 mm flickered)
+        box(`vest ${i + 1} strap`, [0.03, 0.054, 0.186], [0.07 + 0.006 * (i - 1), y, 0.0], '#d39a2a', { rotation: [0, (i - 1) * 3, 0], colorVariance: 0 }),
       ]),
       box('pull toggle', [0.03, 0.022, 0.03], [-0.07, 0.172, 0.06], C.red),
-      arch('handle', 0.07, 0.2, 0.035, -0.1, 0.012, C.navyD),
+      arch('handle', 0.07, 0.2, 0.035, -0.097, 0.012, C.navyD), // (on the back's middle: at -0.1 a flat of the tube lay on the rack's back plate)
     ],
     desc: 'A navy pouch holding a stack of three folded amber life vests.',
-    grip: { position: [0, 0.235, -0.1], rotation: GRIP_BAR }, origin: 'base centre; open side faces +Z', sockets: {} },
+    grip: { position: [0, 0.235, -0.097], rotation: GRIP_BAR }, origin: 'base centre; open side faces +Z', sockets: {} },
   { id: 'fire-kit', name: 'Fire Kit', tags: ['fire', 'kit', 'emergency', 'held', 'grab'],
     parts: [
       box('box bottom', [0.34, 0.02, 0.2], [0, 0.01, 0], caseGrey),

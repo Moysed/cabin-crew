@@ -7,6 +7,7 @@ import { PHASES } from '../../cabin-crew-core/src/flight.js';
 import { Players, selfState } from './sdk/players.js';
 import { buildCabin, PALETTE } from './cabin/build.js';
 import { buildModelCabin, HOLD_MODEL } from './cabin/build-models.js';
+import { bigCaseTint, BIG_CASE } from './cabin/bags.js';
 import { loadModels, MAT } from './cabin/models.js';
 import { initPaxVoice, voiceStats } from './cabin/pax-voice.js';
 import { applyToon } from './cabin/toon.js';
@@ -15,27 +16,35 @@ import { makeCrewAvatar } from './crew-avatar.js';
 import { createView } from './cabin/view.js';
 import { createOutside } from './cabin/outside.js';
 import { createCrewRoom } from './cabin/crew-room.js';
-import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END, BRIDGE_MOUTH } from './cabin/layout.js';
+import { STATION, fireAt, ROOM_SPOT, offCabin, BRIDGE_END, BRIDGE_MOUTH, PLAN } from './cabin/layout.js';
 import { createInteract } from './interact.js';
-import { createHands } from './hands.js';
+import { createHands, trolleyPose } from './hands.js';
 import { createHud } from './hud.js';
 import { createMrHud } from './hud-mr.js';
 import { createDesktopRig } from './rig-desktop.js';
 import { createMrRig, enterMr, mrSupported } from './rig-mr.js';
 import { createFloorPlace } from './floor-place.js';
 import { createControllerHands } from './controller-hands.js';
-import { venueMarks } from './venue.js';
-// Happitat unless ?venue=home (Mond 2026-11-17: "ล็อกให้ใช้ Happitat place ไปเลย"): in MR the cabin is fitted to its tape.
-const VENUE = (() => { const k = new URLSearchParams(location.search).get('venue') ?? 'happitat'; return k === 'home' ? null : venueMarks(k); })();
+import { venueMarks, venueBridge, VENUES, roomInCabin } from './venue.js';
+import { createProxFade, PROX_FEATURES } from './prox-fade.js';
+import { makeRealReveal } from './real-reveal.js';
+import { venueObstacles } from './prox.js';
+import { Panel } from './sdk/xr/panel.js';
+// Mond's room unless ?venue=happitat or ?venue=home (Mond 2026-11-26: "ตั้งให้เป็นห้อง default เลย"; was Happitat since
+// 2026-11-17): in MR the cabin is fitted to its tape.
+const VENUE_KEY = new URLSearchParams(location.search).get('venue') ?? 'mondroom';
+const VENUE = VENUE_KEY === 'home' ? null : venueMarks(VENUE_KEY);
 import { cabinGhost } from './cabin/ghost.js';
 import { SavedRoom } from './sdk/xr/saved-room.js';
 import { createTv } from './tv.js';
 import { mySeat, callsFor, stepWords, flightNow } from './my-hints.js';
 import { createGuide } from './guide-mr.js';
+import { createBriefGaze } from './brief-gaze.js';
 import { nextStep } from './guide-steps.js';
 import { objectFor, sitAt, standAt, PAX, CREW_ROOM } from './cabin/layout.js';
 import { createDoneFx } from './cabin/done-fx.js';
 import { createPathGuide } from './cabin/path-guide.js';
+import { createLooker, createLookRing, lookSpots, myLookKeys, LOOK, LAV_INSIDE } from './search-look.js';
 import { targetName, t, L, lang } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
@@ -83,6 +92,9 @@ if (lib) {
   try { cabin = buildModelCabin(lib); } catch (e) { console.warn('[cabin-crew] model cabin failed, drawing the greybox:', e); lib = null; }
 }
 cabin ??= buildCabin();
+// how much of the jet bridge this venue has room for (venue.json bridge; Mond 2026-11-26): the cabin scene's picture of it,
+// the passengers and the ground staff in it (crew-room.js, people.js). The venue is in the URL, so every screen in one room draws the same.
+cabin.bridge = VENUE_KEY === 'home' ? null : venueBridge(VENUE_KEY);
 scene.add(cabin.root);
 cabin.root.updateMatrixWorld(true);
 const view = createView(cabin);
@@ -207,7 +219,24 @@ if (lib) {
     heldModels.set(h, { mesh, pc: new THREE.Matrix4(), mr });
   }
 }
+// the oversized bag I carry to the door is the big case itself (Mond 2026-11-25: "make a big luggage, realistic"): on a
+// PC it rolls along the floor in front of me on its wheels, like my own bag (its handle side toward me)
+const bigCase = cabin?.models?.people?.caseMesh?.() ?? null;
+if (bigCase) {
+  const g = new THREE.Group();
+  g.matrixAutoUpdate = false; g.visible = false; g.userData.centre = new THREE.Vector3();
+  bigCase.mesh.rotation.y = Math.PI; bigCase.mesh.position.set(0, BIG_CASE.r, BIG_CASE.c - BIG_CASE.d / 2 + 0.03); // (its middle on the spot, its wheels on the floor)
+  g.add(bigCase.mesh);
+  held.add(g);
+  heldModels.set('bag', { mesh: g, pc: new THREE.Matrix4(), mr: new THREE.Matrix4() });
+}
 const camYaw = new THREE.Euler(0, 0, 0, 'YXZ');
+const _crewBagAt = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+// My crew bag dragged by a stand-in hand on a PC (tests: game.bagGrip). In MR the hands take the bag itself (hands.js).
+const bagDrag = { w: null, dir: new THREE.Vector3(0, 0, 1) }; // the wheels on the floor (world), and the way from them to the hand
+const _bz = new THREE.Vector3(), _bh = new THREE.Vector3();
+let testGrip = null; // (game.bagGrip: a stand-in right hand on a PC, for tests of the dragged bag)
+const dragCrewBag = (hand, floorY, ahead) => trolleyPose(bagDrag, hand, floorY, ahead, held.position, held.quaternion);
 
 // ------------------------------------------------------------------ the session client
 const hudEl = document.getElementById('hud');
@@ -242,8 +271,9 @@ async function connectOnline() {
 // ------------------------------------------------------------------ HUD, interactions, rigs
 let interact = null;
 let mrRig = null;
+let simHandsOn = false; // (tests drive simulated controllers: the hands take things, as in MR)
 const hud = createHud({ client, onCall: (i) => interact.tap(i), onCloseCalls: () => interact.closeCalls(), onSendCalls: () => interact.sendPicked() });
-const mrHud = createMrHud({ scene, client });
+const mrHud = createMrHud({ scene, client, camera });
 // The headset's guide (guide-mr.js): an arrow over my next step, toasts in front of me, a burst and a buzz where I
 // did something. On in MR (and ?guide=1 on a PC, for tests). Every mrHud.toast floats in front too: the boards that
 // show them hang by the doors, and in a 30 m cabin I am usually not looking at one.
@@ -254,6 +284,53 @@ const doneFx = createDoneFx(scene); // a tick (or a cross) where something was d
 {
   const boardToast = mrHud.toast;
   mrHud.toast = (text, kind) => { boardToast(text, kind); if (guideOn()) guide.toast(text, kind); };
+}
+// The safety fade (prox-fade.js, Mond 2026-11-26): in MR, near a real wall or obstacle the cabin fades out to full
+// passthrough. MR only, never while placing the cabin on the floor, local to this headset. ?fade=0 switches it off (and
+// does not ask for plane detection); ?fade=debug shows the nearest distance, its source and the fade in front of you.
+// The toasts, my wrist board and the call panel stay over it (they tell me what to do).
+const PROX_ON = params.get('fade') !== '0', PROX_DEBUG = ['debug', 'full-debug'].includes(params.get('fade'));
+const proxPanel = PROX_DEBUG ? new Panel(scene, { width: 0.34, height: 0.12, px: 512 }) : null;
+const proxKeep = () => [scene.getObjectByName('guide-toast'), mrHud.panels[0]?.mesh, mrHud.panels[1]?.mesh, proxPanel?.mesh];
+const prox = createProxFade({ scene, keep: proxKeep });
+// Mond 2026-12-01 ("ทำให้เหมือน woodshop ถ้าใกล้กำแพงจะ passthrough"): by default only the real thing near you shows
+// through (real-reveal.js: a window on each wall, the car, the furniture, within 1.2 m), as in Woodshop; the whole
+// view no longer fades. prox above still measures (the debug panel), its full-view erase only with ?fade=full.
+const REVEAL_ON = PROX_ON && !['full', 'full-debug'].includes(params.get('fade'));
+const reveal = makeRealReveal({ renderer, rig, camera, keep: proxKeep });
+let proxPlace = null, proxSim = null, proxVenue = { floor: null, obs: [] }, proxT = 0;
+/** The venue's walls and keep-out boxes in the headset's space, once the cabin is lined up on its tape (cached per placing). */
+function proxVenueObs(floor) {
+  if (!floor || floor.shared !== 'venue' || !VENUE) return [];
+  if (proxVenue.floor !== floor) proxVenue = { floor, obs: venueObstacles(VENUES[VENUE_KEY], fp.rigFor(STATION.L1.stand, floor)) };
+  return proxVenue.obs;
+}
+function proxFrame(dt) {
+  const mr = mrRig?.mr, blend = mr?.session?.environmentBlendMode;
+  const live = PROX_ON && !!mr && !mr.ended && !fp.running && blend !== 'opaque'; // (an opaque session has no passthrough to fade to)
+  if (proxSim && !mr) { // a PC test: the head and hands as given, the venue as lined up by game.floorTest()
+    prox.update(dt, { active: !fp.running, head: proxSim.head, hands: proxSim.hands ?? [], venue: proxVenueObs(proxPlace), sim: proxSim.obstacles ?? [] });
+    if (REVEAL_ON) reveal.frame(!fp.running, proxVenueObs(proxPlace), proxSim, proxPlace ? fp.rigFor(STATION.L1.stand, proxPlace) : null);
+  } else if (!live) {
+    if (prox.k || prox.quad.visible) prox.update(dt, { active: false });
+    if (reveal.root.visible) reveal.frame(false);
+  } else {
+    const hands = ['right', 'left'].map((side) => { const g = mr.controllers[side]?.grip; return g?.visible ? g.position.toArray() : null; }); // (a lost controller: not where it was)
+    prox.update(dt, { active: true, frame: renderer.xr.getFrame?.(), refSpace: renderer.xr.getReferenceSpace(), session: mr.session, head: camera.position.toArray(), hands, venue: proxVenueObs(mrRig.floor) });
+    if (REVEAL_ON) reveal.frame(true, proxVenueObs(mrRig.floor));
+  }
+  if (REVEAL_ON) prox.quad.visible = false; // (the windows do the showing; prox only measures)
+  if (!proxPanel) return;
+  proxPanel.mesh.visible = live || !!proxSim;
+  if (!proxPanel.mesh.visible) return;
+  proxPanel.follow(camera, dt, { dist: 0.8, below: 0.38 });
+  if ((proxT -= dt) > 0) return;
+  proxT = 0.25;
+  const i = prox.info(), c = i.counts;
+  proxPanel.lines([
+    { text: `${i.d == null ? '-' : i.d.toFixed(2)} m  ${i.source ?? 'none'}${i.name ? ` (${i.name})` : ''}  ${i.from ?? ''}`, size: 30, color: i.k > 0.5 ? '#ff9a8a' : '#c9f5d0' },
+    { text: `fade ${i.k.toFixed(2)}  planes ${c.planes} mesh ${c.meshes} venue ${c.venue} bounds ${c.bounds}`, size: 24 },
+  ]);
 }
 const shownItem = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 const _box = new THREE.Box3();
@@ -280,17 +357,108 @@ function doneAt(id, target, station) {
   const w = cabin.root.localToWorld(new THREE.Vector3(p.x, y, p.z));
   return [w.x, w.y, w.z];
 }
+// The briefing in MR: touch my card to sign in, my question opens by itself, look at the screen to start / to go
+// (brief-gaze.js; Mond 2026-12-01). A PC clicks as before.
+let briefGaze = null;
+const _bgHead = new THREE.Vector3(), _bgDir = new THREE.Vector3();
+function briefFrame(dt) {
+  if (!mrRig || tv) { briefGaze?.reset(); return; }
+  briefGaze ??= createBriefGaze({ scene, interact, items: cabin.items });
+  camera.getWorldPosition(_bgHead); camera.getWorldDirection(_bgDir);
+  const hs = mrRig.inputs().map((i) => (i.pos?.isVector3 ? i.pos : new THREE.Vector3().fromArray(i.pos ?? [0, -9, 0])));
+  briefGaze.update(dt, { where, snap: client.state, head: _bgHead, dir: _bgDir, hands: hs, camera });
+}
+/** The briefing's steps say what to do in a headset (the room's words are the PC's: a click on the card, the screen). */
+const MR_BRIEF_WORDS = { 'crew_briefing/sign_in': 'mrSignIn', 'crew_briefing/open': 'mrStartBrief', 'crew_briefing/answer': 'mrAnswer', 'crew_briefing/go': 'mrGoBrief' };
+let lastStep = null; // (tests: game.step())
 /** Every frame: my next step, and where it is. */
 function guideFrame(dt) {
   const s = client.state;
-  const st = !tv && s?.phase === 'flight' ? nextStep(s, interact.seat, flightNow(s, client.now()), L) : null;
+  let st = !tv && s?.phase === 'flight' ? nextStep(s, interact.seat, flightNow(s, client.now()), L) : null;
+  if (st?.id?.startsWith('crewbag:') && interact.hold === 'crewbag') st.id = `crewbin:${st.id.slice(8)}`; // (carrying it: to the bin)
+  const mrWords = mrRig && st && MR_BRIEF_WORDS[st.key.replace(/:[^/]*$/, '')];
+  if (mrWords) st.text = t(mrWords);
+  if (mrRig && interact.callsOpen?.quiz) st = null; // (the question is open over my card: its panel says it, no label on top of it)
   const at = st && itemTop(st.id);
+  lastStep = st ? { id: st.id, key: st.key, text: st.text, at } : null;
   pathFrame(dt, at);
   const on = guideOn();
   if (on !== guide.on) guide.show(on);
   if (!on) return;
   guide.point(st, at);
   guide.update(dt);
+}
+// Take-off and landing: in my jump seat once I have sat down (world.seated), until that part of the flight is over
+// (Mond 2026-11-25: "a seated view when sitting for take-off; in MR, make them stay standing right there"). On a PC the
+// view sits down and walking stops; in the headset nobody can be sat down, so a ring on the floor in front of the seat
+// is where I stand, and stepping off it says "back to your jump seat". Take-off: the whole phase; landing: until the
+// aircraft is at the gate (the disarm opens). My own seated figure is hidden: I am the one sitting there.
+const SEAT_EYE = 1.2, SEAT_STAND = 0.45, SEAT_REACH = 0.55;
+let sitLock = null, seatRing = null, seatNag = 0;
+function seatLocked(s, st) {
+  const f = s?.flight, ph = f?.phase?.id;
+  if (!st || !f?.world?.seated?.[st]) return false;
+  return ph === 'takeoff' || (ph === 'landing' && !(f.runs ?? []).some((r) => r.id === 'disarm_doors'));
+}
+function seatFrame(time) {
+  const st = interact.seat?.station;
+  const on = where === 'cabin' && seatLocked(client.state, st);
+  if (on && !sitLock) {
+    const js = STATION[st].jumpseat, yaw = js.model.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw); // (the seat's front: +Z at its yaw)
+    sitLock = { st, x: js.model.x + fx * SEAT_STAND, z: js.model.z + fz * SEAT_STAND };
+    if (mrRig) {
+      if (!seatRing) {
+        seatRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.27, 40), new THREE.MeshBasicMaterial({ color: '#7fd49a', transparent: true, opacity: 0.8, depthWrite: false }));
+        seatRing.rotation.x = -Math.PI / 2;
+        cabin.root.add(seatRing);
+      }
+      seatRing.position.set(sitLock.x, 0.012, sitLock.z);
+      seatRing.visible = true;
+      hud.toast('seatedMr', 'info');
+    } else {
+      desktop.sit(js.x + fx * 0.1, js.z + fz * 0.1, yaw + Math.PI, SEAT_EYE); // (the PC rig looks along -Z: turned round)
+      hud.toast('seatedNow', 'info');
+    }
+  } else if (!on && sitLock) {
+    if (!mrRig && desktop.seated) desktop.stand(sitLock.x, sitLock.z);
+    if (seatRing) seatRing.visible = false;
+    if (client.state?.phase === 'flight') hud.toast('seatedFree', 'good');
+    sitLock = null;
+  }
+  if (!sitLock) return;
+  cabin.crewMarkers?.[sitLock.st] && (cabin.crewMarkers[sitLock.st].visible = false);
+  if (mrRig && seatRing) {
+    const me = camera.getWorldPosition(new THREE.Vector3());
+    cabin.root.worldToLocal(me);
+    const off = Math.hypot(me.x - sitLock.x, me.z - sitLock.z) > SEAT_REACH;
+    seatRing.material.color.set(off ? '#e2604f' : '#7fd49a');
+    if (off && time > seatNag) { seatNag = time + 4; hud.toast('backToSeat', 'warn'); }
+  }
+}
+// The security search by looking (search-look.js): seat pockets, under the seats (crouched), into each lavatory (open).
+const looker = createLooker();
+let lookDbg = null;
+let lookRing = null;
+const _lo = new THREE.Vector3(), _ld = new THREE.Vector3(), _lq = new THREE.Quaternion(), lavIn = {};
+const lavPoint = (lav) => {
+  const door = cabin.lavDoors?.[lav];
+  if (!door) return null;
+  return (lavIn[lav] ??= cabin.root.worldToLocal(door.group.localToWorld(new THREE.Vector3(...LAV_INSIDE))).toArray());
+};
+function lookFrame(dt) {
+  lookRing ??= createLookRing(cabin.root);
+  const keys = where === 'cabin' ? myLookKeys(client.state, interact.seat?.station) : null;
+  if (!keys?.length) { lookRing.show(null); return; }
+  camera.getWorldPosition(_lo); cabin.root.worldToLocal(_lo);
+  camera.getWorldDirection(_ld).applyQuaternion(cabin.root.getWorldQuaternion(_lq).invert());
+  const r = looker.step(dt, _lo, _ld, lookSpots(keys, lavPoint), {
+    eyeY: _lo.y,
+    // (in the headset the lavatory door has to be pushed open first; a PC has no hand to push lav D's with)
+    doorOpen: mrRig ? (lav) => (cabin.lavDoors?.[lav]?.d ?? 0) >= LOOK.lavOpen : null,
+  });
+  lookDbg = { o: _lo.toArray(), d: _ld.toArray(), r };
+  lookRing.show(r?.at ?? null, r?.progress ?? 0, camera);
+  if (r?.done) client.send({ t: 'look', key: r.done });
 }
 // The way to my next job, green on the floor (cabin/path-guide.js): PC and headset alike, in the cabin's frame.
 let pathGuide = null;
@@ -310,6 +478,7 @@ function pathFrame(dt, at) {
 }
 interact = createInteract({
   cabin, client, hud,
+  autoBag: () => !mrRig && !simHandsOn, // (in MR I take my bag in my own hand: hands.js)
   onHold: (h) => {
     held.visible = !!h;
     for (const [k, m] of heldModels) m.mesh.visible = k === h;
@@ -320,9 +489,12 @@ interact = createInteract({
     }[h] ?? '#999');
     heldBox.scale.setScalar(1);
     if (h === 'bag') heldBox.scale.set(5, 3.4, 3.6); // the oversized bag, carried low
+    if (h === 'bag' && bigCase) bigCase.mesh.material.color.set(bigCaseTint(client.state?.flight?.world?.boarding?.bag?.seat)); // (its owner's colour)
+    room.carrying?.(h === 'crewbag' ? interact?.seat?.station ?? null : null);
+    for (const [st, b] of Object.entries(cabin.crewBins ?? {})) b.spot.visible = h === 'crewbag' && st === interact?.seat?.station; // (the bin takes it only then)
     view.setHold(h);
     client.net?.send({ t: 'set', data: { hold: h } });
-    if (h) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info');
+    if (h && !(h === 'crewbag' && (mrRig || simHandsOn) && !testGrip)) hud.toast(`${t('holding')}: ${t(`hold_${h}`)}`, 'info'); // (by hand the bag is only handed over at the bin, for a moment)
   },
 });
 // the service from scratch: the coffee maker and the oven tell the room when they are done (only during the service)
@@ -457,7 +629,7 @@ interact.nearFire = () => {
 async function startMrFromClick() {
   let mr;
   try {
-    mr = await enterMr({ renderer, scene, rig, camera }); // first await inside the click
+    mr = await enterMr({ renderer, scene, rig, camera, features: PROX_ON ? PROX_FEATURES : [] }); // first await inside the click (the room's planes: the safety fade)
   } catch (e) {
     hud.toast(String(e?.message ?? e), 'bad');
     return;
@@ -466,15 +638,21 @@ async function startMrFromClick() {
   if (document.pointerLockElement) document.exitPointerLock();
   hands.reset();
   mrRig = createMrRig({ mr, rig, camera, scene, interact, hands, mrHud, onPanelButton: panelButton });
+  mrRig.room = VENUE_KEY === 'home' ? null : roomInCabin(VENUES[VENUE_KEY], ROOM_SPOT.L1.yaw); // (Mond's room: the crew room on the cabin's floor)
   place(where === 'room' ? roomSpot(interact.seat?.station) : { station: interact.seat?.station ?? 'L1' });
   startFloorPlace(mr, VENUE ? null : new SavedRoom(mr, 'cabin-crew.savedFloor'));
-  cabin.seeThrough(true);
+  // the cabin's walls see-through (30%) only with the old whole-view fade: with the local windows (real-reveal.js) the
+  // cabin stays as solid as on a PC and only the real thing near me shows (Mond 2026-12-01: the walls took the room's
+  // colours through them while the seats and bins did not, "สี material ไม่สม่ำเสมอ")
+  cabin.seeThrough(!REVEAL_ON);
   mrHud.show(true);
   hudEl.classList.add('in-mr');
   gloves.load();
   gloves.show(true);
   mr.onEnd = () => {
     if (fp.running) endFloorPlace(null);
+    prox.reset();
+    reveal.reset();
     hands.reset();
     gloves.show(false);
     mrRig.dispose();
@@ -492,7 +670,7 @@ async function startMrFromClick() {
 function panelButton(id) {
   const [what, arg] = id.split(':');
   if (what === 'seat') client.send({ t: 'seat', station: arg });
-  if (what === 'start') client.send({ t: 'start' });
+  if (what === 'start') client.send({ t: 'start', cabin: PLAN.key }); // (the venue's cabin: layout.js PLAN)
   if (what === 'again') client.send({ t: 'again' });
   if (what === 'call') interact.tap(Number(arg));
   if (what === 'sendcalls') interact.sendPicked();
@@ -527,6 +705,7 @@ client.on('state', (s) => {
   for (const r of s.flight?.runs ?? []) runTitle.set(r.key, r.title);
   view.apply(s);
   room.apply(s, client.id);
+  for (const [st, b] of Object.entries(cabin.crewBins ?? {})) b.bag.visible = s?.flight?.world?.crewBags?.[st] === 'stowed'; // (in its bin, behind the door)
   interact.setSnapshot(s);
   mrHud.setSnapshot(s);
   hud.render(s);
@@ -547,6 +726,7 @@ client.on('events', (events) => {
   const me = interact.seat?.station;
   for (const e of events) {
     if (e.type === 'fx' && e.player !== client.id) cabin.fixtures?.play(e.id); // someone else's tap, flush or coffee
+    if (e.type === 'aside') { hud.toast('askedAside', 'good'); mrHud.toast(t('askedAside'), 'good'); } // (whoever asked: the queue starts moving on every screen)
     if (e.type === 'phase') { const title = L(PHASES.find((p) => p.id === e.id)?.title) || e.id; hud.phaseCard(title); if (mrRig) mrHud.toast(title, 'info'); } // (in the headset: the phase's name floats in front, like the PC's card)
     if (e.type === 'phase' && e.id === 'preflight' && where === 'room' && !(fade?.w === 'cabin')) { // anyone still on the way is taken on board
       goTo('cabin', { station: interact.seat?.station ?? 'L1' });
@@ -607,6 +787,7 @@ const NAME = {
   item: (it) => `${t('item')} ${it.target}`, fault: (it) => `${t('fault')} ${it.target}`, galley: () => t('galley'), lav: () => t('lav'),
   demo: (it) => `${t('demo')}: ${it.target}`, pickup: (it) => `${t('pickup')} ${t(`hold_${it.target}`)}`, fire: () => t('fire'), passenger: () => t('passenger'),
   pax: (it) => `${t('passenger')} ${it.target.replace(/^(sit|stand):/, '')}`, talk: (it) => `${t('talk')} ${it.target}`, pass: (it) => `${t('pass')} ${it.target.replace(/^(sit|stand):/, '')}`,
+  crewbag: (it) => `${t('crewBag')} ${it.target}`, crewbin: () => t('crewBin'),
   briefscreen: () => t('briefScreen'), briefcard: (it) => `${t('briefCard')} ${it.target}`, search: (it) => `${t('searchSpot')}: ${targetName(it.target)}`,
   belt: (it) => `${t('belt')} ${it.target}`, bag: () => t('bag'), handover: () => t('handover'), cart: () => t('cart'), brake: () => t('brake'), bay: () => t('bay'),
 };
@@ -636,6 +817,7 @@ function startFloorPlace(input, saved = null) {
 }
 function endFloorPlace(at) {
   if (fp.running) fp.stop();
+  proxPlace = at ?? null; // (where the cabin was lined up: the safety fade's venue walls, prox-fade.js)
   if (fpHidden) for (const [o, v] of fpHidden) o.visible = v;
   fpHidden = null;
   if (mrRig) {
@@ -672,6 +854,7 @@ renderer.setAnimationLoop((now) => {
     mrRig?.mr.update(dt);
     fp.update(dt);
     if (mrRig) { rig.updateMatrixWorld(true); gloves.update(mrRig.mr, dt); }
+    proxFrame(dt); // (off while placing: it lets go at once)
     toon?.update(renderer);
     renderer.render(scene, camera);
     return;
@@ -713,16 +896,25 @@ renderer.setAnimationLoop((now) => {
     if (where === 'room' && inRoom && me.x > boardAt) { // the end of the jet bridge: through the aircraft door, and on board
       if (canBoard(client.state)) goTo('cabin', { station: interact.seat?.station ?? 'L1' });
       else {
-        if (mrRig) rig.position.x -= 0.15; else desktop.move(-0.15, 0); // (not yet: a step back)
+        // (not yet: a step back; lined up on the tape the room stays on it, so only the word: moving the rig would slide
+        // the whole room off the real floor)
+        if (!mrRig?.locked) { if (mrRig) rig.position.x -= 0.15; else desktop.move(-0.15, 0); }
         if (time > boardNag) { boardNag = time + 3; hud.toast(client.state?.phase === 'flight' ? 'waitGo' : 'waitStart', 'info'); }
       }
-    } else if (inRoom !== (where === 'room')) show(inRoom ? 'room' : 'cabin'); // (put somewhere else at once: the scene follows)
+    } else if (inRoom !== (where === 'room') && !mrRig?.locked) show(inRoom ? 'room' : 'cabin'); // (put somewhere else at once: the scene follows)
+    // Lined up on the tape the crew room and the cabin share one real floor (each placed on it by its own rig), so where
+    // I stand cannot say which scene I am in: only boarding swaps it. Mond 2026-12-01: stepping out of door L1 (clear of
+    // the car since the short cabin) read as "off the cabin, so the room", where the same spot is past the bridge mouth,
+    // so on board again: room, cabin, room, every frame ("เดินเข้าประตูวาปแล้วมันวาปรัวๆ").
   }
   stepFade(dt);
   // light turbulence: on a PC the camera sways a little (in MR the camera and the rig never move: the signs sway)
   if (!mrRig && view.turbulence) camera.rotation.z = Math.sin(time * 1.7) * 0.012 + Math.sin(time * 4.3) * 0.005;
   interact.update(dt, time, sources);
+  lookFrame(dt);
   guideFrame(dt);
+  briefFrame(dt);
+  seatFrame(time);
   doneFx.update(dt); // (PC and headset alike)
   hands.update(dt, time, mrRig ? mrRig.inputs() : simInputs());
   view.update(dt, time);
@@ -734,17 +926,32 @@ renderer.setAnimationLoop((now) => {
   hud.aim(it ? NAME[it.kind]?.(it) ?? it.id : null);
   hud.help(!mrRig && !desktop.locked && client.state?.phase === 'flight' && !interact.callsOpen);
 
-  if (held.visible && hands.carries(interact.hold)) held.visible = false; // the real thing is in my hand (hands.js)
+  if (held.visible && (hands.carries(interact.hold) || ((mrRig || simHandsOn) && interact.hold === 'crewbag' && !testGrip))) held.visible = false; // the real thing is in my hand (hands.js)
   if (held.visible) {
     const hand = mrRig?.mr.controllers.right?.grip;
     const hm = heldModels.get(interact.hold);
-    if (hand) {
+    const floorY = camera.parent ? camera.parent.getWorldPosition(_bh).y : 0;
+    if (interact.hold === 'crewbag' && hm && testGrip) { // (tests on a PC: dragged by its handle, its wheels on the floor)
+      camYaw.setFromQuaternion(camera.getWorldQuaternion(held.quaternion), 'YXZ');
+      dragCrewBag((hand ?? testGrip).getWorldPosition(_crewBagAt), floorY, _bz.set(-Math.sin(camYaw.y), 0, -Math.cos(camYaw.y)));
+      hm.mesh.matrix.makeTranslation(hm.mesh.userData.centre.x, hm.mesh.userData.centre.y, hm.mesh.userData.centre.z); // (placed by the model's own origin)
+    } else if (hand) {
       hand.getWorldPosition(held.position);
       if (hm) { hand.getWorldQuaternion(held.quaternion); hm.mesh.matrix.copy(hm.mr); } // in the fist
+    } else if ((interact.hold === 'crewbag' || (interact.hold === 'bag' && bigCase)) && hm) {
+      // PC: it rolls along on the floor at my right, a step ahead, its handle up toward me: far enough ahead that I
+      // see it when I look straight on (at my side it was out of the picture: Mond never saw it). Placed by where I
+      // face, not where I look: looking up or down does not move it.
+      camYaw.setFromQuaternion(camera.getWorldQuaternion(held.quaternion), 'YXZ');
+      camera.getWorldPosition(held.position).add(_crewBagAt.set(0.3, 0, -1.25).applyAxisAngle(_up, camYaw.y));
+      held.position.y = floorY;
+      held.quaternion.setFromEuler(camYaw.set(0, camYaw.y + Math.PI - 0.35, 0)); // (its back, the handle, to me; turned a little)
+      hm.mesh.matrix.makeTranslation(hm.mesh.userData.centre.x, hm.mesh.userData.centre.y, hm.mesh.userData.centre.z);
     } else {
       held.position.copy(camera.localToWorld(interact.hold === 'bag' ? new THREE.Vector3(0.35, -0.8, -0.6) : new THREE.Vector3(0.25, -0.25, -0.5)));
       if (hm) { camYaw.setFromQuaternion(camera.getWorldQuaternion(held.quaternion), 'YXZ'); held.quaternion.setFromEuler(camYaw.set(0, camYaw.y + 0.5, 0)); hm.mesh.matrix.copy(hm.pc); } // upright, turned a little
     }
+    if (interact.hold !== 'crewbag') bagDrag.w = null; // (the next time I take it, it starts behind me again)
     if (!hm) held.quaternion.identity();
   }
 
@@ -756,8 +963,9 @@ renderer.setAnimationLoop((now) => {
   theirHands(dt);
   syncPlaced(dt);
   cabin.parts?.tick(dt);
-  room.tick?.();
+  room.tick?.(camera.getWorldPosition(eyesAt));
   if (client.net) { const sh = hands.shared(); client.net.sendState({ ...selfState({ camera, mr: mrRig?.mr ?? null }), ...(sh ? { e: sh } : {}) }, dt); }
+  proxFrame(dt);
   toon?.update(renderer);
   renderer.render(scene, camera);
 });
@@ -771,6 +979,16 @@ window.game = {
   facesAt: async (p, o) => (await import('./debug/zfight.js')).facesAt(scene, p, o),
   /** Pixels that flicker as the camera moves a hair (z-fighting as seen): see src/debug/flicker.js. */
   flicker: async (o) => (await import('./debug/flicker.js')).findFlicker(renderer, scene, camera, o),
+  /** A passenger look's instanced mesh (debug). */
+  paxMesh: (look) => view.paxMesh(look),
+  /** The hands as the GPU draws them, read back ([{ look, i }] from game.grips()): debug/gpugrip.js. */
+  gpuHands: async (which) => (await import('./debug/gpugrip.js')).gpuHands(renderer, which, (look) => view.paxMesh(look)),
+  /** The phone or book in a seated passenger's hand as the GPU draws it (debug/gpugrip.js gpuProp): key (a seat) -> its size against its rest size. */
+  gpuProp: async (key) => { const d = view.people().drawnAt?.[key]; return d ? (await import('./debug/gpugrip.js')).gpuProp(renderer, (look) => view.paxMesh(look), d.look, d.i) : null; },
+  /** The earbuds of a seated passenger as the GPU draws them (debug/gpugrip.js gpuBuds): key -> per side the bud, its ear, the distance. */
+  gpuBuds: async (key) => { const d = view.people().drawnAt?.[key]; return d ? (await import('./debug/gpugrip.js')).gpuBuds(renderer, (look) => view.paxMesh(look), d.look, d.i) : null; },
+  /** The book's fit between the hands (pax-props.js bookPlacement): how far each hand ends from its half's edge (m). */
+  paxBook: () => view.paxMesh('passenger-seated-b')?.geometry.userData.paxBook ?? null,
   client,
   /** The other players the SDK is drawing (online only). */
   others: () => (players ? [...players.remotes.values()].map((r) => ({ id: r.id, name: r.name, seen: r.seen, shown: r.avatar.root.visible })) : null),
@@ -803,6 +1021,12 @@ window.game = {
     return gloves.info();
   },
   /** Placing the cabin on a PC with a pretend controller (see Woodshop's offline-floor test). */
+  /** The MR briefing's look at the screen (brief-gaze.js): { looking, progress, last }. */
+  briefGaze: () => briefGaze?.state ?? null,
+  /** My next step as the guide has it: { id, key, text, at } or null. */
+  step: () => lastStep,
+  /** The call / talk / quiz panel open now (interact.callsOpen), or null. */
+  callsOpen: () => interact.callsOpen ?? null,
   floorTest() {
     const f = { ray: null, trig: false, stick: [0, 0], yaw: 0, hit: null, low: null };
     window.__fp = f;
@@ -821,6 +1045,12 @@ window.game = {
   sticks: () => (mrRig ?? desktop).sticks,
   /** Where I stand (the rig, [x, z]). */
   where: () => [rig.position.x, rig.position.z],
+  /** MR tests (an emulated headset): a game-world floor point [x, z] in the headset's floor space (the rig's local), and the MR rig's state. */
+  headsetAt: (x, z) => { rig.updateMatrixWorld(true); const v = rig.worldToLocal(new THREE.Vector3(x, 0, z)); return [v.x, v.z]; },
+  mrInfo: () => (mrRig ? { locked: mrRig.locked, floor: mrRig.floor, where, fading: !!fade } : null),
+  /** The look search (search-look.js): which scene I am in, my station, my look keys still to see. */
+  seatState: () => ({ lock: sitLock, seated: desktop.seated, eye: camera.position.y, ring: seatRing?.visible ?? false }),
+  lookState: () => ({ where, station: interact.seat?.station ?? null, keys: myLookKeys(client.state, interact.seat?.station), eye: camera.position.y, dbg: lookDbg }),
   /** The headset's guide now (guide-mr.js): { on, step, toast, bursts }. */
   guide: () => guide.info(),
   floorRig: (at) => fp.rigFor(STATION.L1.stand, at),
@@ -834,6 +1064,7 @@ window.game = {
    * grip button. null takes the hand away. Returns what the hands hold and where things are.
    */
   hand: (side, h) => {
+    simHandsOn = true;
     if (h === null) simHands.delete(side);
     else {
       const pos = h.head ? camera.localToWorld(new THREE.Vector3(...h.head)) : new THREE.Vector3(...h.pos);
@@ -844,6 +1075,8 @@ window.game = {
   },
   /** Where an object's mesh is now, in the world (a held or hanging handset is not at its home). */
   itemNow: (id) => cabin.items.get(id)?.mesh.getWorldPosition(new THREE.Vector3()).toArray() ?? null,
+  /** An object's mesh rotation now, in the world ([x, y, z, w]): for the sway of a thing in the hand (jiggle.js). */
+  itemQuat: (id) => cabin.items.get(id)?.mesh.getWorldQuaternion(new THREE.Quaternion()).toArray() ?? null,
   /** The middle of a thing's box (world), where a hand takes a long thing. */
   itemMid: (id) => { const m = cabin.items.get(id)?.mesh; return m ? new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).toArray() : null; },
   /** The hands: what each holds, the handset at my ear, the card I am reading, and things away from home. */
@@ -934,6 +1167,14 @@ window.game = {
   /** The passenger whose talk menu is open, or null. */
   get talkOpen() { return interact.callsOpen?.talk ?? null; },
   call: (which) => interact.call(which),
+  /** A stand-in right hand for my dragged crew bag on a PC (tests): [x, y, z] from my feet (the rig's frame), or null. */
+  bagGrip: (at) => {
+    if (!at) { testGrip?.removeFromParent(); testGrip = null; bagDrag.w = null; return null; }
+    testGrip ??= new THREE.Object3D();
+    camera.parent.add(testGrip);
+    testGrip.position.set(at[0], at[1], at[2]);
+    return true;
+  },
   /** A stand-in left hand for the MR wrist board on a PC (tests): [x, y, z] in front of my eyes (camera frame), or null. */
   wrist: (at) => {
     if (!at) { testWrist?.removeFromParent(); testWrist = null; mrHud.show(!!mrRig); return null; }
@@ -949,6 +1190,8 @@ window.game = {
   sendCalls: () => interact.sendPicked(),
   glowing: () => [...interact.glowing()],
   get hold() { return interact.hold; },
+  /** What I carry as drawn: shown, where, how big (world box), for tests. */
+  heldNow: () => { const b = new THREE.Box3().setFromObject(held); return { visible: held.visible, at: held.position.toArray(), min: b.min.toArray(), max: b.max.toArray(), models: [...heldModels].filter(([, m]) => m.mesh.visible).map(([k]) => k), box: heldBox.visible }; },
   replies,
   drawCalls: () => renderer.info.render.calls,
   /** Triangles drawn in the last frame. */
@@ -959,6 +1202,7 @@ window.game = {
   shading: cabin.look === 'model' ? (MAT.toon ? (MAT.outline ? 'toon' : 'toon-no-outline') : 'flat') : null,
   /** Passengers on screen: { drawn, seated, standing, at: { key: seat | 'aisle' }, labels: { key: words }, lights, bag }. */
   passengers: () => view.people(),
+  grips: () => view.grips(), // (the grip check: how far each carried bag's handle is from the hand drawn holding it)
   get cart() { return { ...interact.cart }; },
   hudText: () => hudEl.innerText,
   /** The crew room: which helpers stand at the table, are the arrows to the aircraft on, and where am I. */
@@ -980,4 +1224,18 @@ window.game = {
   sky: (ph, u) => { outside.pin(ph, u); return outside.now; },
   /** Everyone does one thing (pax-life.js paxForce), for pictures: 0 = their own routine. */
   paxForce: (n) => { PAX_U.paxForce.value = n; },
+  /** Everyone who sits down starts with the same thing (pax-life.js paxSettlePick: 2 doze, 3 window, 4 talk, 5 earphones), for pictures: 0 = their own. */
+  settlePick: (n) => { PAX_U.paxSettlePick.value = n; },
+  /** The safety fade (prox-fade.js): info() { k, target, d, from, source, name, counts, on, sim }; on a PC sim({ head, hands,
+   *  obstacles }) (the headset's floor space, after game.floorTest() lined the venue up) drives it as MR would, sim(null)
+   *  stops; force(k) sets the fade itself; shot(o) the frame as the headset would composite it over a stand-in room. */
+  prox: {
+    info: () => ({ ...prox.info(), on: PROX_ON, sim: !!proxSim, placed: proxPlace?.shared ?? null, venue: proxVenueObs(proxPlace).length, reveal: REVEAL_ON ? reveal.info() : null }),
+    sim: (o) => { proxSim = o ?? null; if (!o) { prox.reset(); reveal.reset(); } return true; },
+    force: (k) => prox.force(k),
+    obstacles: () => proxVenueObs(proxPlace),
+    /** The cabin point (game frame [x, z]) over a headset floor point, as lined up (for putting the PC camera there). */
+    toGame: (h) => { const r = fp.rigFor(STATION.L1.stand, proxPlace), c = Math.cos(r.yaw), s = Math.sin(r.yaw); return [h[0] * c + h[1] * s + r.x, -h[0] * s + h[1] * c + r.z]; },
+    shot: async (o) => (await import('./debug/proxshot.js')).proxShot(renderer, scene, camera, o),
+  },
 };

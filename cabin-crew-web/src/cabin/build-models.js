@@ -13,6 +13,8 @@ import {
 } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
+import { bagGeometries, bigCaseGeometry, BIG_CASE, BIG_CASE_TAG } from './bags.js';
+import { packWalk, paxInstance, posePoint, walkerVertex, PAX_U } from './pax-life.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from '../i18n.js';
 import { castIndex } from '../../../cabin-crew-core/src/talk.js';
@@ -24,7 +26,7 @@ const KIT_MODEL = {
 /** What a player carries, drawn with the matching model. */
 export const HOLD_MODEL = {
   extinguisher: 'extinguisher', water: 'water-bottle', ice: 'ice-bucket', kit: 'fire-kit', juice: 'juice-carton',
-  coffee: 'coffee-pot', blanket: 'blanket', sickbag: 'sick-bag', bag: 'big-bag',
+  coffee: 'coffee-pot', blanket: 'blanket', sickbag: 'sick-bag', bag: 'big-bag', crewbag: 'crew-trolley',
 };
 const DRINK_MODEL = { water: 'water-bottle', juice: 'juice-carton', coffee: 'coffee-pot' };
 // the demo props are made life size; DEMO_SCALE shrinks each to a 0.22 x 0.26 m spot, and the cart's top halves that
@@ -37,6 +39,25 @@ const STAND_LOOKS = PAX_LOOKS.map((id) => id.replace('seated', 'standing')); // 
 // drawn at CHILD_K, the size of passenger-child-seated. Her steps are CHILD_K as long, so her walk cycle runs 1 / CHILD_K
 // as fast (no sliding feet), and she sits CHILD_LIFT higher: an adult drops to a 0.5 m hip, her seated model's is 0.43.
 const CHILD_STAND = 'passenger-child-standing', CHILD_K = 0.72, CHILD_LIFT = 0.43 - 0.5 * CHILD_K;
+/** The ground staff who take the oversized bag at door L1 (staff.js): a standing passenger's body, so they walk and hold a handle the same way, in a hi-vis vest over a navy uniform. */
+export const STAFF_LOOK = 'ground-staff-walk';
+const STAFF_BODY = 'passenger-standing-a';
+/** STAFF_BODY's shirt in a hi-vis vest and navy sleeves (Mond 2026-11-25: the ground staff). (Silver bands round it were tried: the torso's faces are too big for them, they came out as two odd marks.) */
+function hiVis(g) {
+  const col = g.attributes.color, pos = g.attributes.position, arm = g.attributes.paxArm;
+  const shirt = [[0.21, 0.33, 0.19], [0.15, 0.25, 0.14]]; // (passenger-standing-a's green shirt, and its shade: what the probe of its colours found)
+  const isShirt = (i) => shirt.some(([r, gg, b]) => Math.abs(col.getX(i) - r) < 0.02 && Math.abs(col.getY(i) - gg) < 0.02 && Math.abs(col.getZ(i) - b) < 0.02);
+  const vest = new THREE.Color('#cfdc2e'), navy = new THREE.Color('#26324a');
+  let n = 0;
+  for (let i = 0; i < pos.count; i++) {
+    if (!isShirt(i)) continue;
+    const c = arm?.getX(i) > 0.5 ? navy : vest;
+    col.setXYZ(i, c.r, c.g, c.b); n++;
+  }
+  col.needsUpdate = true;
+  g.userData.hiVis = n; // (how many vertices it took: a check that the shirt was found)
+  return g;
+}
 const SEAT_YAW = Math.PI; // the models face +Z, the seats face the nose (-Z)
 const RECLINE = -0.35, TRAY_DOWN = -1.4;
 /** A passenger's look, fixed by their seat (or figure key) for the whole flight. */
@@ -649,12 +670,35 @@ export function buildModelCabin(lib) {
   const handover = new THREE.Group();
   const staff = lib.mesh('ground-staff');
   lib.put(staff, { x: HANDOVER.staff.x, y: 0, z: HANDOVER.staff.z }, Math.PI / 2); // facing in through the door
+  staff.visible = false; // (they walk down the bridge for it now, and off with it: people.js, staff.js; Mond 2026-11-25)
   const spot = hitBox(0.36, 0.3, 0.4);
   spot.position.set(HANDOVER.x, HANDOVER.y, HANDOVER.z);
   handover.add(staff, spot);
   handover.visible = false;
   root.add(handover);
   interactable('bag:door', 'handover', null, spot);
+
+  // ------------------------------------------------------------------ the crew bins: each crew member's bag, by their door
+  // (Mond 2026-11-25): the first row's bins for the front crew, the last row's for the back. The spot over the bin door
+  // can only be touched while I carry my bag (main.js shows it then), so it never stops a bin being opened for the search.
+  const crewBins = {};
+  for (const [st, row, side] of [['L1', 1, -1], ['R1', 1, 1], ['L2', ROWS, -1], ['R2', ROWS, 1]]) {
+    const dm = binDoorM(row, side, false), at = new THREE.Vector3().setFromMatrixPosition(dm);
+    const spot = hitBox(0.7, 0.3, 0.35);
+    spot.position.set(at.x - side * 0.12, at.y - 0.05, at.z);
+    spot.visible = false;
+    root.add(spot);
+    interactable(`crewbin:${st}`, 'crewbin', st, spot);
+    const bag = lib.mesh('crew-trolley');
+    bag.matrixAutoUpdate = false; // lying on its back along the bin, wheels toward the nose, its middle in the bin's middle
+    const bb = lib.info('bin-module').bounds, gb = lib.info('crew-trolley').bounds, mid = (b) => b.min.map((v, i) => (v + b.max[i]) / 2);
+    const bc = mid(bb), gc = mid(gb);
+    bag.matrix.copy(binM(row, side)).multiply(T([bc[0], bb.min[1] + 0.06 + (gb.max[2] - gb.min[2]) * 0.4, bc[2]]))
+      .multiply(RX(-Math.PI / 2)).multiply(new THREE.Matrix4().makeScale(0.8, 0.8, 0.8)).multiply(T(gc.map((v) => -v)));
+    bag.visible = false;
+    root.add(bag);
+    crewBins[st] = { spot, bag, row, side };
+  }
 
   // ------------------------------------------------------------------ the security search: one spot per zone
   for (const [zone, z] of Object.entries(SEARCH_SPOTS)) {
@@ -824,7 +868,10 @@ export function buildModelCabin(lib) {
     fireTint: (state) => (state === 'out' ? '#b07a62' : state === 'cooled' ? '#a9c6de' : '#ffffff'),
 
     // ---- people (people.js asks these)
-    people: createPeopleDraw(lib, root),
+    people: createPeopleDraw(lib, root, (row, side) => { // (the middle of a bin, inside: where a carry-on ends up)
+      const b = lib.info('bin-module').bounds, c = b.min.map((v, i) => (v + b.max[i]) / 2);
+      return new THREE.Vector3(c[0], b.min[1] + 0.14, c[2]).applyMatrix4(binM(row, side)).toArray();
+    }),
   };
 
   // ------------------------------------------------------------------ cabin parts any time: every seat back, tray table,
@@ -1042,18 +1089,41 @@ export function buildModelCabin(lib) {
     /** Fixtures: fx(id) plays a tap / flush / brew used by someone else; set fx.onUse to hear mine. */
     fixtures: { play: (id) => FX[id]?.(), set onUse(fn) { fxHooks.onFx = fn; } },
     look: 'model', lib, root, items, shell, seeThrough, doors, jumpseats, racks, crewMarkers, seats, bins: binsApi, tags,
-    galley, service, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, signs, models: look,
+    galley, service, demoBoard: null, latch, lavHandle, lavDoor, lavFx: { D: lavD.fx, E: lavE.fx }, lavDoors: { D: lavDoor, E: lavE.door }, addItem, removeItem, seatIndex, cart, handover, crewBins, signs, models: look,
   };
 }
 
 /** Passengers: one instanced mesh per look, and single meshes for the ones you can reach. */
-function createPeopleDraw(lib, root) {
+function createPeopleDraw(lib, root, binPoint) {
+  // the passengers' carry-on bags while they walk on and put them away (Mond 2026-11-25: "lots of variety"): one
+  // instanced mesh per kind of bag (bags.js: built in code; the small case is the aisle-bag model), each instance in
+  // its own colour and size
+  const BAG_CAP = 40; // (of one kind at once: the queue down the aisle, and every bag already put away)
+  const carry = new Map([['case', lib.instanced('aisle-bag', BAG_CAP)]]);
+  for (const [kind, g] of Object.entries(bagGeometries())) carry.set(kind, lib.instancedGeometry(g, BAG_CAP, `bag-${kind}`));
+  for (const im of carry.values()) { im.count = 0; im.visible = false; im.setColorAt(0, new THREE.Color(1, 1, 1)); root.add(im); }
+  const cm = new THREE.Matrix4(), cc = new THREE.Color();
   const CAP = { 'passenger-child-seated': 4, [CHILD_STAND]: 4, ...Object.fromEntries(STAND_LOOKS.map((id) => [id, 8])) }; // (boarding: a queue in the aisle)
   const looks = [...PAX_LOOKS, 'passenger-child-seated', ...STAND_LOOKS, CHILD_STAND];
   const ims = new Map(looks.map((id) => [id, lib.instanced(id, CAP[id] ?? 40)]));
+  const staffIm = lib.instanced(STAFF_BODY, 1); // the ground staff (staff.js): one of them
+  if (staffIm) { staffIm.geometry = hiVis(staffIm.geometry.clone()); ims.set(STAFF_LOOK, staffIm); }
   for (const im of ims.values()) { im.count = 0; im.visible = false; root.add(im); }
   // the standing ones walk on: each instance has its walk (pax-life.js paxWalk: cycle, walking, sitting down, their own number)
-  for (const id of [...STAND_LOOKS, CHILD_STAND]) {
+  for (const id of [...STAND_LOOKS, CHILD_STAND, STAFF_LOOK]) {
+    const im = ims.get(id);
+    if (!im) continue;
+    const g = im.geometry.clone();
+    g.setAttribute('paxWalk', new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 4), 4));
+    // ...and putting their bag away (stow.js: the arms, the lean, the squat; all zero: the walk's own arms)
+    g.setAttribute('paxStow', new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 4), 4));
+    g.setAttribute('paxStow2', new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 4), 4));
+    im.geometry = g;
+    if (im.userData.outline) im.userData.outline.geometry = g;
+  }
+  // ...and the seated ones settle in after they sit down (pax-life.js: paxWalk x when they sat, on the shader's clock; y 1)
+  const SEATED = new Set([...PAX_LOOKS, 'passenger-child-seated']);
+  for (const id of SEATED) {
     const im = ims.get(id);
     if (!im) continue;
     const g = im.geometry.clone();
@@ -1062,27 +1132,124 @@ function createPeopleDraw(lib, root) {
     if (im.userData.outline) im.userData.outline.geometry = g;
   }
   let n = new Map();
-  const m4 = new THREE.Matrix4();
+  const m4 = new THREE.Matrix4(), hm = new THREE.Matrix4(), hv = new THREE.Vector3(), hq = new THREE.Quaternion(), he = new THREE.Euler();
   // one standing still (not walking on): a number from where they stand, which does not change while they stand there
   const standSeed = (x, z) => { const s = Math.sin(Math.round(x * 10) * 12.9898 + Math.round(z * 10) * 78.233) * 43758.5453; return 0.05 + 0.9 * (s - Math.floor(s)); };
   return {
+    binPoint,
+    /** The carry-ons drawn now: [{ kind, x, y, z, yaw, pitch, scale, tint, handle }] (cabin frame, the bag's own origin: bags.js). */
+    bags(list) {
+      const count = new Map();
+      const put = (kind, b, tint) => {
+        const im = carry.get(kind), i = count.get(kind) ?? 0;
+        if (!im || i >= BAG_CAP) return;
+        im.setMatrixAt(i, matrixAt(b.x, b.y, b.z, b.yaw, b.pitch ?? 0, b.scale ?? 1, cm, b.roll ?? 0));
+        im.setColorAt(i, cc.set(tint));
+        count.set(kind, i + 1);
+      };
+      for (const b of list) {
+        put(b.kind, b, b.tint ?? '#ffffff');
+        if (b.kind === 'trolley' && b.handle !== false) { // (pushed down before it goes up into the bin)
+          if (!b.ext) put('handle', b, '#ffffff');
+          else { const u = hv.set(0, b.ext * (b.scale ?? 1), 0).applyEuler(he.set(b.pitch ?? 0, b.yaw, b.roll ?? 0, 'YXZ')); put('handle', { ...b, x: b.x + u.x, y: b.y + u.y, z: b.z + u.z }, '#ffffff'); } // (let down in its tubes to the hand: bags.js bagInHand)
+        }
+      }
+      for (const [kind, im] of carry) {
+        im.count = count.get(kind) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+    },
+    bagInfo: () => Object.fromEntries([...carry].map(([k, im]) => [k, im.visible ? im.count : 0])),
     begin() { n = new Map(); },
     add(look, fig) {
       const im = ims.get(look), i = n.get(look) ?? 0;
       if (!im || i >= im.instanceMatrix.count) return;
       const kid = look === CHILD_STAND, k = kid ? CHILD_K : 1, w = fig.walk;
       im.setMatrixAt(i, matrixAt(fig.x, (fig.y ?? 0) + (kid ? CHILD_LIFT * (w?.sit ?? 0) : 0), fig.z, fig.yaw ?? SEAT_YAW, fig.pitch ?? 0, k, m4, fig.roll ?? 0)); // (a passenger walking on: their own way)
-      im.geometry.attributes.paxWalk?.setXYZW(i, (w?.u ?? 0) / k, w?.amt ?? 0, w?.sit ?? 0, w?.seed ?? 1 + standSeed(fig.x, fig.z)); // (standing still: 1 + their number, the pass held up)
+      if (SEATED.has(look)) im.geometry.attributes.paxWalk.setXYZW(i, fig.satAge != null ? PAX_U.paxTime.value - fig.satAge : 0, fig.satAge != null ? 1 : 0, 0, 0); // (sat down satAge s ago: settling in)
+      else im.geometry.attributes.paxWalk?.setXYZW(i, packWalk((w?.u ?? 0) / k, w?.t), // (the cycle, and the clock their pose runs on: pax-life.js)
+         w?.amt ?? 0, w?.sit ?? 0, w ? (w.bag ? -w.seed : w.seed) : 1 + standSeed(fig.x, fig.z)); // (standing still: 1 + their number, the pass held up; below zero: a bag in the right hand)
+      const st = fig.stow, A = im.geometry.attributes;
+      if (A.paxStow) {
+        if (st?.ka > 0) { A.paxStow.setXYZW(i, st.arms[0], st.arms[1], st.arms[2], st.arms[3]); A.paxStow2.setXYZW(i, st.ka, st.lean, st.squat, st.inward); }
+        else { A.paxStow.setXYZW(i, w?.idle ?? 0, 0, 0, 0); A.paxStow2.setXYZW(i, 0, 0, 0, 0); } // (not stowing: x is how much they are waiting in the queue)
+      }
       n.set(look, i + 1);
+      return { look, i };
     },
+    /**
+     * Where a standing passenger's hand is drawn (Mond 2026-11-25: "the hands do not really hold the bags"): the shader's
+     * own sums (pax-life.js posePoint) on their rig, then their instance's matrix, as add() makes it. side: -1 right,
+     * +1 left, 0 a point of the body (at: where, at rest: a shoulder bag's strap, the top of a backpack); at: a point of
+     * that hand at rest (default the middle of the hand). Returns { p: [x, y, z] (cabin), R: the turn there (columns, in
+     * the cabin), k } or null (no rig).
+     */
+    handOf(look, fig, side = -1, at = null) {
+      const im = ims.get(look), rig = im?.geometry.userData.paxJoints;
+      if (!rig?.hips || (side !== 0 && !rig[side])) return null;
+      const kid = look === CHILD_STAND, k = kid ? CHILD_K : 1, w = fig.walk;
+      const inst = paxInstance(w, fig.stow, k, standSeed(fig.x, fig.z));
+      const { p, R } = posePoint(rig, inst, side === 0 ? { body: at } : { arm: side, at: at ?? rig[side].C }, { turb: PAX_U.paxTurb.value, jolt: PAX_U.paxJolt.value });
+      matrixAt(fig.x, (fig.y ?? 0) + (kid ? CHILD_LIFT * (w?.sit ?? 0) : 0), fig.z, fig.yaw ?? SEAT_YAW, fig.pitch ?? 0, k, hm, fig.roll ?? 0);
+      const out = hv.fromArray(p).applyMatrix4(hm);
+      hq.setFromRotationMatrix(hm);
+      return { p: [out.x, out.y, out.z], R: R.map((c) => hv.fromArray(c).applyQuaternion(hq).toArray()), k };
+    },
+    /**
+     * A check, not a placement: the middle of a drawn passenger's hand from what was sent to the GPU (their instance's
+     * buffers and matrix, the hand's own vertices through the shader's sums, pax-life.js walkerVertex). [x, y, z] or null.
+     */
+    handDrawn(look, i, side = -1) {
+      const im = ims.get(look), A = im?.geometry.attributes, rig = im?.geometry.userData.paxJoints;
+      if (!rig?.[side] || i >= im.count) return null;
+      const at = (a) => [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)];
+      const inst = { w: at(A.paxWalk), s: at(A.paxStow), s2: at(A.paxStow2) }, U = { turb: PAX_U.paxTurb.value, jolt: PAX_U.paxJolt.value };
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (const vi of rig[side].hand) { const q = walkerVertex(A, vi, inst, U); if (!q) continue; sum[0] += q[0]; sum[1] += q[1]; sum[2] += q[2]; n++; }
+      if (!n) return null;
+      im.getMatrixAt(i, hm);
+      const p = hv.set(sum[0] / n, sum[1] / n, sum[2] / n).applyMatrix4(hm);
+      return [p.x, p.y, p.z];
+    },
+    /** A point of a drawn bag (its own frame, before its scale) in the cabin: as bags() draws it. */
+    bagPoint(b, local) {
+      matrixAt(b.x, b.y, b.z, b.yaw, b.pitch ?? 0, b.scale ?? 1, hm, b.roll ?? 0);
+      const p = hv.fromArray(local).applyMatrix4(hm);
+      return [p.x, p.y, p.z];
+    },
+    /** A standing look's arms at rest: { 1: { S, E, G }, [-1]: ... } (pax-life.js), for stow.js to put a bag in the hands. */
+    joints: (look) => ims.get(look)?.geometry.userData.paxJoints ?? null,
+    /** A look's instanced mesh (debug/gpugrip.js reads its hands back from the GPU). */
+    mesh: (look) => ims.get(look) ?? null,
     end() {
       for (const [id, im] of ims) {
         im.count = n.get(id) ?? 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true;
         if (im.geometry.attributes.paxWalk) im.geometry.attributes.paxWalk.needsUpdate = true;
+        if (im.geometry.attributes.paxStow) { im.geometry.attributes.paxStow.needsUpdate = true; im.geometry.attributes.paxStow2.needsUpdate = true; }
       }
     },
     /** A passenger you can reach: their own mesh (it glows on its own). */
-    bodyMesh(look, fig) { const m = lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW); if (look === CHILD_STAND) m.scale.multiplyScalar(CHILD_K); return m; },
+    bodyMesh(look, fig) {
+      const m = lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW);
+      if (look === CHILD_STAND) m.scale.multiplyScalar(CHILD_K);
+      if (SEATED.has(look)) { // settling in as the instanced ones do (one paxWalk per vertex: it is not instanced), or they would jump to their routine as they glow
+        const g = m.geometry.clone();
+        g.setAttribute('paxWalk', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4));
+        m.geometry = g;
+        if (m.userData.outline) m.userData.outline.geometry = g;
+      }
+      return m;
+    },
+    /** A seated passenger drawn as their own mesh (bodyMesh): sat down satAge s ago (null: long ago), as add() does it. */
+    settleBody(m, satAge) {
+      const a = m?.geometry.attributes.paxWalk;
+      if (!a || m.isInstancedMesh) return;
+      const x = satAge != null ? PAX_U.paxTime.value - satAge : 0, y = satAge != null ? 1 : 0;
+      if (Math.abs(a.array[0] - x) < 0.05 && a.array[1] === y) return; // (the two clocks run together: a rewrite only when they part)
+      for (let i = 0; i < a.count; i++) a.setXY(i, x, y);
+      a.needsUpdate = true;
+    },
     /** The boarding pass a passenger holds up (read: paler green). */
     passMesh(p, fig, read) {
       const m = lib.mesh('boarding-pass', { own: true });
@@ -1101,13 +1268,38 @@ function createPeopleDraw(lib, root) {
       m.position.set(fig.x, BINS.y0, fig.z);
       return m;
     },
-    /** The oversized bag (centred: placed by its middle) and its tag. */
-    bagMesh() {
-      const mesh = lib.mesh('big-bag', { own: true, centred: true });
+    /**
+     * The big case (bags.js BIG_CASE, Mond 2026-11-25: "make a big luggage, realistic") in its own frame: its own
+     * material (tint: its colour; it glows on its own), the pull handle a child (handle.position.y: how far it is let
+     * down, ext) and the gate-check tag on its side handle. The ground staff drag it (people.js); I roll it (main.js).
+     */
+    caseMesh(tint = '#2c3e5e') {
+      const g = bigCaseGeometry();
+      const mesh = lib.built(g.body, { own: true, name: 'big-case' });
+      mesh.material.color.set(tint);
+      const handle = lib.built(g.handle, { name: 'big-case:handle' });
+      handle.position.y = BIG_CASE.extMin;
       const tag = lib.mesh('bag-tag');
-      tag.position.copy(v3(lib.sockets('big-bag').tag)).sub(mesh.userData.centre);
-      mesh.add(tag);
-      return { mesh, tag };
+      tag.position.fromArray(BIG_CASE_TAG.at); tag.rotation.y = BIG_CASE_TAG.yaw;
+      mesh.add(handle, tag);
+      return { mesh, handle, tag };
+    },
+    /**
+     * The oversized bag standing in the aisle (centred: placed by its middle; half: its middle's height off the floor)
+     * and its tag: the big case upright on its wheels, its handle in, side on to the aisle (its narrow side across it).
+     */
+    bagMesh(tint) {
+      const g = bigCaseGeometry(), M = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+      const body = g.body.applyMatrix4(M), handle = g.handle.translate(0, BIG_CASE.extMin, 0).applyMatrix4(M);
+      body.computeBoundingBox(); handle.computeBoundingBox();
+      const box = body.boundingBox.clone().union(handle.boundingBox), c = box.getCenter(new THREE.Vector3());
+      body.translate(-c.x, -c.y, -c.z); handle.translate(-c.x, -c.y, -c.z);
+      const mesh = lib.built(body, { own: true, name: 'big-case' });
+      if (tint) mesh.material.color.set(tint);
+      const tag = lib.mesh('bag-tag');
+      tag.position.fromArray(BIG_CASE_TAG.at).applyMatrix4(M).sub(c); tag.rotation.y = BIG_CASE_TAG.yaw + Math.PI / 2;
+      mesh.add(lib.built(handle, { name: 'big-case:handle' }), tag);
+      return { mesh, tag, half: c.y - box.min.y };
     },
   };
 }

@@ -5,19 +5,19 @@
   "jitter": 0,
   "colorVariance": 0.012,
   "material": {"roughness":0.85,"metalness":0},
-  "grip": {"position":[0,0.235,-0.1],"rotation":[0,90,90]},
+  "grip": {"position":[0,0.235,-0.097],"rotation":[0,90,90]},
   "parts": [
-    {"name":"pouch back","shape":"box","size":[0.32,0.2,0.02],"position":[0,0.1,-0.1],"color":"#24405f"},
-    {"name":"pouch bottom","shape":"box","size":[0.32,0.02,0.22],"position":[0,0.01,0],"color":"#24405f"},
-    {"name":"pouch side","shape":"box","size":[0.02,0.11,0.22],"position":[0.15,0.065,0],"color":"#24405f","mirror":true},
-    {"name":"pouch front","shape":"box","size":[0.32,0.09,0.02],"position":[0,0.055,0.1],"color":"#2f5586"},
+    {"name":"pouch back","shape":"box","size":[0.32,0.2,0.02],"position":[0,0.1,-0.097],"color":"#24405f"},
+    {"name":"pouch bottom","shape":"box","size":[0.28,0.02,0.174],"position":[0,0.01,0],"color":"#24405f"},
+    {"name":"pouch side","shape":"box","size":[0.02,0.12,0.174],"position":[0.15,0.06,0],"color":"#24405f","mirror":true},
+    {"name":"pouch front","shape":"box","size":[0.32,0.1,0.02],"position":[0,0.05,0.097],"color":"#2f5586"},
     {"name":"vest 1","shape":"box","size":[0.27,0.048,0.18],"position":[-0.006,0.045,0],"color":"#f0b23a","taper":[0.95,0.92],"rotation":[0,-3,0],"colorVariance":0},
-    {"name":"vest 1 strap","shape":"box","size":[0.03,0.05,0.182],"position":[0.064,0.045,0],"color":"#d39a2a","rotation":[0,-3,0],"colorVariance":0},
+    {"name":"vest 1 strap","shape":"box","size":[0.03,0.054,0.186],"position":[0.064,0.045,0],"color":"#d39a2a","rotation":[0,-3,0],"colorVariance":0},
     {"name":"vest 2","shape":"box","size":[0.27,0.048,0.18],"position":[0,0.095,0],"color":"#f0b23a","taper":[0.95,0.92],"rotation":[0,0,0],"colorVariance":0},
-    {"name":"vest 2 strap","shape":"box","size":[0.03,0.05,0.182],"position":[0.07,0.095,0],"color":"#d39a2a","rotation":[0,0,0],"colorVariance":0},
+    {"name":"vest 2 strap","shape":"box","size":[0.03,0.054,0.186],"position":[0.07,0.095,0],"color":"#d39a2a","rotation":[0,0,0],"colorVariance":0},
     {"name":"vest 3","shape":"box","size":[0.27,0.048,0.18],"position":[0.006,0.145,0],"color":"#f0b23a","taper":[0.95,0.92],"rotation":[0,3,0],"colorVariance":0},
-    {"name":"vest 3 strap","shape":"box","size":[0.03,0.05,0.182],"position":[0.076,0.145,0],"color":"#d39a2a","rotation":[0,3,0],"colorVariance":0},
+    {"name":"vest 3 strap","shape":"box","size":[0.03,0.054,0.186],"position":[0.076,0.145,0],"color":"#d39a2a","rotation":[0,3,0],"colorVariance":0},
     {"name":"pull toggle","shape":"box","size":[0.03,0.022,0.03],"position":[-0.07,0.172,0.06],"color":"#d9483b","colorVariance":0},
-    {"name":"handle","shape":"tube","points":[[-0.07,0.2,-0.1],[-0.056,0.235,-0.1],[0.056,0.235,-0.1],[0.07,0.2,-0.1]],"radius":0.012,"segments":6,"cap":0,"color":"#24405f","colorVariance":0}
+    {"name":"handle","shape":"tube","points":[[-0.07,0.2,-0.097],[-0.056,0.235,-0.097],[0.056,0.235,-0.097],[0.07,0.2,-0.097]],"radius":0.012,"segments":6,"cap":0,"color":"#24405f","colorVariance":0}
   ]
 }

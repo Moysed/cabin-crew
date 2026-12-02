@@ -1,4 +1,4 @@
-// Locked to Happitat (no ?venue: the default; floor-place.js venue mode), on a PC with a pretend right controller: no
+// The venue in the link (no ?venue: Mond's room, the default; floor-place.js venue mode), on a PC with a pretend right controller: no
 // floor step, no ghost. Touch the red tape (the controller on the floor, the trigger: the floor's height too), then touch
 // the blue tape: the game must land so those two real spots are the venue's red and blue marks in the game frame.
 //   CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=en" test/browser/offline-venue.cdp.mjs
@@ -13,7 +13,8 @@ export default async function (page) {
   const json = async (e) => JSON.parse(await ev(`(async () => JSON.stringify(await (${e})))()`) ?? 'null');
   const settle = () => page.wait(150);
   await page.waitFor('!!window.game?.floorTest', 30000);
-  const V = venueMarks('happitat');
+  const KEY = new URL(process.argv[2]).searchParams.get('venue') ?? 'mondroom';
+  const V = venueMarks(KEY);
   const gap = Math.hypot(V.blue[0] - V.red[0], V.blue[1] - V.red[1]);
 
   await ev('game.floorTest()');
@@ -31,7 +32,7 @@ export default async function (page) {
   await settle();
   await ev('__fp.low = null');
   f = await json('game.floorInfo()');
-  check(!f.running && f.layoutId === 'venue-happitat', `blue touched: placed: ${JSON.stringify(f)}`);
+  check(!f.running && f.layoutId === `venue-${KEY}`, `blue touched: placed: ${JSON.stringify(f)}`);
   const r = await json(`game.floorRig({ p: ${JSON.stringify(f.p)}, th: ${f.th}, y: ${f.y} })`);
   const c = Math.cos(r.yaw), s = Math.sin(r.yaw);
   const g = (h) => [h[0] * c + h[1] * s + r.x, -h[0] * s + h[1] * c + r.z];
