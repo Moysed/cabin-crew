@@ -1561,6 +1561,39 @@
    "sockets": {
     "face": [0, 0.115, 0.006]
    }
+  },
+  "crew-f-body": {
+   "file": "glb/crew-f-body.glb",
+   "size": [0.41, 1.52, 0.36],
+   "bounds": {
+    "min": [-0.203, 0, -0.177],
+    "max": [0.203, 1.52, 0.181]
+   },
+   "tris": 11996,
+   "origin": "floor centre; faces +Z; no head, no arms (the neck socket at y 1.40)",
+   "sockets": {}
+  },
+  "crew-f-head": {
+   "file": "glb/crew-f-head.glb",
+   "size": [0.23, 0.44, 0.23],
+   "bounds": {
+    "min": [-0.113, -0.27, -0.197],
+    "max": [0.113, 0.172, 0.037]
+   },
+   "tris": 4486,
+   "origin": "between the eyes (where the headset is); faces +Z",
+   "sockets": {}
+  },
+  "crew-f-hand": {
+   "file": "glb/crew-f-hand.glb",
+   "size": [0.04, 0.09, 0.2],
+   "bounds": {
+    "min": [-0.019, -0.035, -0.112],
+    "max": [0.019, 0.052, 0.085]
+   },
+   "tris": 400,
+   "origin": "palm centre; fingers toward -Z, thumb up (+Y); one mesh for both hands",
+   "sockets": {}
   }
  }
 }

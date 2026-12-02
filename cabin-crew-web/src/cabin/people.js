@@ -11,12 +11,12 @@ import { paxLook, STAFF_LOOK } from './build-models.js';
 import { staffAt, STAFF_SEED, STAFF_T } from './staff.js';
 import { t, L, drinkName } from '../i18n.js';
 import { hitBox, matrixAt } from './models.js';
-import { WALK_STEP, strideOf, speedOf, GAITS, gaitOf, dragsTrolley } from './pax-life.js';
+import { WALK_STEP, strideOf, speedOf, GAITS, gaitOf, dragsTrolley, PAX_U } from './pax-life.js';
 import { bagOf, bagCarry, bagStow, bagGeometries, bagInHand, bagOnShoulder, bagWorn, bagPointOf, HANDLE, caseInHand, bigCaseTint, BIG_CASE } from './bags.js';
 import { stowPlan, stowFrame, GRIP, IN_HAND } from './stow.js';
 import { thrown, JOLTS, THROW_S } from './jolts.js';
 import { sayAloud } from './pax-voice.js';
-import { CAST, castIndex } from '../../../cabin-crew-core/src/talk.js';
+import { CAST, castIndex, passLine } from '../../../cabin-crew-core/src/talk.js';
 const SEAT_YAW = Math.PI; // (build-models.js: the seated models face the nose)
 import { NO_PASSENGERS } from '../../../cabin-crew-core/src/session.js';
 
@@ -573,6 +573,7 @@ export function createPeople(cabin) {
     const want = new Map(list.map((b) => [b.seat, L(b.line)]));
     for (const [seat, b] of bubbles) {
       if (want.get(seat) === b.sig && figures.has(seat)) continue;
+      if (b.local && !want.has(seat) && performance.now() - b.since < b.ms + 800) continue; // (mine, still being said)
       b.sprite.removeFromParent(); b.sprite.material.map.dispose(); b.sprite.material.dispose();
       bubbles.delete(seat);
     }
@@ -589,6 +590,80 @@ export function createPeople(cabin) {
       bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig, ms: Math.min(4200, Math.max(900, 500 + [...words].length * 75)) });
     }
   }
+
+  /** Words a passenger says on this screen only (handing me their pass), as a bubble and out loud. */
+  function sayLocal(seat, line) {
+    const fig = figures.get(seat);
+    if (!line || !fig) return;
+    const old = bubbles.get(seat);
+    if (old) { old.sprite.removeFromParent(); old.sprite.material.map.dispose(); old.sprite.material.dispose(); bubbles.delete(seat); }
+    const words = L(line), sprite = bubbleSprite(words);
+    sprite.position.set(fig.x, (fig.standing ? PAX.stand : PAX.sit).labelY + 0.12 + sprite.scale.y / 2, fig.z);
+    cabin.root.add(sprite);
+    sayAloud(children.has(seat) ? 'kid' : CAST[castIndex(seat)].voice, words, cabin.root, new THREE.Vector3(fig.x, (fig.standing ? PAX.stand : PAX.sit).headY, fig.z));
+    bubbles.set(seat, { sprite, sig: words, since: performance.now(), fig, ms: Math.min(4200, Math.max(900, 500 + [...words].length * 75)), local: true });
+  }
+
+  // ---- handing over the boarding pass (Mond 2026-12-02: "the passenger really holds it out to show you, and reacts";
+  // "like a simulation of the real thing"). One at a time, like people do: the one I come up to (the nearest, an arm
+  // or two away) turns to me if they stand, holds their pass out to me in their hand and says so. I take it out of
+  // their hand (hands.js: then their arm goes down, it is in mine), hold it up and read it: the seat on it shows and
+  // they say it (session.js); I let go and it is back in their hand. A PC click reads it as before (their arm still out).
+  let passes = []; // the mix-up's passes now: [{ id, body, side, key, fig, read, seat, rest }]
+  const offerAmt = new Map(), offered = new Set();
+  const OFFER = { near: 2.0, rate: 3, arms: [0.05, -0.12, -1.2, -0.42], turn: 1.3 }; // arms: stow.js order (right shoulder, elbow, left shoulder, elbow)
+  const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _w = new THREE.Vector3();
+  function offerFrame(eyesW, dt, busy) {
+    const eyes = cabin.root.worldToLocal(_e.copy(eyesW));
+    let pick = null, best = OFFER.near;
+    for (const p of passes) p.fig = figures.get(p.key) ?? p.fig; // (where they are now: they walk off to their seat)
+    for (const p of passes) {
+      if (p.read || p.fig.walking) continue;
+      const d = Math.hypot(eyes.x - p.fig.x, eyes.z - p.fig.z);
+      if (d < best) { best = d; pick = p; }
+    }
+    let give = null;
+    for (const p of passes) {
+      const ex = extras.get(p.id), body = specials.get(p.body), held = busy.has(p.id);
+      const want = p === pick && !held ? 1 : 0, a0 = offerAmt.get(p.id) ?? 0;
+      const a = Math.abs(want - a0) < 0.002 ? want : a0 + (want - a0) * Math.min(1, dt * OFFER.rate);
+      offerAmt.set(p.id, a);
+      if (want && !offered.has(p.id)) { offered.add(p.id); sayLocal(p.key, passLine(p.key, 'offer')); }
+      if (!ex) continue;
+      const paper = ex.mesh;
+      paper.material.color.copy(p.read ? _GREEN : paper.userData.paper ?? paper.material.color);
+      paper.userData.print?.(p.seat ? { ...printed, seat: p.seat, name: paxName(p.key) } : null);
+      if (!body || !draw || p.fig.walking || (a < 0.001 && a0 < 0.001)) continue; // (nothing held out: their body is where the room put it)
+      const k = a * a * (3 - 2 * a);
+      let hand = null;
+      if (p.fig.standing) {
+        let d = Math.atan2(eyes.x - p.fig.x, eyes.z - p.fig.z) - SEAT_YAW;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        const yaw = SEAT_YAW + Math.max(-OFFER.turn, Math.min(OFFER.turn, d)) * k; // (they turn to me)
+        hand = draw.poseStanding(body.mesh, lookOf(p.key, p.fig), p.fig, yaw, k > 0.001 ? { ka: k, lean: 0, squat: 0, inward: 0, arms: OFFER.arms } : null);
+        if (hand) hand = cabin.root.worldToLocal(hand);
+      } else {
+        const s = Math.sign(p.fig.x) || 1; // (the arm on the aisle side: the seated models face the nose, their left is -X)
+        if (k > 0.001) { body.mesh.getWorldPosition(_w); give = [_w.x, _w.z, s, k]; }
+        const h = draw.seatedGiveHand(body.mesh, lookOf(p.key, p.fig), s, k);
+        hand = h && cabin.root.worldToLocal(h).lerp(_h.set(p.rest.x, p.rest.y, p.rest.z), 1 - k); // (at rest: where it was always held up)
+      }
+      if (!hand || held) continue;
+      paper.position.set(hand.x, hand.y + 0.03, hand.z);
+      if (k > 0.001) paper.rotation.set(-0.35 * k, Math.atan2(eyes.x - hand.x, eyes.z - hand.z), 0); // (its face to me, tipped back a little)
+      paper.updateMatrixWorld();
+    }
+    if (give) PAX_U.paxGive.value.set(...give); else PAX_U.paxGive.value.w = 0;
+  }
+  const _GREEN = new THREE.Color('#bfe3c8');
+  // what is printed on a pass: the flight of the day (world.story), and a name for whoever holds it (by who they are)
+  const IATA = { Bangkok: 'BKK', 'Chiang Mai': 'CNX', Phuket: 'HKT', Krabi: 'KBV', 'Udon Thani': 'UTH' };
+  const NAMES = { m: ['MR KITTIPONG S', 'MR ANAN T', 'MR THANAKORN B'], f: ['MS NARIN P', 'MS KANYA S', 'MS PIMCHANOK R', 'MS SUDARAT K'], elder: ['MR PRASERT W', 'MR SOMBAT K'], kid: ['MSTR TONKLA S'] };
+  const paxName = (key) => { // (a name that fits who they are: the voice they speak in, talk.js CAST)
+    const list = NAMES[children.has(key) ? 'kid' : CAST[castIndex(key)].voice] ?? NAMES.m;
+    return list[[...String(key)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
+  };
+  let printed = { flight: 'FA 765', from: 'BKK', to: 'CNX', gate: '4', time: '09:40' };
 
   const figColor = (key) => SHIRTS[hash(key) % SHIRTS.length];
 
@@ -806,6 +881,9 @@ export function createPeople(cabin) {
       }
       // the seat mix-up: two people, two passes
       const m = b?.mixup;
+      passes = [];
+      const sto = w?.story;
+      if (sto) printed = { ...printed, flight: sto.flight ?? printed.flight, from: IATA[sto.from?.en] ?? printed.from, to: IATA[sto.to?.en] ?? printed.to };
       if (m && !m.over && !m.resolved) {
         const X = m.seat;
         const keyOf = (side) => (side === 'sit' ? X : `stand:${X}`);
@@ -815,8 +893,9 @@ export function createPeople(cabin) {
           wantPax.set(`pax:${side}:${X}`, { key, target: `${side}:${X}` });
           const read = !!m.checked?.[side];
           const p = passAt(fig);
+          passes.push({ id: `pass:${side}:${X}`, body: `pax:${side}:${X}`, side, key, fig, read, seat: m.onPass?.[side] ?? null, rest: p });
           wantExtras.set(`pass:${side}:${X}`, {
-            kind: 'pass', target: `${side}:${X}`, sig: String(read),
+            kind: 'pass', target: `${side}:${X}`, sig: `${fig.x},${fig.z}`, // (not remade when it is read: it may be in my hand then; offer() greens it)
             make: () => {
               if (draw) return draw.passMesh(p, fig, read);
               const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.012), new THREE.MeshLambertMaterial({ color: read ? '#bfe3c8' : '#f6f2e6' }));
@@ -947,6 +1026,9 @@ export function createPeople(cabin) {
       const s = 1 + 0.35 * (0.5 + 0.5 * Math.sin(time * 6));
       for (const l of lights.values()) l.scale.setScalar(s);
     },
+
+    /** Every frame after the hands: the one I come up to holds their boarding pass out to me (eyes: world; busy: ids in a hand). */
+    offer(eyes, dt, busy = new Set()) { offerFrame(eyes, dt, busy); },
 
     /** Passengers answering a crew member right now (their mouths move, they look at you): [{ x, z }]. */
     speakers() {

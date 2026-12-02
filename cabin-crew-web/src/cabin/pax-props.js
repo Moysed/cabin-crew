@@ -12,6 +12,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const BOOK_BETA = 0.3;
 /** Arm angles (pax-life.js paxPose: sp, sy, eb) for reading the open book: both hands up in front, apart. */
 export const READ_OPEN = { sp: -0.28, sy: -0.04, eb: -0.5 };
+/**
+ * Holding something out to a crew member in the aisle (the boarding pass, Mond 2026-12-02: "the passenger really
+ * hands it over"): the arm forward and out toward the aisle, the forearm a little up. people.js eases it in (paxGive).
+ */
+export const GIVE_POSE = { sp: -0.9, sy: -1.0, eb: -0.3 };
 /** A hand to the hip pocket (the earbuds). */
 export const POCKET_POSE = { sp: 0.25, sy: -0.22, eb: 0.45 };
 /**

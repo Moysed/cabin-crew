@@ -230,6 +230,8 @@ export function createView(cabin) {
     grips: () => people.grips(),
     paxMesh: (look) => people.paxMesh(look),
     speakers: () => people.speakers(),
+    /** The boarding pass held out to me (people.js offer). */
+    offer: (eyes, dt, busy) => people.offer(eyes, dt, busy),
     get turbulence() { return !!world?.turbulence && !world.turbulence.soon; },
 
     /** Every frame: ease the moving parts toward what the world says. */

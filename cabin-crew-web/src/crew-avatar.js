@@ -3,12 +3,14 @@
 // (the SDK sends those poses for a player in a headset). A player on a PC has no pose: the head sits on the body
 // and the hands are hidden. Made for the SDK's Players ({ makeAvatar }).
 import * as THREE from 'three';
+import { crewLook, dressCrew } from './crew-look.js';
 
 const EYE = 1.6;
 // The head model's origin is at the eyes, its skull 0.28 m behind them: right for a headset (the head goes where the
 // eyes are), but a figure with no headset pose must bring it forward so the skull sits on the neck (Mond 2026-11-24:
-// "the head position not right and quite creepy"). Model frame: the face toward +Z.
-export const HEAD_ON_NECK = 0.16;
+// "the head position not right and quite creepy"). Model frame: the face toward +Z. (crew-f, 2026-12-02: her eyes are
+// 0.085 m ahead of the neck axis: its SPEC.md)
+export const HEAD_ON_NECK = 0.085;
 
 function nameTag(text) {
   const c = document.createElement('canvas');
@@ -36,16 +38,17 @@ export function makeCrewAvatar(lib) {
   return (info) => {
     const root = new THREE.Group();
     // The models face +Z; a player whose yaw is 0 looks toward -Z, so the figure is turned round.
-    const body = lib.mesh('crew-body');
+    const look = crewLook(info.id ?? info.name ?? '?'); // (each player their own hair, eyes, skin and face: crew-look.js)
+    const body = dressCrew(lib.mesh('crew-f-body'), look);
     body.rotation.y = Math.PI;
     const head = new THREE.Group();
-    const face = lib.mesh('crew-head');
+    const face = dressCrew(lib.mesh('crew-f-head'), look, { head: true });
     face.rotation.y = Math.PI;
     head.add(face);
     head.position.y = EYE;
     const hand = () => {
       const g = new THREE.Group();
-      g.add(lib.mesh('crew-hand')); // fingers toward -Z, the way a controller points
+      g.add(dressCrew(lib.mesh('crew-f-hand'), look)); // fingers toward -Z, the way a controller points
       g.visible = false;
       return g;
     };
@@ -61,7 +64,7 @@ export function makeCrewAvatar(lib) {
     const one = new THREE.Vector3(1, 1, 1);
     const drop = new THREE.Vector3();
     return {
-      root, head, hands, tag,
+      root, head, hands, tag, look,
       /** Put the head and hands where the player's really are (world poses, into this figure's space). */
       pose(p) {
         if (!p?.h) {

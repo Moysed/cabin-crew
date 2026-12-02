@@ -35,7 +35,7 @@ export const CABIN_MODELS = [
   'passenger-standing-a', 'passenger-standing-b', 'passenger-standing-c', 'passenger-standing-d', 'passenger-standing-e', 'passenger-standing-f', 'passenger-child-standing', 'ground-staff', 'boarding-pass', 'big-bag', 'bag-tag', 'blanket',
   'sick-bag', 'belt-open', 'laptop', 'aisle-bag', 'fire-device', 'containment-bag',
   'cart-body', 'water-bottle', 'juice-carton', 'coffee-pot', 'cup',
-  'flame', 'crew-seated', 'crew-body', 'crew-head', 'crew-hand',
+  'flame', 'crew-seated', 'crew-body', 'crew-head', 'crew-hand', 'crew-f-body', 'crew-f-head', 'crew-f-hand',
   'briefing-table', 'briefing-screen', 'crew-trolley', 'crew-lockers', 'wall-clock', 'question-card',
 ];
 
@@ -54,6 +54,12 @@ function plain(mesh) {
     col[i * 3] = src ? src.getX(i) : c.r; col[i * 3 + 1] = src ? src.getY(i) : c.g; col[i * 3 + 2] = src ? src.getZ(i) : c.b;
   }
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // a model's designed shapes (morph targets named "face-...": crew-f-head's faces) ride along as plain offsets per
+  // vertex; crew-look.js gives each person one. (The other morph targets are not kept: nothing here plays them.)
+  const morphs = g.morphAttributes.position, turns = g.morphAttributes.normal, names = mesh.morphTargetDictionary;
+  if (morphs && names) {
+    for (const [name, i] of Object.entries(names)) if (name.startsWith('face-') && morphs[i]) (out.userData.shapes ??= {})[name] = { position: morphs[i].array, normal: turns?.[i]?.array ?? null };
+  }
   return out;
 }
 

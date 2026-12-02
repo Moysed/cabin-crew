@@ -184,6 +184,13 @@ test('the room shows the trouble as it unfolds', () => {
   act('check_boarding_pass', `sit:${fw.mixup.seat}`);
   act('check_boarding_pass', `stand:${fw.mixup.seat}`);
   assert.equal(s.world.boarding.mixup.wrong, fw.mixup.wrong, 'both passes read: now it shows');
+  { // out loud: each pass is read out, then the one who got it wrong owns up (Mond 2026-12-02)
+    const X = fw.mixup.seat, wk = fw.mixup.wrong.startsWith('sit:') ? X : `stand:${X}`;
+    const said = Object.fromEntries(s.world.talk.bubbles.map((b) => [b.seat, b.line.th]));
+    assert.ok(said[wk]?.includes(fw.mixup.to), `the wrong one names the seat on their pass: ${said[wk]}`);
+    assert.equal(s.world.boarding.mixup.onPass[fw.mixup.wrong.startsWith('sit:') ? 'sit' : 'stand'], fw.mixup.to);
+    assert.equal(Object.keys(said).filter((k) => k === X || k === `stand:${X}`).length, 2, 'both of them say something');
+  }
   assert.equal(act('reseat_passenger', fw.mixup.wrong).kind, 'step');
   assert.equal(s.world.boarding.mixup.to, fw.mixup.to);
 

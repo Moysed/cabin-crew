@@ -919,6 +919,7 @@ renderer.setAnimationLoop((now) => {
   hands.update(dt, time, mrRig ? mrRig.inputs() : simInputs());
   view.update(dt, time);
   airborne(dt, time);
+  view.offer(camera.getWorldPosition(eyesAt), dt, new Set(Object.entries(hands.state()).filter(([, v]) => v.startsWith('held')).map(([id]) => id))); // (the boarding pass held out to me)
   updatePaxLife(time, camera.getWorldPosition(eyesAt), !!view.turbulence, dt, view.speakers(), outside.now.jolt ?? 0); // passengers breathe, blink, look at me
 
   const aimed = interact.hoveredBy('pc');

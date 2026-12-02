@@ -162,7 +162,7 @@ export function createHands({ cabin, interact, camera, lib, hud, state = () => n
   /** Where a thing sits in the hand (mesh space -> grip space). The model's grip if it has one, else a card hold. */
   function holdMatrix(item) {
     const id = item.mesh.userData.model;
-    const g = id && lib?.info(id)?.grip;
+    const g = id && item.kind !== 'pass' && lib?.info(id)?.grip; // (a boarding pass is held up like a card, its face to me, to be read: Mond 2026-12-02)
     const c = item.mesh.userData.centre;
     if (g) {
       const gripM = new THREE.Matrix4().compose(new THREE.Vector3(...g.position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...g.rotation.map(deg))), new THREE.Vector3(1, 1, 1));

@@ -7,7 +7,7 @@
 
 import { Flight, PHASES, searchZones } from './flight.js';
 import { CABIN_PLANS, cabinPlan } from './cabin-plan.js';
-import { createTalk, QUESTIONS } from './talk.js';
+import { createTalk, QUESTIONS, passLine } from './talk.js';
 import { blankTally, crewReport } from './awards.js';
 
 // how long a passenger's answer stays over their head (flight seconds): long enough to read it
@@ -425,7 +425,7 @@ export class CrewSession {
         if (e.run === 'safety_demo') this.world.demo = [];
         if (e.run === 'battery_fire') this.world.fire = { ...this.flight.world.fire, state: 'burning' };
         const fw = this.flight.world;
-        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, since: e.t ?? this.flight.t, checked: { sit: false, stand: false }, wrong: null, to: null, resolved: false, upset: null, over: false };
+        if (e.run === 'seat_mixup') this.world.boarding.mixup = { seat: fw.mixup.seat, since: e.t ?? this.flight.t, checked: { sit: false, stand: false }, onPass: { sit: fw.mixup.wrong === `sit:${fw.mixup.seat}` ? fw.mixup.to : fw.mixup.seat, stand: fw.mixup.wrong === `stand:${fw.mixup.seat}` ? fw.mixup.to : fw.mixup.seat }, wrong: null, to: null, resolved: false, upset: null, over: false }; // (onPass: the seat printed on each pass: the wrong one's was given another seat)
         if (e.run === 'giant_bag') this.world.boarding.bag = { seat: fw.bag.seat, state: 'aisle', since: e.t ?? this.flight.t, takenAt: null, handedAt: null }; // (since, takenAt: when it stood in the aisle, for the queue behind it; handedAt: when the ground staff took it at the door)
         if (e.run === 'cart_service') {
           this.world.service = {
@@ -625,8 +625,21 @@ export class CrewSession {
       }
       if (b.mixup) {
         if (id === 'check_boarding_pass') {
-          b.mixup.checked[target.startsWith('sit:') ? 'sit' : 'stand'] = true;
-          if (b.mixup.checked.sit && b.mixup.checked.stand) b.mixup.wrong = fw.mixup.wrong; // both passes read: now we know
+          const side = target.startsWith('sit:') ? 'sit' : 'stand', X = b.mixup.seat;
+          const figOf = (sd) => (sd === 'sit' ? X : `stand:${X}`); // (the screens' figure: who says it)
+          const first = !b.mixup.checked[side];
+          b.mixup.checked[side] = true;
+          b.mixup.onPass ??= { sit: null, stand: null };
+          b.mixup.onPass[side] ??= target === fw.mixup.wrong ? fw.mixup.to : X; // (what the pass says: the wrong one was given another seat)
+          // out loud (Mond 2026-12-02: "react for real"): the seat on the pass as it is read; once both are read, the one
+          // who got it wrong and the one who was right
+          if (first) this.#say(figOf(side), passLine(figOf(side), 'read', b.mixup.onPass[side]), actor.station);
+          if (b.mixup.checked.sit && b.mixup.checked.stand && !b.mixup.wrong) {
+            b.mixup.wrong = fw.mixup.wrong; // both passes read: now we know
+            const w = fw.mixup.wrong.startsWith('sit:') ? 'sit' : 'stand', r = w === 'sit' ? 'stand' : 'sit';
+            this.#say(figOf(w), passLine(figOf(w), 'wrong', fw.mixup.to), actor.station);
+            this.#say(figOf(r), passLine(figOf(r), 'right'), actor.station);
+          }
         }
         if (id === 'reseat_passenger' && target === fw.mixup.wrong) {
           b.mixup.resolved = true; b.mixup.movedAt = this.flight.t; b.mixup.wrong = fw.mixup.wrong; b.mixup.to = fw.mixup.to;

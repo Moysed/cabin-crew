@@ -448,6 +448,39 @@ const EXIT = {
   ],
 };
 
+// The seat mix-up, out loud (Mond 2026-12-02: "the passenger really hands it over, and reacts"): what they say as they
+// hold their boarding pass out to a crew member who comes up to them, what they say while it is read ({s}: the seat
+// on it), and once both passes are read: the one who read their pass wrong, and the one who was right all along.
+const PASS = {
+  offer: [
+    S("Here's my boarding pass.", 'นี่{k} boarding pass'),
+    S("Here, look. This is my seat.", 'นี่{k} ดูได้เลย ที่นั่ง{i}ตรงนี้'),
+    S('Sorry, could you check this? We both have this seat.', 'ขอโทษ{k} ช่วยดูหน่อยได้ไหม{q} ตั๋วเราสองคนที่นั่งเดียวกัน'),
+  ],
+  read: [
+    S('It says {s}, right?', 'ในตั๋วเขียน {s} ใช่ไหม{q}'),
+    S('{s}. That is what I was given at check-in.', '{s} {k} ได้มาตอนเช็กอินเลย'),
+  ],
+  wrong: [
+    S("Oh! {s}. I read the row wrong. I'm so sorry.", 'อ้าว {s} นี่นา อ่านแถวผิดเอง ขอโทษนะ{q}'),
+    S('Oh no, {s}... Sorry about that, I was in a rush.', 'ตายแล้ว {s} ขอโทษ{k} รีบไปหน่อย'),
+  ],
+  right: [
+    S('See? This one is mine.', 'เห็นไหม{q} ที่นี่ของ{i}'),
+    S('Thank you. I thought I was going mad.', 'ขอบคุณ{k} นึกว่าตัวเองดูผิดซะแล้ว'),
+  ],
+};
+/**
+ * The seat mix-up's words (key: the figure, "1F" sitting or "stand:1F" in the aisle, whose voice it is; kind: offer |
+ * read | wrong | right; seat: the seat on their pass). The same words on every screen: by who they are, not by chance.
+ */
+export function passLine(key, kind, seat = '') {
+  const list = PASS[kind];
+  if (!list) return null;
+  const voice = CAST[castIndex(key)].voice, line = list[hash(key) % list.length];
+  return inVoice({ en: line.en.replace('{s}', seat), th: line.th.replace('{s}', seat) }, voice); // (the seat first: inVoice empties every {x} it has no word for)
+}
+
 // Someone next to the one you are talking to cuts in with their own question (nothing to do about it: people).
 const CUT_IN = {
   boarding: [

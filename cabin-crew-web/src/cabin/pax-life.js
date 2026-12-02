@@ -7,7 +7,7 @@
 // body, an arm and its forearm a vertex belongs to, and where the neck, hips, shoulder and elbow are from that vertex.
 // The offsets are relative, so a model moved to its middle (centred meshes) still bends at its own joints.
 import * as THREE from 'three';
-import { BOOK_BETA, READ_OPEN, POCKET_POSE, EAR_POSE, armPose as seatedArm, bookPlacement } from './pax-props.js';
+import { BOOK_BETA, READ_OPEN, POCKET_POSE, EAR_POSE, GIVE_POSE, armPose as seatedArm, bookPlacement } from './pax-props.js';
 
 /** Shared by every passenger material: the clock, the player's eyes (world) and the turbulence (0 to 1). */
 export const PAX_U = {
@@ -22,6 +22,8 @@ export const PAX_U = {
   paxSettlePick: { value: 0 },
   /** Up to four passengers answering a crew member right now: xyz where they sit (world), w 1 while they speak. */
   paxSpeak: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -9, 0, 0)) },
+  /** One seated passenger holding something out to me (people.js offer): x, z where they sit (world), the arm (+1 left, -1 right), how far out (0 to 1). */
+  paxGive: { value: new THREE.Vector4(0, -9, 0, 0) },
   /** The book that opens (seated-b, pax-props.js bookPlacement): the spine's middle and its axis, then the turn (axis, rad) and shift that carry it open between both hands. */
   paxBookO: { value: new THREE.Vector3() }, paxBookX: { value: new THREE.Vector3(0, 0, 1) },
   paxBookK: { value: new THREE.Vector3(0, 1, 0) }, paxBookPhi: { value: 0 }, paxBookM: { value: new THREE.Vector3() },
@@ -382,6 +384,7 @@ uniform float paxTime, paxTurb, paxForce, paxJolt, paxSettlePick;
 uniform vec3 paxTarget;
 uniform vec3 paxBookO, paxBookX, paxBookK, paxBookM; uniform float paxBookPhi; // (the book that opens: pax-props.js bookPlacement)
 uniform vec4 paxSpeak[4];
+uniform vec4 paxGive;
 attribute vec4 paxW; // head weight, upper body weight, eye (mouth) centre minus y, 1 on an eye, 2 on the lips, 3 inside the mouth
 attribute vec4 paxP; // neck minus position (xyz), hips minus position (y)
 attribute vec4 paxS; // shoulder minus position (xyz), arm side (+1 left, -1 right, 0 not an arm); a walker (paxM 4): paxL
@@ -457,6 +460,9 @@ vec3 paxPose(vec3 p) {
   float e = smoothstep(0.0, 1.8, u) * smoothstep(L, L - 1.8, u) * (1.0 - 0.8 * paxTurb); // turbulence: everyone stops
   use *= e; doze *= e; gaze *= e; talk *= e;
   if (walker) { use = 0.0; doze = 0.0; gaze = 0.0; talk = 0.0; } // on their feet: none of the seated routines
+  // holding something out to me (people.js offer, paxGive): whatever they were doing stops, they look at me
+  float giveMe = walker ? 0.0 : paxGive.w * step(length(paxGive.xy - o.xz), 0.3);
+  use *= 1.0 - giveMe; doze *= 1.0 - giveMe; gaze *= 1.0 - giveMe; talk *= 1.0 - giveMe;
 
   // ---- settling in (Mond 2026-11-25: "when passengers just sat, change the behavior, gradually: grabbing the phone,
   // grabbing a book"): from the second they sat down (people.js: paxWalk.x on this clock, paxWalk.y 1; the aisle knows
@@ -562,7 +568,7 @@ vec3 paxPose(vec3 p) {
   #endif
   // a jolt: every head snaps down then back (later for some), and in the air it rattles about
   float jl = paxJolt * (0.7 + 0.6 * h2);
-  float w = max(near * front * attn * (1.0 - doze), speak) * step(paxForce, 0.5) * (1.0 - earW) * (1.0 - max(air, min(1.0, jl * 2.0))); // (a forced pose for pictures: nobody looks at the camera)
+  float w = max(max(near * front * attn * (1.0 - doze), speak), giveMe) * step(paxForce, 0.5) * (1.0 - earW) * (1.0 - max(air, min(1.0, jl * 2.0))); // (a forced pose for pictures: nobody looks at the camera)
   yaw = mix(yaw, clamp(atan(d.x, d.z), -1.15, 1.15), w);
   pitch = mix(pitch, clamp(-atan(d.y, max(dist, 0.2)), -0.5, 0.35), w);
   roll *= 1.0 - w;
@@ -633,6 +639,9 @@ vec3 paxPose(vec3 p) {
     sp += jl * -0.7; sy += jl * 0.35; eb += jl * -0.5;
     sp += air * (-1.5 + 0.7 * sin(t * 13.0 + ph + s * 1.7)); sy += air * (0.7 + 0.4 * sin(t * 9.0 + ph * 2.0 + s));
     eb += air * (-0.9 + 0.6 * sin(t * 15.0 + ph + s));
+    // holding something out to me (the boarding pass): this arm, eased in over whatever else it was doing
+    float gv = giveMe * step(0.5, s * paxGive.z);
+    sp = mix(sp, ${f(GIVE_POSE.sp)}, gv); sy = mix(sy, ${f(GIVE_POSE.sy)}, gv); eb = mix(eb, ${f(GIVE_POSE.eb)}, gv);
     vec3 base = bud ? p + paxM.yzw : p; // (an earbud: in the fingers, paxM.yzw on from the ear)
     vec3 sh = base + paxS.xyz, el = base + paxE.xyz, qa = bud ? q + paxM.yzw : q;
     if (paxM.x > 7.0) qa = mix(el + vec3(-0.08 * s, -0.024, 0.26), qa, show); // (the phone or the book: in the hand, or not yet: shrunk into it)

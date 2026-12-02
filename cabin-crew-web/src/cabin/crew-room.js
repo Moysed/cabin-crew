@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { BRIDGE, CREW_ROOM, ROOM_SPOT, ROOM_CARD, STATIONS, BRIDGE_STUB as STUB, bridgeCut, BRIDGE_DARK } from './layout.js';
 import { PALETTE, canvasPlane, text } from './build.js';
 import { HEAD_ON_NECK } from '../crew-avatar.js';
+import { crewLook, dressCrew } from '../crew-look.js';
 import { MAT, matrixAt, colourBox } from './models.js';
 import { t, L, lang } from '../i18n.js';
 import { C, BOARD, SANS, drawIcon, drawMark, fontsReady } from '../brand.js';
@@ -607,8 +608,9 @@ export function createCrewRoom(cabin, lib, parent) {
     const g = new THREE.Group();
     const p = ROOM_SPOT[st];
     if (lib) {
-      const body = lib.mesh('crew-body');
-      const head = lib.mesh('crew-head');
+      const look = crewLook(`helper:${st}`); // (each their own hair, eyes, skin and face)
+      const body = dressCrew(lib.mesh('crew-f-body'), look);
+      const head = dressCrew(lib.mesh('crew-f-head'), look, { head: true });
       head.position.set(0, 1.6, HEAD_ON_NECK); // (its origin is the eyes: forward onto the neck)
       g.add(body, head);
     } else {

@@ -57,7 +57,9 @@ export default async function (page) {
     if (side === 'sit') { await hide(); await page.shot('boarding-1-pass'); }
     await page.waitFor(`game.state.flight.world.boarding.mixup.checked.${side}`, 2000);
     await page.wait(200);
-    check((await json('game.hands()')).right === null, `${side}: read, the pass goes back to its passenger`);
+    check((await json('game.hands()')).right === id, `${side}: read, it is still in my hand until I give it back`); // (Mond 2026-12-02: handed over for real)
+    await hand('right', { head: [0, -0.04, -0.3], grip: false }); await page.wait(200);
+    check((await json('game.hands()')).right === null, `${side}: let go, the pass goes back to its passenger`);
     await hand('right', null);
   }
   check((await json('game.state.flight.world.boarding.mixup.wrong')) === fw.mixup.wrong, 'both read: the room knows who is in the wrong seat');

@@ -15,6 +15,7 @@ import { PALETTE, canvasPlane, text } from './build.js';
 import { MAT, matrixAt, colourBox, hitBox, hitShape } from './models.js';
 import { bagGeometries, bigCaseGeometry, BIG_CASE, BIG_CASE_TAG } from './bags.js';
 import { packWalk, paxInstance, posePoint, walkerVertex, PAX_U } from './pax-life.js';
+import { armPose as seatedArmPose, handAt as seatedHandAt, GIVE_POSE } from './pax-props.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from '../i18n.js';
 import { castIndex } from '../../../cabin-crew-core/src/talk.js';
@@ -1233,6 +1234,15 @@ function createPeopleDraw(lib, root, binPoint) {
     bodyMesh(look, fig) {
       const m = lib.put(lib.mesh(look, { own: true, centred: true }), { x: fig.x, y: 0, z: fig.z }, SEAT_YAW);
       if (look === CHILD_STAND) m.scale.multiplyScalar(CHILD_K);
+      if (!SEATED.has(look)) { // standing still: an arm pose of their own (paxStow: handing over the boarding pass, people.js offer)
+        const g = m.geometry.clone(), n = g.attributes.position.count;
+        const wk = new Float32Array(n * 4); for (let i = 0; i < n; i++) wk[i * 4 + 3] = 1; // (as with no attribute: standing still, g = 1)
+        g.setAttribute('paxWalk', new THREE.BufferAttribute(wk, 4));
+        g.setAttribute('paxStow', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+        g.setAttribute('paxStow2', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+        m.geometry = g;
+        if (m.userData.outline) m.userData.outline.geometry = g;
+      }
       if (SEATED.has(look)) { // settling in as the instanced ones do (one paxWalk per vertex: it is not instanced), or they would jump to their routine as they glow
         const g = m.geometry.clone();
         g.setAttribute('paxWalk', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4));
@@ -1250,13 +1260,92 @@ function createPeopleDraw(lib, root, binPoint) {
       for (let i = 0; i < a.count; i++) a.setXY(i, x, y);
       a.needsUpdate = true;
     },
-    /** The boarding pass a passenger holds up (read: paler green). */
+    /**
+     * The boarding pass a passenger holds (read: paler green). Its seat is printed on both faces once it has been read
+     * (m.userData.print(seat): the room knows it from then on, session.js onPass).
+     */
     passMesh(p, fig, read) {
       const m = lib.mesh('boarding-pass', { own: true });
       m.position.set(p.x, p.y, p.z);
       m.rotation.y = fig.standing ? SEAT_YAW : (fig.x < 0 ? Math.PI / 2 : -Math.PI / 2);
+      m.userData.paper = m.material.color.clone(); // (its own colour: people.js greens it once read)
       if (read) m.material.color.set('#bfe3c8');
+      // printed all over, both sides (Mond 2026-12-02: "the boarding pass must be readable"): who, the flight, from and
+      // to, the gate and boarding time, and the seat, big, in the body and on the stub. Held up 30 cm from the eyes in a
+      // headset the seat reads at a glance and the rest when you look (3,000 px a metre: 450 x 270 for the card).
+      const W = 0.15, H = 0.09;
+      const faces = [1, -1].map((side) => {
+        const c = canvasPlane(W, H, { ppm: 3000, lit: true, transparent: false });
+        c.mesh.position.set(0, 0, side * 0.0066); // (just off the paper, over the model's own band and stub)
+        if (side < 0) c.mesh.rotation.y = Math.PI;
+        c.mesh.raycast = () => {};
+        m.add(c.mesh);
+        return c;
+      });
+      m.userData.print = (p) => {
+        if (!p) { for (const c of faces) c.mesh.visible = false; return; }
+        const key = JSON.stringify(p);
+        for (const c of faces) {
+          c.mesh.visible = true;
+          c.draw(key, (ctx, px) => {
+            const ink = '#1d232a', dim = '#5d6570', navy = '#2f5586', coral = '#e8674a', paper = '#f6f3ea';
+            const L = { size: px(0.0052), color: dim, weight: 700, align: 'left' }, V = (size) => ({ size: px(size), color: ink, weight: 800, align: 'left' });
+            const stub = 0.116;
+            ctx.fillStyle = paper; ctx.fillRect(0, 0, px(W), px(H));
+            ctx.fillStyle = navy; ctx.fillRect(0, 0, px(stub), px(0.019));
+            ctx.fillStyle = coral; ctx.fillRect(px(stub), 0, px(W - stub), px(H));
+            ctx.strokeStyle = 'rgba(29,35,42,0.35)'; ctx.setLineDash([px(0.002), px(0.0015)]); ctx.lineWidth = px(0.0006);
+            ctx.beginPath(); ctx.moveTo(px(stub), 0); ctx.lineTo(px(stub), px(H)); ctx.stroke(); ctx.setLineDash([]);
+            text(ctx, 'FORTAL AIRWAYS', px(0.006), px(0.0098), { size: px(0.0058), color: '#ffffff', weight: 800, align: 'left' });
+            text(ctx, 'BOARDING PASS', px(stub - 0.005), px(0.0098), { size: px(0.0042), color: '#dfe6f2', weight: 700, align: 'right' });
+            text(ctx, 'NAME', px(0.006), px(0.026), L);
+            text(ctx, p.name, px(0.006), px(0.0335), V(0.0068));
+            text(ctx, 'FROM', px(0.006), px(0.043), L); text(ctx, 'TO', px(0.046), px(0.043), L);
+            text(ctx, p.from, px(0.006), px(0.054), V(0.0125)); text(ctx, '>', px(0.036), px(0.054), { ...V(0.009), color: dim });
+            text(ctx, p.to, px(0.046), px(0.054), V(0.0125));
+            text(ctx, 'SEAT', px(0.081), px(0.043), L);
+            text(ctx, p.seat, px(0.081), px(0.056), V(0.0185));
+            text(ctx, 'FLIGHT', px(0.006), px(0.069), L); text(ctx, 'GATE', px(0.04), px(0.069), L); text(ctx, 'BOARDING', px(0.066), px(0.069), L);
+            text(ctx, p.flight, px(0.006), px(0.0785), V(0.0068)); text(ctx, p.gate, px(0.04), px(0.0785), V(0.0068)); text(ctx, p.time, px(0.066), px(0.0785), V(0.0068));
+            const sx = stub + (W - stub) / 2;
+            text(ctx, 'SEAT', px(sx), px(0.026), { size: px(0.0055), color: '#fff2ec', weight: 700 });
+            text(ctx, p.seat, px(sx), px(0.044), { size: px(0.0165), color: '#ffffff', weight: 800 });
+            text(ctx, p.flight, px(sx), px(0.062), { size: px(0.0055), color: '#fff2ec', weight: 700 });
+            text(ctx, `${p.from} > ${p.to}`, px(sx), px(0.072), { size: px(0.0055), color: '#fff2ec', weight: 700 });
+          });
+        }
+      };
+      m.userData.print(null);
       return m;
+    },
+    /** A standing passenger's own body (bodyMesh) turned to face yaw, and its arms posed (stow, as stow.js gives them; null: their own). */
+    poseStanding(m, look, fig, yaw, stow) {
+      lib.put(m, { x: fig.x, y: 0, z: fig.z }, yaw, look === CHILD_STAND ? CHILD_K : 1);
+      const inst = paxInstance(null, stow, 1, 0);
+      for (const [name, v] of [['paxStow', inst.s], ['paxStow2', inst.s2]]) {
+        const a = m.geometry.attributes[name];
+        if (!a) return null;
+        for (let i = 0; i < a.count; i++) a.setXYZW(i, v[0], v[1], v[2], v[3]);
+        a.needsUpdate = true;
+      }
+      // the left hand (+1, the one that holds the pass), in the cabin: the shader's own sums on their rig
+      const rig = ims.get(look)?.geometry.userData.paxJoints;
+      if (!rig?.[1]) return null;
+      const { p } = posePoint(rig, { ...inst, w: [inst.w[0], inst.w[1], inst.w[2], 1] }, { arm: 1, at: rig[1].C }, { turb: PAX_U.paxTurb.value, jolt: PAX_U.paxJolt.value });
+      m.updateMatrixWorld();
+      const c = m.userData.centre ?? new THREE.Vector3();
+      return m.localToWorld(new THREE.Vector3(p[0] - c.x, p[1] - c.y, p[2] - c.z));
+    },
+    /** A seated passenger's own body (bodyMesh): the hand of arm s with that arm held out by amt (GIVE_POSE), in the world. */
+    seatedGiveHand(m, look, s, amt) {
+      const so = lib.sockets(look);
+      if (!so?.shoulderL) return null;
+      const arm = { shoulder: so.shoulderL, elbow: so.elbowL, wrist: so.wristL };
+      const pose = { sp: GIVE_POSE.sp * amt, sy: GIVE_POSE.sy * amt, eb: GIVE_POSE.eb * amt };
+      const h = seatedHandAt(arm, s).applyMatrix4(seatedArmPose(arm, s, pose));
+      m.updateMatrixWorld();
+      const c = m.userData.centre ?? new THREE.Vector3();
+      return m.localToWorld(h.sub(c));
     },
     /** An open belt on a lap. */
     beltMesh(p) { return lib.put(lib.mesh('belt-open', { own: true }), p, SEAT_YAW); },
