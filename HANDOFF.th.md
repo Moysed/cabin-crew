@@ -4,11 +4,13 @@
 ไฟล์นี้บอกว่าตอนนี้อะไรรันอยู่ อะไรเพิ่งทำเสร็จ เช็กยังไง และเหลืออะไร
 ภาพรวมพร้อมรูป: เปิด `handoff/index.html`
 
-เวอร์ชันที่ใช้งานอยู่: https://cabin-crew.order-in.workers.dev (version `f857f572` deploy วันที่ 2 ธ.ค. 2026)
+- เวอร์ชันที่ใช้งานอยู่: https://cabin-crew.order-in.workers.dev deploy โดย CI จาก `main`
+- Repo (public): https://github.com/Moysed/cabin-crew ดูผล CI ที่ https://github.com/Moysed/cabin-crew/actions
+- `main` คือของที่ใช้งานอยู่ งานในหัวข้อ "เพิ่งทำเสร็จ" commit แล้วทั้งหมด (`ec764df`) เพิ่ม CI ใน `7755a9a`
+  แก้ใน `35cf9e1` (รอบแรกที่เขียวครบ: test, build, deploy, เช็กเว็บ)
 
-> **ก่อนเริ่ม: เวอร์ชันที่ใช้งานอยู่ใหม่กว่า git** งานในหัวข้อ "เพิ่งทำเสร็จ" ทั้งหมดถูก deploy จากไฟล์ที่ยังไม่ได้ commit
-> (`git status` มีไฟล์แก้และไฟล์ใหม่ราว 25 ไฟล์) ให้พี่ Mond commit ก่อน ให้ `main` ตรงกับของที่ใช้งานอยู่
-> อย่าเริ่มจาก commit `a4e7a4e` โดยคิดว่าเป็นของล่าสุด
+**วิธีทำงานใน repo นี้ (ฉบับย่อ):** แตก branch จาก `main` push branch ตัวเอง เปิด pull request รอ check
+`Test and build` เขียว พี่ Mond approve แล้ว merge การ merge จะ deploy ขึ้นเว็บจริงเอง push เข้า `main` ตรงไม่ได้
 
 ---
 
@@ -37,7 +39,7 @@
 | เช็ก | คำสั่ง (รันในโฟลเดอร์ที่ระบุ) | ผลที่ควรได้ |
 |---|---|---|
 | Unit test core | `cabin-crew-core`: `node --test test/*.test.mjs` | ผ่าน 99 |
-| Unit test เว็บ | `cabin-crew-web`: `node --test test/*.test.mjs` | ผ่าน 40 |
+| Unit test เว็บ | `cabin-crew-web`: `node --test test/*.test.mjs` (**ต้องเปิด dev server ไว้**: `room.test.mjs` เล่นห้องผ่าน WebSocket ที่ :5175 และ `.dev.vars` ต้องมี `CC_DEV=on`) | ผ่าน 40 |
 | Build | `cabin-crew-web`: `npx vite build` | built |
 | Browser probe | `cabin-crew-web`: `CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=th" test/browser/<probe>.cdp.mjs "../.tmp/<ชื่อ>"` | `... ok` / `PASSED` และมีภาพในโฟลเดอร์ผลลัพธ์ |
 
@@ -119,14 +121,31 @@ avatar ของผู้เล่นคนอื่น (และ crew ผู�
 
 ## 6. CI: push แล้ว build เอง merge เข้า main แล้ว deploy เอง
 
-`.github/workflows/ci.yml` (GitHub Actions) ทุกครั้งที่ push หรือเปิด pull request จะรัน core test, web test และ build
-ถ้า push เข้า `main` แล้วผ่าน จะ deploy ขึ้น Cloudflare แล้วเช็กว่าเว็บตอบ ทำงานบน branch ของตัวเอง เปิด pull request
-รอ CI เขียวแล้วค่อย merge การ merge คือการ deploy browser probe ไม่ได้รันใน CI (ต้องใช้ Edge กับ GPU)
-ให้รัน probe ที่เกี่ยวกับงานตัวเองในเครื่องก่อน merge
+`.github/workflows/ci.yml` (GitHub Actions) ใช้งานจริงและเขียวตั้งแต่ `35cf9e1`
+
+| เมื่อไหร่ | รันอะไร |
+|---|---|
+| ทุก push ทุก pull request | **Test and build**: core test แล้ว web test (เปิด dev server ที่ :5175 พร้อม `CC_DEV=on` ให้เอง) แล้ว build |
+| push หรือ merge เข้า `main` หลัง Test and build ผ่าน | **Deploy to Cloudflare**: build, `wrangler deploy` แล้วเช็กว่าเว็บตอบ 200 |
+| ปุ่ม "Run workflow" ในหน้า Actions | เหมือนกัน แต่กดเอง (deploy `main` ซ้ำ) |
+
+`main` ถูกล็อกไว้: งานเข้าได้ทาง pull request เท่านั้น ต้องให้พี่ Mond approve (push เพิ่มหลัง approve ต้อง approve ใหม่)
+check `Test and build` ต้องเขียว และ branch ต้องอัปเดตตาม `main` แล้ว
+
+ขั้นตอนของน้อง:
+1. `git switch -c <ชื่อ>/<งาน>` (เช่น `nam/pass-offer-quest`) ทำงาน commit ทีละน้อย
+2. รัน test และ browser probe ของส่วนที่แก้**ในเครื่องตัวเอง** (CI ไม่รัน probe เพราะต้องใช้ Edge กับ GPU) แล้วเปิดดูภาพ
+3. `git push -u origin <branch>` เปิด pull request เข้า `main` เขียนว่าแก้อะไรพร้อมแนบภาพ
+4. check แดง: เปิดดูในหน้า Actions อ่าน step ที่พัง แก้ แล้ว push ใหม่
+5. เขียวและ approve แล้ว: merge รอ job deploy เสร็จ แล้วเปิด URL จริงเช็กว่างานตัวเองขึ้นแล้ว
+
+token กับ account id ของ Cloudflare เก็บเป็น repository secret (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
+key ของตัวเกม (ElevenLabs ฯลฯ) อยู่บน Cloudflare ห้ามใส่ key ใด ๆ ลง repo เพราะ repo เป็น public
 
 ## 7. กติกาของ repo นี้
 
 - commit เล็กและตรงไปตรงมา ห้าม `git push --force` ห้าม `git commit --amend` ห้ามใช้ `git stash` ซ่อนงาน
+- repo เป็น public: ห้ามมี key รหัสผ่าน token หรือไฟล์ `.env` ใน commit (`.dev.vars` กับ `.env*` อยู่ใน gitignore แล้ว)
 - deploy ผ่าน CI เท่านั้น (merge เข้า `main`) ห้าม deploy มือจากเครื่องตัวเอง ถ้า CI พังให้บอกพี่ Mond
   merge แล้วเปิด URL เช็กว่างานตัวเองขึ้นจริง
 - ข้อความภาษาไทยใน data: ห้ามมีจุลภาค ห้ามมีจุดกลาง (core test เช็กอยู่)

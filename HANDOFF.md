@@ -4,11 +4,14 @@ For the intern devs picking this up. Start with `README.md` (what the repo is) a
 the room talk). This file covers what is running now, what was just built, how to check it, and what is left.
 Visual overview with screenshots: open `handoff/index.html`. Thai version of this file: `HANDOFF.th.md`.
 
-Live build: https://cabin-crew.order-in.workers.dev (version `f857f572`, deployed 2026-12-02).
+- Live build: https://cabin-crew.order-in.workers.dev, deployed by CI from `main`.
+- Repo (public): https://github.com/Moysed/cabin-crew. CI runs: https://github.com/Moysed/cabin-crew/actions
+- `main` is what is live. Everything in "Just built" is committed (`ec764df`), CI added in `7755a9a`, fixed in `35cf9e1`
+  (the first green run: tests, build, deploy, site check).
 
-> **Before you start: the live build is ahead of git.** Everything below under "Just built" was deployed from
-> uncommitted files (`git status` shows ~25 changed / new files). Ask Mond to commit them first, so `main` matches
-> what is live. Do not start from `a4e7a4e` thinking it is current.
+**How you work here (short version):** branch off `main`, push your branch, open a pull request, wait for the
+`Test and build` check to go green, Mond approves, merge. The merge deploys to the live site by itself. You cannot push
+to `main` directly.
 
 ---
 
@@ -38,7 +41,7 @@ them to `assets/models/` with cache hashes). Never edit `cabin-crew-web/assets/m
 | Check | Command (from the folder named) | Expect |
 |---|---|---|
 | Core unit tests | `cabin-crew-core`: `node --test test/*.test.mjs` | 99 pass |
-| Web unit tests | `cabin-crew-web`: `node --test test/*.test.mjs` | 40 pass |
+| Web unit tests | `cabin-crew-web`: `node --test test/*.test.mjs` (**the dev server must be running**: `room.test.mjs` plays the room over WebSockets on :5175, and `.dev.vars` must hold `CC_DEV=on`) | 40 pass |
 | Build | `cabin-crew-web`: `npx vite build` | built |
 | Browser probe | `cabin-crew-web`: `CDP_GPU=1 node test/tools/cdp.mjs "http://localhost:5175/?offline=1&lang=th" test/browser/<probe>.cdp.mjs "../.tmp/<name>"` | `... ok` / `PASSED`, screenshots in the out dir |
 
@@ -122,14 +125,32 @@ Next features:
 
 ## 6. CI: push and it builds, merge to main and it deploys
 
-`.github/workflows/ci.yml` (GitHub Actions). Every push and pull request runs the core tests, the web tests and the
-build. A push to `main` that passes deploys to Cloudflare and checks the site answers. Work on a branch, open a pull
-request, merge when CI is green: merging is deploying. The browser probes do not run in CI (they need Edge with a
-GPU), so run the ones for your change locally before you merge.
+`.github/workflows/ci.yml` (GitHub Actions), live and green since `35cf9e1`.
+
+| When | What runs |
+|---|---|
+| Any push, any pull request | **Test and build**: core tests, then the web tests with a dev server started on :5175 (`CC_DEV=on`), then the build |
+| Push / merge to `main`, after Test and build passes | **Deploy to Cloudflare**: build, `wrangler deploy`, then checks the live site answers 200 |
+| "Run workflow" button on the Actions page | the same, by hand (deploys `main` again) |
+
+`main` is protected: changes come in by pull request only, need Mond's approval (a new push after approval needs a new
+one), and need the `Test and build` check green and the branch up to date with `main`.
+
+Your loop:
+1. `git switch -c <you>/<what>` (e.g. `nam/pass-offer-quest`), work, commit small.
+2. Run the tests and the browser probes for what you changed **locally** (CI does not run the probes: they need Edge
+   with a GPU). Look at the screenshots.
+3. `git push -u origin <branch>`, open a pull request into `main`, say what you changed and paste a screenshot.
+4. Red check: open it on the Actions page, read the failing step, fix, push again.
+5. Green and approved: merge. Wait for the deploy job, then open the live URL and check your change is there.
+
+The Cloudflare token and account id are repository secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`); the
+game's own keys (ElevenLabs ...) live on Cloudflare. Never put a key in the repo: it is public.
 
 ## 7. Rules of this repo
 
 - Small, honest commits; never `git push --force`, never `git commit --amend`, never `git stash` work away.
+- The repo is public: no keys, passwords, tokens or `.env` files in commits. `.dev.vars` and `.env*` are gitignored.
 - Deploys go through CI (merge to `main`). Never deploy by hand from your machine; if CI is broken, tell Mond.
   After a merge, open the live URL and check your change is there.
 - Thai text in data: no commas, no middle dot (core tests check this).

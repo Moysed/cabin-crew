@@ -94,8 +94,8 @@
     <h1>ความคืบหน้า ณ วันที่ 2 ธ.ค. 2026</h1>
     <p>เกม WebXR แบบ co-op สำหรับ Meta Quest 3 ผู้เล่นเป็นลูกเรือของเที่ยวบินหนึ่ง ตั้งแต่บรีฟในห้องลูกเรือจนสรุปหลังบิน ขั้นตอนจริงของลูกเรือคือตัวเกม</p>
     <div class="meta">
-      <span><span class="pill live">ใช้งานอยู่</span> <a href="https://cabin-crew.order-in.workers.dev">cabin-crew.order-in.workers.dev</a> · version f857f572</span>
-      <span><span class="pill warn">ยังไม่ commit</span> งานวันนี้ยังไม่อยู่ใน git</span>
+      <span><span class="pill live">ใช้งานอยู่</span> <a href="https://cabin-crew.order-in.workers.dev">cabin-crew.order-in.workers.dev</a> · deploy โดย CI จาก main</span>
+      <span><span class="pill live">CI เขียว</span> <a href="https://github.com/Moysed/cabin-crew/actions">GitHub Actions</a> · <a href="https://github.com/Moysed/cabin-crew">Moysed/cabin-crew</a> (public)</span>
       <span>วิธีรับงานต่อ: <a href="../HANDOFF.th.md">HANDOFF.th.md</a> · <a href="../HANDOFF.md">HANDOFF.md</a></span>
     </div>
   </div>
@@ -103,7 +103,7 @@
 
 <main class="wrap">
 
-  <div class="note"><b>อ่านก่อน:</b> เวอร์ชันที่ใช้งานอยู่ deploy จากไฟล์ที่ยังไม่ได้ commit (ราว 25 ไฟล์) ให้พี่ Mond commit ก่อน แล้วค่อยเริ่มงานต่อจาก <code>main</code></div>
+  <div class="note"><b>วิธีทำงาน:</b> แตก branch จาก <code>main</code> → push → เปิด pull request → รอ check <code>Test and build</code> เขียว → พี่ Mond approve → merge แล้ว CI deploy ขึ้นเว็บจริงเอง push เข้า <code>main</code> ตรงไม่ได้</div>
 
   <section>
     <h2>เที่ยวบินหนึ่งเที่ยว ทีละช่วง</h2>
@@ -175,7 +175,7 @@
 
   <section>
     <h2>ใหม่วันนี้ (2 ธ.ค.)</h2>
-    <p class="sub">deploy แล้ว ดูจากภาพบนเดสก์ท็อปเท่านั้น ยังไม่ได้ลองในแว่น</p>
+    <p class="sub">อยู่ใน <code>main</code> แล้ว (commit <code>ec764df</code>) ดูจากภาพบนเดสก์ท็อปเท่านั้น ยังไม่ได้ลองในแว่น</p>
     <div class="new">
       <div class="card">
         <img src="img/pass-handover.jpg" alt="ผู้โดยสารยื่น boarding pass และพูด">
@@ -221,11 +221,12 @@
 
   <section>
     <h2>ผลเช็กล่าสุด</h2>
-    <p class="sub">รันวันที่ 2 ธ.ค. 2026 บนเครื่องพี่ Mond</p>
+    <p class="sub">รันวันที่ 2 ธ.ค. 2026 บนเครื่องพี่ Mond และใน CI (GitHub Actions)</p>
     <table>
       <tr><th>เช็ก</th><th>ผล</th><th>หมายเหตุ</th></tr>
       <tr><td>Unit test core</td><td class="ok">99 / 99 ผ่าน</td><td><code>cabin-crew-core</code></td></tr>
-      <tr><td>Unit test เว็บ</td><td class="ok">40 / 40 ผ่าน</td><td><code>cabin-crew-web</code></td></tr>
+      <tr><td>Unit test เว็บ</td><td class="ok">40 / 40 ผ่าน</td><td><code>cabin-crew-web</code> ต้องเปิด dev server ไว้ (room test คุยผ่าน WebSocket)</td></tr>
+      <tr><td>CI: Test and build → Deploy → เช็กเว็บ</td><td class="ok">เขียวครบ</td><td>run แรกที่ผ่าน: commit <code>35cf9e1</code></td></tr>
       <tr><td>Build</td><td class="ok">ผ่าน</td><td><code>npx vite build</code></td></tr>
       <tr><td>Probe ยื่นบัตร / หยิบบัตรด้วยมือ / หน้า crew</td><td class="ok">ผ่าน</td><td><code>offline-pass-offer</code> <code>offline-boarding-hands</code> <code>offline-crew-looks</code></td></tr>
       <tr><td>Probe ผู้โดยสาร</td><td class="bad">ไม่ผ่าน</td><td><code>offline-passengers</code> ค้างที่นับคนนั่งครบ 30 คน ปิดฟีเจอร์ใหม่แล้วก็ยังพัง ต้องหาสาเหตุ</td></tr>
