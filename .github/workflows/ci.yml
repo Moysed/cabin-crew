@@ -1,0 +1,99 @@
+# Cabin Crew CI: every push and pull request is tested and built; a push to main that passes is deployed to
+# Cloudflare (https://cabin-crew.order-in.workers.dev). Mond 2026-12-02: "when the interns push, build and deploy
+# automatically".
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token from the "Edit Cloudflare Workers" template, on Mond's account
+#   CLOUDFLARE_ACCOUNT_ID  Mond's Cloudflare account id
+# The worker's own secrets (ELEVENLABS_API_KEY ...) live on Cloudflare and are kept by every deploy: never put them here.
+#
+# Not run here: the browser probes (test/browser/*.cdp.mjs). They need Edge with a GPU; run them on a dev machine.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch: # (the Run workflow button: deploys main again by hand)
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cabin-crew-web/package-lock.json
+
+      - name: Core tests (rules, procedures, events)
+        working-directory: cabin-crew-core
+        run: node --test test/*.test.mjs
+
+      - name: Install
+        working-directory: cabin-crew-web
+        run: npm ci
+
+      - name: Web tests
+        working-directory: cabin-crew-web
+        run: node --test test/*.test.mjs
+
+      - name: Build
+        working-directory: cabin-crew-web
+        run: npx vite build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: cabin-crew-web/dist
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production # (Settings > Environments: Mond can require his approval before each deploy here)
+      url: https://cabin-crew.order-in.workers.dev
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false # (never cut a deploy off half way)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cabin-crew-web/package-lock.json
+
+      - name: Install
+        working-directory: cabin-crew-web
+        run: npm ci
+
+      - name: Build and deploy
+        working-directory: cabin-crew-web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx vite build
+          npx wrangler deploy
+
+      - name: Check the live site answers
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://cabin-crew.order-in.workers.dev/) && [ "$code" = 200 ] && echo "live: $code" && exit 0
+            sleep 5
+          done
+          echo "the site did not answer 200 after deploy (last: $code)"; exit 1

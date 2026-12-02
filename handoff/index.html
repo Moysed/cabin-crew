@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin Crew — ความคืบหน้า (2 ธ.ค. 2026)</title>
+<style>
+  @font-face { font-family: "Cabin Sans"; font-weight: 400; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-thai-400-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+  @font-face { font-family: "Cabin Sans"; font-weight: 400; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Cabin Sans"; font-weight: 600; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-thai-600-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+  @font-face { font-family: "Cabin Sans"; font-weight: 600; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Cabin Sans"; font-weight: 700; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-thai-700-normal.woff2") format("woff2"); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+  @font-face { font-family: "Cabin Sans"; font-weight: 700; src: url("../cabin-crew-web/assets/fonts/noto-sans-thai-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Cabin Board"; font-weight: 800; src: url("../cabin-crew-web/assets/fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2"); }
+
+  :root {
+    --navy: #0f1c33; --navy2: #162845; --ink: #1d232a; --dim: #5d6570; --paper: #f6f3ea; --line: #e2dccd;
+    --coral: #e8674a; --amber: #ffbf2e; --green: #2f8f5b; --red: #c2412d; --blue: #2f5586;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.65 "Cabin Sans", "Leelawadee UI", system-ui, sans-serif; }
+  a { color: var(--blue); }
+  code { font: 500 0.88em/1.4 ui-monospace, Consolas, monospace; background: #ece6d6; padding: 1px 5px; border-radius: 4px; }
+
+  header { background: var(--navy); color: #f3ead7; }
+  .bar { height: 4px; background: var(--coral); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header .wrap { padding-top: 28px; padding-bottom: 28px; }
+  .brand { font: 800 15px/1 "Cabin Board", sans-serif; letter-spacing: 0.12em; color: #aab6c8; }
+  h1 { font: 700 34px/1.25 "Cabin Sans", sans-serif; margin: 8px 0 6px; }
+  header p { margin: 0; color: #c9d1dc; max-width: 760px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font-size: 14px; }
+  .meta a { color: #f3ead7; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .pill.live { background: #1f4d39; color: #bfe8cf; }
+  .pill.warn { background: #5a3a12; color: #ffd99a; }
+  .pill.todo { background: #ece6d6; color: var(--dim); }
+
+  main section { padding: 40px 0 8px; }
+  h2 { font: 700 23px/1.3 "Cabin Sans", sans-serif; margin: 0 0 6px; }
+  h2 + .sub { color: var(--dim); margin: 0 0 20px; }
+  h3 { font: 700 17px/1.35 "Cabin Sans", sans-serif; margin: 0 0 6px; }
+
+  .note { border-left: 4px solid var(--amber); background: #fff7e2; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 28px; }
+  .note b { color: #7a4d00; }
+
+  /* the flight, phase by phase */
+  .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+  .flow li { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .flow img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #ddd; }
+  .flow .t { padding: 12px 14px 14px; }
+  .flow .n { font: 700 13.5px/1.2 "Cabin Sans", sans-serif; color: var(--coral); } /* (Thai: no letter-spacing, it detaches the marks) */
+  .flow p { margin: 4px 0 0; color: var(--dim); font-size: 14.5px; }
+
+  /* what exists */
+  .have { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 32px; }
+  .have h3 { margin-top: 14px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .have ul { margin: 6px 0 0; padding-left: 18px; }
+  .have li { margin: 3px 0; }
+
+  /* new today */
+  .new { display: grid; gap: 22px; }
+  .card { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card .t { padding: 18px 20px; }
+  .card ol, .card ul { margin: 8px 0 0; padding-left: 20px; }
+  .card li { margin: 3px 0; }
+  .files { margin-top: 10px; font-size: 13.5px; color: var(--dim); }
+  @media (max-width: 760px) { .card { grid-template-columns: 1fr; } h1 { font-size: 27px; } }
+
+  /* checks */
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #efe9da; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .ok { color: var(--green); font-weight: 600; }
+  .bad { color: var(--red); font-weight: 600; }
+  .na { color: var(--dim); font-weight: 600; }
+
+  /* left to do */
+  .todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .todo div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .todo ol { margin: 6px 0 0; padding-left: 20px; }
+  .todo li { margin: 4px 0; }
+
+  footer { margin: 48px 0 0; padding: 22px 0 36px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"></div>
+  <div class="wrap">
+    <div class="brand">FORTAL AIRWAYS · CABIN CREW</div>
+    <h1>ความคืบหน้า ณ วันที่ 2 ธ.ค. 2026</h1>
+    <p>เกม WebXR แบบ co-op สำหรับ Meta Quest 3 ผู้เล่นเป็นลูกเรือของเที่ยวบินหนึ่ง ตั้งแต่บรีฟในห้องลูกเรือจนสรุปหลังบิน ขั้นตอนจริงของลูกเรือคือตัวเกม</p>
+    <div class="meta">
+      <span><span class="pill live">ใช้งานอยู่</span> <a href="https://cabin-crew.order-in.workers.dev">cabin-crew.order-in.workers.dev</a> · version f857f572</span>
+      <span><span class="pill warn">ยังไม่ commit</span> งานวันนี้ยังไม่อยู่ใน git</span>
+      <span>วิธีรับงานต่อ: <a href="../HANDOFF.th.md">HANDOFF.th.md</a> · <a href="../HANDOFF.md">HANDOFF.md</a></span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="note"><b>อ่านก่อน:</b> เวอร์ชันที่ใช้งานอยู่ deploy จากไฟล์ที่ยังไม่ได้ commit (ราว 25 ไฟล์) ให้พี่ Mond commit ก่อน แล้วค่อยเริ่มงานต่อจาก <code>main</code></div>
+
+  <section>
+    <h2>เที่ยวบินหนึ่งเที่ยว ทีละช่วง</h2>
+    <p class="sub">ภาพจากคลิปเล่นเต็ม flow ใน MR (บันทึกด้วย probe <code>mr-flow</code>)</p>
+    <ol class="flow">
+      <li><img src="img/briefing.jpg" alt="ห้องลูกเรือ กัปตันกำลังบรีฟหน้าจอ"><div class="t"><div class="n">01 · บรีฟ</div><h3>ห้องลูกเรือและกัปตัน</h3><p>บรีฟจริงพร้อมคำถามความปลอดภัย กัปตันเดินเข้ามาเล่าเวลาบินและเรื่องอากาศ แล้วเดินผ่าน jet bridge เข้าเครื่อง</p></div></li>
+      <li><img src="img/doors.jpg" alt="ประตู L1 และแผงอุปกรณ์"><div class="t"><div class="n">02 · เช็กก่อนบิน</div><h3>ตรวจอุปกรณ์และค้นห้องโดยสาร</h3><p>เช็กอุปกรณ์ฉุกเฉินที่สถานีตัวเอง ค้นช่องเก็บของ กระเป๋าหลังเบาะ ครัว และห้องน้ำ ตามโซนของแต่ละคน</p></div></li>
+      <li><img src="img/boarding.jpg" alt="ผู้โดยสารแถวทางออกฉุกเฉิน"><div class="t"><div class="n">03 · รับผู้โดยสาร</div><h3>ขึ้นเครื่องทีละคนทางประตู L1</h3><p>บรีฟแถวทางออกฉุกเฉิน ย้ายที่คนที่ไม่เหมาะ ที่นั่งซ้ำ (ยื่น boarding pass จริง) กระเป๋าใบใหญ่ต้องติด tag โหลดใต้เครื่อง</p></div></li>
+      <li><img src="img/cabin.jpg" alt="ห้องโดยสารตอนผู้โดยสารนั่งครบ"><div class="t"><div class="n">04 · ประตูและสาธิต</div><h3>Arm ประตู cross-check และสาธิตความปลอดภัย</h3><p>ประกาศผ่าน handset ง้างคันโยกประตู cross-check ด้วยการมอง สาธิตเข็มขัด หน้ากาก เสื้อชูชีพ ทางออก</p></div></li>
+      <li><img src="img/galley.jpg" alt="ครัวเครื่องบินช่วง cruise"><div class="t"><div class="n">05 · Cruise</div><h3>บริการอาหารและเครื่องดื่ม</h3><p>เตรียมจากครัวจริง เตาอบ ลิ้นชัก เครื่องชงกาแฟ รถเข็น ระหว่างนั้นมีเหตุสุ่ม เช่น turbulence หรือแบตเตอรี่ไหม้</p></div></li>
+      <li><img src="img/aisle.jpg" alt="เช็กเข็มขัดผู้โดยสารก่อนลงจอด"><div class="t"><div class="n">06 · ลงจอดและสรุป</div><h3>Secure cabin, disarm ประตู, debrief</h3><p>เช็กเข็มขัด เก็บโต๊ะ เปิดม่าน disarm ประตูตามประกาศ Purser แล้วได้การ์ดสรุปผลรายคน</p></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>สิ่งที่มีแล้วในเกม</h2>
+    <p class="sub">รวมจาก 54 commit ตั้งแต่ 14 พ.ย. ถึง 2 ธ.ค. 2026</p>
+    <div class="have">
+      <div>
+        <h3>ขั้นตอนลูกเรือ (core)</h3>
+        <ul>
+          <li>8 ช่วงเที่ยวบิน: บรีฟ ถึง สรุปหลังบิน</li>
+          <li>procedure จริง 11 ชุด เช่น arm/disarm ประตู, สาธิต, secure cabin, ไฟไหม้แบตเตอรี่, turbulence</li>
+          <li>เหตุสุ่ม: ที่นั่งซ้ำ, กระเป๋าใหญ่, ไฟไหม้, turbulence, บริการ</li>
+          <li>คะแนน รางวัล และการ์ดสรุปรายคน</li>
+          <li>เที่ยวบินสุ่มจาก seed เดียวกันได้ผลเดิม</li>
+        </ul>
+      </div>
+      <div>
+        <h3>ทำด้วยมือจริงใน MR</h3>
+        <ul>
+          <li>ประตู: ง้างคันโยก ยกที่จับ cross-check ด้วยการมอง</li>
+          <li>ถือ handset แนบหู ยกการ์ดขึ้นอ่าน</li>
+          <li>พับโต๊ะ ปรับพนัก ปิดฝาช่องเก็บของ เลื่อนม่าน ทุกที่ทุกเวลา</li>
+          <li>ครัวสองฝั่งและห้องน้ำสองห้องใช้ได้จริง</li>
+          <li>วางของได้ทุกที่ ดับไฟด้วยถังดับเพลิง</li>
+        </ul>
+      </div>
+      <div>
+        <h3>ผู้โดยสาร</h3>
+        <ul>
+          <li>ขึ้นเครื่องทีละคน เดินหาที่นั่ง เก็บกระเป๋า</li>
+          <li>มีกิจวัตร: เล่นมือถือ อ่านหนังสือ หลับ หันมามอง</li>
+          <li>คุยตอบได้ ปากขยับ มีเสียงพูด</li>
+          <li>ยื่นของให้ลูกเรือจริง (ใหม่วันนี้)</li>
+        </ul>
+      </div>
+      <div>
+        <h3>MR และผู้เล่นหลายคน</h3>
+        <ul>
+          <li>วางห้องโดยสารบนพื้นจริง ตั้งระดับพื้นด้วย controller</li>
+          <li>เทปแดงน้ำเงินบนพื้น Happitat ให้ทุกคนยืนตรงตำแหน่ง</li>
+          <li>หน้าต่างแบบ passthrough</li>
+          <li>ของที่ผู้เล่นขยับ sync ทุกจอ</li>
+          <li>ถ่ายทอดขึ้นจอทีวี (<code>?tv=1</code>)</li>
+        </ul>
+      </div>
+      <div>
+        <h3>หน้าตา Fortal Airways</h3>
+        <ul>
+          <li>HUD เป็นป้ายตารางบินของสายการบิน</li>
+          <li>ห้องโดยสารตามแบบ A320 ประตูหน้าและหลัง</li>
+          <li>ห้องลูกเรือ ประตูอาคาร jet bridge แบบ nose-in</li>
+          <li>ภาษาไทยและอังกฤษทั้งเกม</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>ใหม่วันนี้ (2 ธ.ค.)</h2>
+    <p class="sub">deploy แล้ว ดูจากภาพบนเดสก์ท็อปเท่านั้น ยังไม่ได้ลองในแว่น</p>
+    <div class="new">
+      <div class="card">
+        <img src="img/pass-handover.jpg" alt="ผู้โดยสารยื่น boarding pass และพูด">
+        <div class="t">
+          <h3>ผู้โดยสารยื่น boarding pass ให้ดูจริง</h3>
+          <ol>
+            <li>เดินเข้าไปใกล้ คนนั้นคนเดียวหันมา ยื่นบัตรในมือ แล้วพูด</li>
+            <li>หยิบจากมือเขา ยกขึ้นอ่าน เขาพูดเลขที่นั่งบนบัตร</li>
+            <li>ปล่อยมือ บัตรกลับไปที่เขา</li>
+            <li>อ่านครบสองใบ คนผิดยอมรับ อีกคนตอบ</li>
+          </ol>
+          <div class="files"><code>people.js</code> <code>pax-life.js</code> <code>talk.js</code> <code>session.js</code> · probe <code>offline-pass-offer</code></div>
+        </div>
+      </div>
+      <div class="card">
+        <img src="img/passcrop.jpg" alt="boarding pass ที่พิมพ์ชื่อ ต้นทาง ปลายทาง และที่นั่ง 2C">
+        <div class="t">
+          <h3>Boarding pass อ่านได้</h3>
+          <ul>
+            <li>ชื่อ ต้นทาง ปลายทาง ที่นั่ง เที่ยวบิน เกต เวลา ทั้งสองหน้า</li>
+            <li>เที่ยวบินและเส้นทางตรงกับเที่ยวบินของวันนั้น</li>
+            <li>บัตรของคนผิดพิมพ์เลขที่นั่งอีกที่ ดูบัตรก็รู้ว่าใครผิด</li>
+            <li>ถือแล้วหันหน้าบัตรเข้าหาตัวเหมือนการ์ด</li>
+          </ul>
+          <div class="files"><code>build-models.js</code> (<code>passMesh</code>) <code>hands.js</code></div>
+        </div>
+      </div>
+      <div class="card">
+        <img src="img/faces.jpg" alt="หน้า crew 6 แบบ และ crew 4 คนที่ลงสีต่างกัน">
+        <div class="t">
+          <h3>โมเดล crew ใหม่ หน้าตาไม่ซ้ำกัน</h3>
+          <ul>
+            <li>ผู้เล่นคนอื่นเป็นโมเดลที่ปั้นใหม่ (crew-f) แทนตัวเหลี่ยมเดิม</li>
+            <li>หน้า 6 แบบที่ออกแบบไว้ ผสมกันได้เล็กน้อย</li>
+            <li>สีผม 6 สี ตา 5 สี ผิว 4 ระดับ ปาก 4 สี ผมยาว 3 แบบ</li>
+            <li>คนเดิมหน้าเดิมทุกจอ</li>
+          </ul>
+          <div class="files"><code>crew-look.js</code> <code>models.js</code> <code>crew-f-head.glb</code> · probe <code>offline-crew-looks</code></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>ผลเช็กล่าสุด</h2>
+    <p class="sub">รันวันที่ 2 ธ.ค. 2026 บนเครื่องพี่ Mond</p>
+    <table>
+      <tr><th>เช็ก</th><th>ผล</th><th>หมายเหตุ</th></tr>
+      <tr><td>Unit test core</td><td class="ok">99 / 99 ผ่าน</td><td><code>cabin-crew-core</code></td></tr>
+      <tr><td>Unit test เว็บ</td><td class="ok">40 / 40 ผ่าน</td><td><code>cabin-crew-web</code></td></tr>
+      <tr><td>Build</td><td class="ok">ผ่าน</td><td><code>npx vite build</code></td></tr>
+      <tr><td>Probe ยื่นบัตร / หยิบบัตรด้วยมือ / หน้า crew</td><td class="ok">ผ่าน</td><td><code>offline-pass-offer</code> <code>offline-boarding-hands</code> <code>offline-crew-looks</code></td></tr>
+      <tr><td>Probe ผู้โดยสาร</td><td class="bad">ไม่ผ่าน</td><td><code>offline-passengers</code> ค้างที่นับคนนั่งครบ 30 คน ปิดฟีเจอร์ใหม่แล้วก็ยังพัง ต้องหาสาเหตุ</td></tr>
+      <tr><td>ในแว่น Quest 3</td><td class="na">ยังไม่ได้ลอง</td><td>งานวันนี้ทั้งหมด</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>งานที่เหลือ</h2>
+    <p class="sub">รายละเอียดและไฟล์ที่เกี่ยวข้องอยู่ใน HANDOFF.th.md หัวข้อ 5</p>
+    <div class="todo">
+      <div>
+        <h3>ลองในแว่น</h3>
+        <ol>
+          <li>ยื่นบัตรและอ่านบัตรบน Quest 3 ปรับระยะและท่าแขน</li>
+          <li>เช็ก frame rate เมื่อมีผู้เล่นหลายคน ตัว crew-f หนักราว 12k สามเหลี่ยม</li>
+        </ol>
+      </div>
+      <div>
+        <h3>บัคและช่องโหว่</h3>
+        <ol>
+          <li>probe ผู้โดยสารพังที่นับคนนั่งครบ</li>
+          <li>สีผม crew ซ้ำกันบ่อย</li>
+          <li>หน้า crew ยังไม่กะพริบ ไม่ยิ้ม ปากไม่ขยับ</li>
+          <li>ทรงผมเหมือนกันทุกคน ต้องปั้นเพิ่ม</li>
+        </ol>
+      </div>
+      <div>
+        <h3>ฟีเจอร์ต่อไป</h3>
+        <ol>
+          <li>ให้ผู้โดยสารยื่นของอื่นได้แบบเดียวกับบัตร</li>
+          <li>รอพี่ Mond ตัดสิน: passthrough ตรง jet bridge นอกประตู L1</li>
+          <li>ย้ายไฟล์ต้นฉบับงานปั้นหน้าเข้า repo</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <footer>Cabin Crew · Fortal Airways · อัปเดต 2 ธ.ค. 2026</footer>
+</main>
+</body>
+</html>
